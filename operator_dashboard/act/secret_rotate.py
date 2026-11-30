@@ -21,6 +21,7 @@ from typing import Any
 
 from operator_dashboard.act.registry import SecretEntry, get_secret_entry
 from operator_dashboard.config import ITS_HOME
+from shared.wrangler_env import wrangler_env
 
 _SAFETY_PORTAL = ITS_HOME / "safety_portal"
 _WRANGLER_TIMEOUT = 120
@@ -78,6 +79,7 @@ def _rotate_worker(entry: SecretEntry, new_value: str, operator: str) -> RotateO
         proc = subprocess.run(
             ["npx", "wrangler", "secret", "put", entry.key],
             cwd=str(_SAFETY_PORTAL),
+            env=wrangler_env(),  # pin the Cloudflare account (multi-account logins)
             input=new_value,
             text=True,
             capture_output=True,

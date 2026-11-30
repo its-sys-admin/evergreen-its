@@ -12,6 +12,18 @@
   // Never put secrets in this file.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "its-safety-portal",
+  // ACCOUNT PIN — the Cloudflare account that owns this Worker AND its D1 (database_id
+  // below). An account id is an identifier, not a credential; it sits beside database_id.
+  // LOAD-BEARING for every UNATTENDED wrangler call: when the logged-in identity can see
+  // more than one account, non-interactive wrangler refuses to choose ("More than one
+  // account available but unable to select one in non-interactive mode") and exits 1. That
+  // fail-closes publish_daemon + config_actuator (migration check AND deploy), the operator
+  // dashboard's `wrangler secret put` rotation, and verify_cutover's migration listing.
+  // It stalled every form publish 2026-11-24 → 11-30, after a routine `wrangler login` on
+  // the production Mac signed in as an identity with two accounts. With the pin, ANY login
+  // that can reach this account works. A customer fork sets its OWN account here.
+  // Guarded by tests/test_wrangler_config.py.
+  "account_id": "a1d033090d474174c43fd3d0e6f7a0ab",
   "compatibility_date": "2026-06-04",
   // nodejs_compat: `bcryptjs` (mission Q2 "bcrypt cost 10") statically imports
   // node:crypto for salt generation. The flag provides it in the Workers runtime.

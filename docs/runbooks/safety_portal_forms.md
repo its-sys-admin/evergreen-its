@@ -154,6 +154,14 @@ the stuck row automatically and frees the form type. To not wait, ask Claude to 
 daemon once ("Claude, please run the publish daemon once"). Once the row shows `failed`,
 re-publish the form from the editor.
 
+**Read `lease_owner=` in the failure reason before re-publishing.** A reason ending
+`(lease_owner=None)` on a row that was still `queued` means the daemon **never started** that
+publish — it was alive but refusing to claim work, almost always the deploy gate below
+(`migration_check_failed` / `deploy_blocked_pending_migrations`). The "daemon likely died"
+wording is wrong in that case. A re-publish will fail the same way until that halt is fixed, so
+check ITS_Errors for a `publish_daemon.migration_check_failed` CRITICAL first (2026-11-24 → 11-30:
+five publishes failed this way while the daemon was healthy).
+
 **Escalate to Seth (Tier 3) when** the SAME publish re-fails after a clean re-run, no
 `stale_reclaimed` appears after ~an hour, or any failure names the deploy / git / secrets / send
 path — those are code / secrets / deploy, high-capability-class.
@@ -163,14 +171,17 @@ path — those are code / secrets / deploy, high-capability-class.
 **Symptom.** A CRITICAL alert email naming
 `publish_daemon.deploy_blocked_pending_migrations` (or, rarer,
 `publish_daemon.migration_check_failed`), listing one or more `NNNN_*.sql` migration files.
-The publish request stays visible in the Status Monitor (still queued — it is NOT failed)
-and nothing goes live.
+The publish request stays visible in the Status Monitor as `queued` and nothing goes live.
+**If the halt lasts longer than ~45 minutes, the stale-row sweep marks the request FAILED**
+(`stale_reclaimed … (lease_owner=None)`) — it was never started, and it must be re-published
+once the halt is fixed.
 
 **Why.** The daemon refuses to deploy the portal Worker while the live database is missing
 migrations the new code expects — deploying ahead of them breaks live portal pages
 (forensic class #2; publish request #434 did exactly this). The queued publish retries
-every cycle automatically, so once the migrations are applied it completes on its own — no
-re-publish, no daemon poke.
+every cycle automatically, so if the migrations are applied within ~45 minutes it completes on
+its own — no re-publish, no daemon poke. After that it has been swept to FAILED and needs a
+re-publish.
 
 **Low-class repair (Successor-Operator can do).** Nothing to repair in the portal or the
 queue — do not cancel or re-publish the request. Forward the alert to Seth.
@@ -179,6 +190,22 @@ queue — do not cancel or re-publish the request. Forward the alert to Seth.
 work (the exact command is in the alert). `migration_check_failed` after several
 consecutive cycles is also Seth's: it means the daemon cannot even verify the database
 state (network / Cloudflare auth).
+
+**For Seth — the three Cloudflare-auth causes of `migration_check_failed`, by the wrangler text
+quoted in the alert:**
+- *"In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN"* — the
+  production Mac's wrangler OAuth login expired (bit 2026-11-24). Fix: `npx wrangler login` in a
+  screen-shared GUI Terminal on the production Mac (`cd ~/its/safety_portal` first).
+- *"More than one account available but unable to select one in non-interactive mode"* — the
+  login can see several Cloudflare accounts and nothing told wrangler which one (bit
+  2026-11-24 → 11-30, after a re-login as a two-account identity). The account is pinned in
+  `safety_portal/wrangler.jsonc` (`account_id`) and `shared/wrangler_env.py` exports it as
+  `CLOUDFLARE_ACCOUNT_ID` to every daemon wrangler call — `d1 migrations list/apply` IGNORE the
+  config pin, so the env var is what fixes them. If this text reappears, the tree on the
+  production Mac predates that fix (`git -C ~/its pull origin main`) or the pin was removed.
+  A MANUAL `npx wrangler d1 migrations …` over plain `ssh host 'cmd'` (no TTY) hits the same
+  error — prefix it with `CLOUDFLARE_ACCOUNT_ID=<account_id from wrangler.jsonc>`.
+- Anything else (network, Cloudflare outage) — retry next cycle; investigate if it persists.
 
 ### Publish idle — `publish_daemon.config_read_transient` / `config_read_sustained` (Op Stds §43)
 

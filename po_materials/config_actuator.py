@@ -70,6 +70,7 @@ from shared.heartbeat import HeartbeatReporter, HeartbeatStatus
 from shared.kill_switch import require_active
 from shared.redact import redact
 from shared.required_config import ConfigKey, resolve_and_log
+from shared.wrangler_env import wrangler_env
 
 SCRIPT_NAME = "config_actuator"
 WORKSTREAM = "po_materials"
@@ -559,6 +560,7 @@ def _pending_migrations() -> list[str]:
     out = subprocess.run(
         ["npx", "wrangler", "d1", "migrations", "list", D1_DATABASE_NAME, "--remote"],
         cwd=_ROOT / "safety_portal", check=True, capture_output=True, text=True,
+        env=wrangler_env(),  # d1 commands ignore wrangler.jsonc account_id — see module
     ).stdout
     return [name for name in disk if name in out]
 
@@ -587,7 +589,7 @@ def _deploy_land_health(creds: _Creds) -> None:
         )
         raise PendingMigrationsError(f"unapplied remote D1 migrations: {', '.join(pending)}")
     subprocess.run(["npm", "run", "deploy"], cwd=_ROOT / "safety_portal",
-                   check=True, capture_output=True, text=True)
+                   check=True, capture_output=True, text=True, env=wrangler_env())
     portal_client.get_config_pending(creds.base_url, creds.bearer, limit=1)  # liveness ping
 
 
