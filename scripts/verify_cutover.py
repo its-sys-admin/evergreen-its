@@ -168,6 +168,7 @@ from pathlib import Path
 
 from shared import heartbeat_client, keychain, review_queue, sheet_ids, smartsheet_client
 from shared.smartsheet_client import SmartsheetNotFoundError
+from shared.wrangler_env import wrangler_env
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -865,6 +866,7 @@ def _run_wrangler_migrations_list() -> subprocess.CompletedProcess[str]:
         text=True,
         cwd=REPO_ROOT / "safety_portal",
         timeout=WRANGLER_TIMEOUT_SECONDS,
+        env=wrangler_env(),  # d1 commands ignore wrangler.jsonc account_id
     )
 
 

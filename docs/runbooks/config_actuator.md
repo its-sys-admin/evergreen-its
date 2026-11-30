@@ -94,6 +94,8 @@ moves are the three low-class ones in Symptom A/B/C below.
 
 **What it means.** The daemon could **not** verify remote migration state (expired Cloudflare auth, network fault), so it **fail-closed**: cannot verify ⇒ must not deploy. Every edit is blocked until it can verify. **Escalate to Seth** — this is the same deploy/secrets (Cloudflare auth) high-class surface. Tier-2 action = surface the CRITICAL to Seth; do not touch wrangler/CF auth.
 
+**For Seth.** Same three causes as the publish daemon's `migration_check_failed` — expired wrangler OAuth, a login that can see more than one Cloudflare account ("More than one account available but unable to select one in non-interactive mode"), or a network fault. The multi-account case is handled by the `account_id` pin in `safety_portal/wrangler.jsonc` + `shared/wrangler_env.py` (both daemons pass it as `CLOUDFLARE_ACCOUNT_ID`); see `docs/runbooks/safety_portal_forms.md` → "Publish halted" for the full triage. Note an edit stalled > the stale-reclaim window while halted is swept to `failed('stale_reclaimed')` with `lease_owner=None` — it was never started and must be re-submitted.
+
 ---
 
 ## Symptom C — a CRITICAL fires `config_actuator.stale_reclaimed` or `config_actuator.failed.<stage>` (a config edit failed mid-actuation)
