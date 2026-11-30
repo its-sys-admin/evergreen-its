@@ -8,8 +8,9 @@ wrangler refuses to pick one and exits 1 — that halted every form publish 2026
 1. safety_portal/wrangler.jsonc pins a top-level `account_id` (config-aware commands —
    `deploy`, `secret put` — read it directly);
 2. `shared.wrangler_env.wrangler_env()` exports that pin as CLOUDFLARE_ACCOUNT_ID, because
-   `d1 migrations list/apply` call wrangler's `requireAuth({})` with an EMPTY config and so
-   only see the environment variable — and every wrangler call site passes `env=` from it.
+   `d1 migrations list` calls wrangler's `requireAuth({})` with an EMPTY config and so only
+   sees the environment variable (wrangler 4.105.0; `apply`/`execute` do honour the pin) —
+   and every wrangler call site passes `env=` from it.
 
 The SHAPE of the pin is asserted, never its value (HOUSE_REFLEXES §5 — a customer fork sets
 its own account id, exactly as it sets its own database_id).
@@ -164,14 +165,17 @@ def test_every_wrangler_subprocess_passes_the_pinned_env(rel: str) -> None:
     bad = [c.lineno for c in calls if not _passes_wrangler_env(c)]
     assert not bad, (
         f"{rel}: wrangler subprocess call(s) at line(s) {bad} lack env=wrangler_env(). "
-        "`d1 migrations list/apply` ignore wrangler.jsonc's account_id, so without the env "
-        "var a multi-account login fails every unattended run."
+        "`d1 migrations list` ignores wrangler.jsonc's account_id, so without the env var "
+        "a multi-account login fails every unattended migration check."
     )
 
 
 def test_no_unlisted_production_module_shells_out_to_wrangler() -> None:
-    # Discovery half of the fan-out guard: a new wrangler call site anywhere in the
-    # production packages must be enrolled in WRANGLER_CALL_SITES (and so get the env check).
+    # Discovery half of the fan-out guard: a new wrangler call site in the production
+    # packages must be enrolled in WRANGLER_CALL_SITES (and so get the env check). LIMIT: it
+    # recognises only a subprocess.<run|Popen|check_*> call whose argv is an inline LIST
+    # literal — an argv built in a variable, a shell string, or os.system is not detected.
+    # Keep wrangler calls in the inline-list shape so this guard can see them.
     roots = [
         "shared", "safety_reports", "po_materials", "progress_reports", "field_ops",
         "subcontracts", "operator_dashboard", "docs_pdf", "scripts",

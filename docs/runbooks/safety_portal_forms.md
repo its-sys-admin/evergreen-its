@@ -184,7 +184,9 @@ its own — no re-publish, no daemon poke. After that it has been swept to FAILE
 re-publish.
 
 **Low-class repair (Successor-Operator can do).** Nothing to repair in the portal or the
-queue — do not cancel or re-publish the request. Forward the alert to Seth.
+queue — while the halt is active, do not cancel or re-publish the request (a re-publish is
+refused or fails the same way). Forward the alert to Seth. Once Seth reports the halt fixed,
+re-publish any request the sweep already marked FAILED.
 
 **Escalate to Seth (Tier 3) — always.** Applying a live database migration is deploy-class
 work (the exact command is in the alert). `migration_check_failed` after several
@@ -200,8 +202,8 @@ quoted in the alert:**
   login can see several Cloudflare accounts and nothing told wrangler which one (bit
   2026-11-24 → 11-30, after a re-login as a two-account identity). The account is pinned in
   `safety_portal/wrangler.jsonc` (`account_id`) and `shared/wrangler_env.py` exports it as
-  `CLOUDFLARE_ACCOUNT_ID` to every daemon wrangler call — `d1 migrations list/apply` IGNORE the
-  config pin, so the env var is what fixes them. If this text reappears, the tree on the
+  `CLOUDFLARE_ACCOUNT_ID` to every daemon wrangler call — `d1 migrations list` (the daemon's
+  migration check) IGNORES the config pin in wrangler 4.105.0, so the env var is what fixes it. If this text reappears, the tree on the
   production Mac predates that fix (`git -C ~/its pull origin main`) or the pin was removed.
   A MANUAL `npx wrangler d1 migrations …` over plain `ssh host 'cmd'` (no TTY) hits the same
   error — prefix it with `CLOUDFLARE_ACCOUNT_ID=<account_id from wrangler.jsonc>`.
