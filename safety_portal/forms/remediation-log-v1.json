@@ -1,0 +1,174 @@
+{
+  "form_code": "remediation-log-v1",
+  "parent_form_code": "remediation-log",
+  "form_name": "Remediation Log",
+  "variant_label": null,
+  "version": 1,
+  "archetype": "sectioned_assessment",
+  "source_pdf": "",
+  "sections": [
+    {
+      "type": "header",
+      "fields": [
+        {
+          "key": "project",
+          "label": "Project",
+          "input": "text",
+          "required": true
+        },
+        {
+          "key": "date",
+          "label": "Date",
+          "input": "date",
+          "required": true
+        },
+        {
+          "key": "crew_lead",
+          "label": "Crew Lead",
+          "input": "text",
+          "required": true
+        },
+        {
+          "key": "crew_size",
+          "label": "Crew Size",
+          "input": "number"
+        },
+        {
+          "key": "work_area",
+          "label": "Work Area / Block",
+          "input": "text"
+        },
+        {
+          "key": "delivery_number",
+          "label": "Module Delivery / BOL #",
+          "input": "text"
+        },
+        {
+          "key": "modules_received",
+          "label": "Modules Received (This Delivery)",
+          "input": "number"
+        },
+        {
+          "key": "crew_lead_signature",
+          "label": "Crew Lead Signature",
+          "input": "signature",
+          "required": true
+        }
+      ]
+    },
+    {
+      "type": "repeating_table",
+      "key": "module_remediation",
+      "columns": [
+        {
+          "key": "row_id",
+          "label": "Row / Tracker ID",
+          "input": "text",
+          "required": true
+        },
+        {
+          "key": "modules_removed",
+          "label": "Modules Removed",
+          "input": "number",
+          "required": true
+        },
+        {
+          "key": "modules_replaced",
+          "label": "Modules Replaced",
+          "input": "number",
+          "required": true
+        },
+        {
+          "key": "reason",
+          "label": "Damage / Reason",
+          "input": "text"
+        },
+        {
+          "key": "removed_serials",
+          "label": "Removed Serial #(s)",
+          "input": "textarea"
+        },
+        {
+          "key": "new_serials",
+          "label": "New Serial #(s)",
+          "input": "textarea"
+        }
+      ],
+      "min_rows": 1,
+      "allow_add": true,
+      "title": "Modules Removed / Replaced"
+    },
+    {
+      "type": "repeating_table",
+      "key": "tracker_components",
+      "columns": [
+        {
+          "key": "row_id",
+          "label": "Row / Tracker ID",
+          "input": "text",
+          "required": true
+        },
+        {
+          "key": "component",
+          "label": "Component",
+          "input": "select",
+          "options": [
+            "Tracker Controller",
+            "Motor",
+            "Gearbox / Slew Drive",
+            "Damper",
+            "Other"
+          ],
+          "required": true
+        },
+        {
+          "key": "qty_removed",
+          "label": "Qty Removed",
+          "input": "number",
+          "required": true
+        },
+        {
+          "key": "qty_replaced",
+          "label": "Qty Replaced",
+          "input": "number",
+          "required": true
+        },
+        {
+          "key": "removed_serials",
+          "label": "Removed Serial #(s)",
+          "input": "text"
+        },
+        {
+          "key": "new_serials",
+          "label": "New Serial #(s)",
+          "input": "text"
+        },
+        {
+          "key": "fault_notes",
+          "label": "Fault / Notes",
+          "input": "text"
+        }
+      ],
+      "min_rows": 1,
+      "allow_add": true,
+      "title": "Tracker Components (Controllers, Motors, etc.)"
+    },
+    {
+      "type": "freeform",
+      "key": "notes",
+      "label": "Issues, Delays & Materials Needed",
+      "input": "textarea"
+    },
+    {
+      "type": "header",
+      "title": "Photos",
+      "fields": [
+        {
+          "key": "photos",
+          "label": "Photos",
+          "input": "photo"
+        }
+      ]
+    }
+  ]
+}

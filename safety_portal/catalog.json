@@ -902,6 +902,28 @@
           "display_order": 1
         }
       ]
+    },
+    {
+      "parent_form_code": "remediation-log",
+      "name": "Remediation Log",
+      "display_order": 16,
+      "category": "progress",
+      "forms": [
+        {
+          "identity": "remediation-log",
+          "variant_label": null,
+          "status": "active",
+          "current_version": 1,
+          "current_form_code": "remediation-log-v1",
+          "versions": [
+            {
+              "version": 1,
+              "form_code": "remediation-log-v1"
+            }
+          ],
+          "display_order": 1
+        }
+      ]
     }
   ]
 }
