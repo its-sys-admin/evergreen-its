@@ -12,10 +12,13 @@ select one in non-interactive mode". A routine `wrangler login` on the productio
 WHY THE wrangler.jsonc PIN ALONE IS NOT ENOUGH. Wrangler resolves the account as
 config `account_id` → `CLOUDFLARE_ACCOUNT_ID` → its cached selection. Config-aware commands
 (`deploy`, `secret put`, `deployments list`) honour the `account_id` pinned in
-safety_portal/wrangler.jsonc — but `d1 migrations list` / `apply` call `requireAuth({})` with
-an EMPTY config (wrangler 4.105.0, verified in the bundled cli.js and live on the production
-Mac), so for them only the environment variable works. That is exactly the command the
-publish daemon's pre-claim gate runs.
+safety_portal/wrangler.jsonc — but `d1 migrations list` calls `requireAuth({})` with an
+EMPTY config (wrangler 4.105.0, verified in the bundled cli.js and live on the production
+Mac), so for it only the environment variable works. That is exactly the command the
+publish daemon's + config_actuator's migration gates and verify_cutover VC-08 run. (`d1
+migrations apply` and `d1 execute` pass the real config and DO honour the pin.) The env var
+is exported to every call site anyway, so a future wrangler that drops the config path for
+another command is covered too.
 
 SINGLE SOURCE OF TRUTH. The account id lives ONLY in wrangler.jsonc; this module reads it at
 call time (never import time — the long-running dashboard must see an edited file) and
@@ -23,7 +26,8 @@ exports it as `CLOUDFLARE_ACCOUNT_ID`, OVERRIDING any inherited value so every w
 command in one process agrees with `deploy` (which would use the config pin regardless).
 
 FAIL-OPEN, LOUDLY. If the pin cannot be read the caller gets the inherited environment
-unchanged plus a WARN in the local log — wrangler then behaves exactly as it did before this
+unchanged plus a stdlib-logging WARNING (no ITS handler is attached, so it reaches stderr — for
+a launchd daemon, its `logs/launchd/<name>.err.log`) — wrangler then behaves exactly as it did before this
 module (fine on a single-account login; the original loud wrangler error on a multi-account
 one). It never raises: a broken pin must not mask the real wrangler error. The pin's presence
 and shape are enforced at CI by tests/test_wrangler_config.py.

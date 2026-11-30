@@ -85,10 +85,10 @@ moves are the three low-class ones in Symptom A/B/C below.
 
 ## Symptom B — a config edit is stuck / a CRITICAL fires `config_actuator.deploy_blocked_pending_migrations` (deploy REFUSED: unapplied remote D1 migration(s))
 
-**What it means.** The daemon refuses to deploy the Worker ahead of unapplied remote D1 migrations (forensic class #2 — deploying the Worker before its migrations 500s the live portal). The queued edits stay `queued` and retry automatically; nothing is lost. The CRITICAL names the pending `*.sql` files.
+**What it means.** The daemon refuses to deploy the Worker ahead of unapplied remote D1 migrations (forensic class #2 — deploying the Worker before its migrations 500s the live portal). The queued edits stay `queued` and retry automatically — **but only for ~55 minutes**: past that the stale-row sweep marks a never-claimed edit `failed('stale_reclaimed')` with `lease_owner=None` (never started), and it must be re-submitted after the migrations are applied. The CRITICAL names the pending `*.sql` files.
 
 **Boundary — this is a FIXED high-capability-class fault → escalate to Seth (the Developer-Operator).** Applying a live D1 migration touches the deploy/secrets surface (Cloudflare auth) and is a code/infra change — never a Tier-2 move. The Successor-Operator does **NOT** run `wrangler d1 migrations apply`.
-- **Tier-2 action = surface, don't fix:** confirm the CRITICAL + the named migration files to Seth. Once Seth applies the migrations (pull → `wrangler d1 migrations apply <db> --remote` → deploy), the **next** launchd cycle actuates the same queued edits automatically — no re-submit, no daemon poke.
+- **Tier-2 action = surface, don't fix:** confirm the CRITICAL + the named migration files to Seth. Once Seth applies the migrations (pull → `wrangler d1 migrations apply <db> --remote` → deploy), the **next** launchd cycle actuates the edits still `queued` automatically — no daemon poke. Any edit already swept to `failed('stale_reclaimed')` must be re-submitted in the portal.
 
 ## Symptom B2 — a CRITICAL fires `config_actuator.migration_check_failed` (could not verify remote D1 migration state)
 
