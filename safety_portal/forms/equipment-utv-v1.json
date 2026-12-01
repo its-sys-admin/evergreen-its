@@ -1,0 +1,259 @@
+{
+  "form_code": "equipment-utv-v1",
+  "parent_form_code": "equipment-preinspection",
+  "form_name": "Equipment Pre-Inspection — UTV",
+  "variant_label": "UTV",
+  "version": 1,
+  "archetype": "grouped_checklist",
+  "source_pdf": "",
+  "sections": [
+    {
+      "type": "header",
+      "fields": [
+        {
+          "key": "unit",
+          "label": "UTV Unit / ID",
+          "input": "text",
+          "required": true
+        },
+        {
+          "key": "operator",
+          "label": "Operator",
+          "input": "text",
+          "required": true
+        },
+        {
+          "key": "date",
+          "label": "Date",
+          "input": "date",
+          "required": true
+        },
+        {
+          "key": "hour_meter",
+          "label": "Hour Meter Reading",
+          "input": "number"
+        },
+        {
+          "key": "operator_signature",
+          "label": "Operator's Signature",
+          "input": "signature",
+          "required": true
+        }
+      ]
+    },
+    {
+      "type": "checklist",
+      "key": "pre_use_inspection",
+      "groups": [
+        {
+          "key": "site_readiness",
+          "label": "Site Readiness",
+          "scale": [
+            "OK",
+            "NOT OK",
+            "N/A"
+          ],
+          "items": [
+            {
+              "key": "site_routes_clear",
+              "label": "Travel routes & work area clear of obstructions/hazards"
+            },
+            {
+              "key": "site_ground_conditions",
+              "label": "Ground conditions safe (mud, ruts, slopes, open trenches)"
+            },
+            {
+              "key": "site_traffic_plan",
+              "label": "Site speed limits & traffic plan reviewed"
+            },
+            {
+              "key": "site_weather",
+              "label": "Weather/visibility acceptable for operation"
+            }
+          ],
+          "comment_per_item": true
+        },
+        {
+          "key": "safety_equipment",
+          "label": "Safety Equipment",
+          "scale": [
+            "OK",
+            "NOT OK",
+            "N/A"
+          ],
+          "items": [
+            {
+              "key": "seat_belts",
+              "label": "Seat belts present, latch & retract properly"
+            },
+            {
+              "key": "rops",
+              "label": "ROPS/cage – no cracks, bends or loose bolts"
+            },
+            {
+              "key": "horn",
+              "label": "Horn functional"
+            },
+            {
+              "key": "mirrors",
+              "label": "Mirrors clean, intact & adjusted"
+            },
+            {
+              "key": "fire_extinguisher",
+              "label": "Fire extinguisher charged & secured"
+            },
+            {
+              "key": "first_aid_kit",
+              "label": "First aid kit present & stocked"
+            }
+          ],
+          "comment_per_item": true
+        },
+        {
+          "key": "fluids_engine",
+          "label": "Fluids & Engine",
+          "scale": [
+            "OK",
+            "NOT OK",
+            "N/A"
+          ],
+          "items": [
+            {
+              "key": "engine_oil",
+              "label": "Engine oil level"
+            },
+            {
+              "key": "coolant",
+              "label": "Coolant level"
+            },
+            {
+              "key": "fuel_level",
+              "label": "Fuel level adequate for shift"
+            },
+            {
+              "key": "brake_fluid",
+              "label": "Brake fluid level"
+            },
+            {
+              "key": "no_leaks",
+              "label": "No leaks under vehicle (oil, fuel, coolant)"
+            },
+            {
+              "key": "belts_hoses_intake",
+              "label": "Belts, hoses & air intake – no damage or debris"
+            }
+          ],
+          "comment_per_item": true
+        },
+        {
+          "key": "tires_wheels_suspension",
+          "label": "Tires, Wheels & Suspension",
+          "scale": [
+            "OK",
+            "NOT OK",
+            "N/A"
+          ],
+          "items": [
+            {
+              "key": "tire_pressure_tread",
+              "label": "Tire pressure & tread adequate"
+            },
+            {
+              "key": "tire_damage",
+              "label": "No cuts, bulges or punctures"
+            },
+            {
+              "key": "lug_nuts",
+              "label": "Lug nuts tight, none missing"
+            },
+            {
+              "key": "suspension",
+              "label": "Suspension (shocks, springs, A-arms) undamaged"
+            }
+          ],
+          "comment_per_item": true
+        },
+        {
+          "key": "controls",
+          "label": "Controls",
+          "scale": [
+            "OK",
+            "NOT OK",
+            "N/A"
+          ],
+          "items": [
+            {
+              "key": "steering",
+              "label": "Steering smooth, no excessive play"
+            },
+            {
+              "key": "throttle",
+              "label": "Throttle pedal returns to idle"
+            },
+            {
+              "key": "gear_selector",
+              "label": "Gear selector (F/N/R) operates properly"
+            },
+            {
+              "key": "parking_brake",
+              "label": "Parking brake holds"
+            },
+            {
+              "key": "seat_cargo_bed",
+              "label": "Seat & cargo bed secure, bed latch works"
+            }
+          ],
+          "comment_per_item": true
+        },
+        {
+          "key": "brakes_electrical",
+          "label": "Brakes & Electrical",
+          "scale": [
+            "OK",
+            "NOT OK",
+            "N/A"
+          ],
+          "items": [
+            {
+              "key": "service_brakes",
+              "label": "Service brakes stop vehicle smoothly"
+            },
+            {
+              "key": "head_tail_lights",
+              "label": "Headlights & taillights"
+            },
+            {
+              "key": "brake_lights",
+              "label": "Brake lights"
+            },
+            {
+              "key": "backup_alarm",
+              "label": "Backup alarm (if equipped)"
+            },
+            {
+              "key": "gauges",
+              "label": "Gauges & warning lights normal"
+            },
+            {
+              "key": "battery",
+              "label": "Battery secure, terminals clean"
+            }
+          ],
+          "comment_per_item": true
+        }
+      ],
+      "title": "Pre-Use Inspection (complete before operating each day)"
+    },
+    {
+      "type": "freeform",
+      "key": "defects_comments",
+      "label": "Defects found / corrective action taken",
+      "input": "textarea"
+    },
+    {
+      "type": "static_text",
+      "text": "Do NOT operate a UTV with any item marked NOT OK. Report any problems found to your supervisor/employer. ALWAYS lock/tag-out unsafe equipment.",
+      "emphasis": "footer"
+    }
+  ]
+}

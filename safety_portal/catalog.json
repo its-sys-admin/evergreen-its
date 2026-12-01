@@ -76,6 +76,20 @@
             }
           ],
           "display_order": 5
+        },
+        {
+          "identity": "equipment-utv",
+          "variant_label": "UTV",
+          "status": "active",
+          "current_version": 1,
+          "current_form_code": "equipment-utv-v1",
+          "versions": [
+            {
+              "version": 1,
+              "form_code": "equipment-utv-v1"
+            }
+          ],
+          "display_order": 6
         }
       ]
     },
