@@ -416,3 +416,77 @@ def test_fetch_latest_inbound_timestamp_404_propagates_as_not_found(mocker):
     )
     with pytest.raises(GraphNotFoundError, match="not found"):
         graph_client.fetch_latest_inbound_timestamp("ghost@example.com")
+
+
+# ---- transport-failure classification (at-most-once send, 2026-12-17) -----------------
+# A send whose response is lost may already have been delivered, so `_request` types a
+# failure AFTER the connection was made as GraphResponseLostError and keeps the old types
+# for a failure BEFORE it (and for HTTP statuses Graph returned). The loopback-socket
+# proofs of the refused / closed / read-timeout shapes are in
+# tests/test_send_engine_at_most_once.py; these cover what a loopback cannot produce.
+
+
+def _never_connected() -> requests.ConnectionError:
+    """The shape requests gives a refused connection (constructing these opens no socket)."""
+    from urllib3.connection import HTTPConnection
+    from urllib3.connectionpool import HTTPConnectionPool
+    from urllib3.exceptions import MaxRetryError, NewConnectionError
+
+    host = "graph.microsoft.com"
+    reason = NewConnectionError(HTTPConnection(host), "refused")
+    return requests.ConnectionError(MaxRetryError(HTTPConnectionPool(host), "/sendMail", reason=reason))
+
+
+@pytest.mark.parametrize(
+    ("raised", "expected", "lost"),
+    [
+        (requests.ConnectTimeout("connect"), GraphTimeoutError, False),
+        (requests.ReadTimeout("read"), graph_client.GraphReadTimeoutError, True),
+        (requests.Timeout("bare"), graph_client.GraphReadTimeoutError, True),
+        (_never_connected(), GraphError, False),
+        (requests.ConnectionError("reset"), graph_client.GraphResponseLostError, True),
+        (requests.exceptions.SSLError("eof"), graph_client.GraphResponseLostError, True),
+        (requests.exceptions.ChunkedEncodingError("cut"), graph_client.GraphResponseLostError, True),
+    ],
+    ids=["connect-timeout", "read-timeout", "bare-timeout", "refused", "reset", "ssl",
+         "broken-body"],
+)
+def test_transport_failure_is_typed_by_whether_graph_could_have_acted(
+    mocker, raised, expected, lost
+):
+    _mock_msal(mocker)
+    mocker.patch("shared.graph_client.requests.request", side_effect=raised)
+    with pytest.raises(expected) as exc_info:
+        graph_client.send_mail(
+            from_mailbox="safety@example.com", to=["pm@example.com"], subject="s", body="b",
+        )
+    assert isinstance(exc_info.value, graph_client.GraphResponseLostError) is lost
+    assert exc_info.value.__cause__ is raised
+
+
+def test_http_error_status_is_never_response_lost(mocker):
+    """Graph answered, so the outcome is known: not sent."""
+    _mock_msal(mocker)
+    mocker.patch("shared.graph_client.time.sleep")
+    for status in (400, 500, 502, 503, 504):
+        mocker.patch(
+            "shared.graph_client.requests.request",
+            return_value=_mock_response(status=status, json_body={"error": {"message": "x"}}),
+        )
+        with pytest.raises(GraphError) as exc_info:
+            graph_client.send_mail(
+                from_mailbox="safety@example.com", to=["pm@example.com"], subject="s", body="b",
+            )
+        assert not isinstance(exc_info.value, graph_client.GraphResponseLostError), status
+
+
+def test_token_timeout_is_never_response_lost(mocker):
+    """The MSAL token call happens before any Graph request is made."""
+    app = MagicMock()
+    app.acquire_token_for_client.side_effect = requests.ReadTimeout("slow token")
+    mocker.patch("shared.graph_client.msal.ConfidentialClientApplication", return_value=app)
+    with pytest.raises(GraphTimeoutError) as exc_info:
+        graph_client.send_mail(
+            from_mailbox="safety@example.com", to=["pm@example.com"], subject="s", body="b",
+        )
+    assert not isinstance(exc_info.value, graph_client.GraphResponseLostError)

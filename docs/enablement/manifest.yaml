@@ -153,7 +153,7 @@ docs:
     title: "ITS Security & Trust Model"
     version: v1
     source: docs/references/security_trust_model.md
-    sha256: e4b0770060874e47f05f6858ffe2aab9c1179d0bd625797fd114ef15259d24e6
+    sha256: a85143951edf8f8837099ea34d74b8176ef0ad0f2572bb1aa00d0e8b60f9a38f
     audience: operator
 
   - key: escalation_matrix
@@ -185,5 +185,5 @@ docs:
     title: "ITS Troubleshooting Guide"
     version: v1
     source: docs/troubleshooting/troubleshooting_guide.md
-    sha256: 02a77a4f2139fefe127f7078a0bbfaf671a79154ec5a1b81f89d6cdbb69b4378
+    sha256: 1f4c1faa1294ce4d3a0311a368e4920f96b9351437e6f66cde1184f4a4f96077
     audience: operator

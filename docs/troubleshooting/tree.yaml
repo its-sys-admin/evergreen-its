@@ -236,11 +236,13 @@ workflows:
             runbook: docs/runbooks/safety_weekly_send.md
           - id: send_stuck_sending
             symptom: A row is stuck in the SENDING state (write-ahead marker set, no terminal status).
-            signals: ["stuck SENDING", "SENDING with no Sent At"]
+            signals: ["stuck SENDING", "SENDING with no Sent At", "send_outcome_unknown", "post_send_row_update_failed"]
             checks:
-              - Was there a crash between the SENDING marker and the send completing?
+              - Which alert came with it? send_outcome_unknown → Microsoft may have accepted the email but the reply was lost; post_send_row_update_failed → it was sent and only the SENT stamp failed; neither → the daemon stopped mid-send.
+              - Is the message in the sending mailbox's Sent Items (subject and mailbox are in the CRITICAL)?
             resolutions:
-              - Follow the send runbook to clear the stuck marker safely; do not blindly re-send (double-send risk).
+              - Found in Sent Items → set Send Status = SENT (records what happened; sends nothing).
+              - Not found → escalate to Seth. Never set PENDING or FAILED yourself — that re-sends it (double-send risk).
             class: seth_coresolve
             runbook: docs/runbooks/safety_weekly_send.md
             watchdog_check: _check_stuck_wsr_send

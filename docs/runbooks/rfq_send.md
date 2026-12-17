@@ -186,3 +186,13 @@ identically everywhere. The full §43 entry — what it means, why ZERO sends ha
 lives once in [`safety_weekly_send.md` → Symptom E](safety_weekly_send.md), with the
 outage-vs-permanently-broken-sheet caveat in
 [`circuit_breaker.md`](circuit_breaker.md).
+
+## Symptom — a row stuck at `Send Status = SENDING` (shared send engine)
+
+This lane sends through the shared engine (`safety_reports/weekly_send.py`), so a row left in
+`SENDING` — after a CRITICAL `weekly_send.send_outcome_unknown` (Microsoft may have accepted the
+email but the reply was lost) or `weekly_send.post_send_row_update_failed` (sent, stamp failed),
+or reported by watchdog Check N — means the same thing and has the same repair everywhere: check
+the sending mailbox's Sent Items, set SENT if it is there, and escalate to Seth if it is not.
+Never set the row to PENDING or FAILED yourself — that sends it again. The full §43 entry lives
+once in [`safety_weekly_send.md` → Symptom F](safety_weekly_send.md).

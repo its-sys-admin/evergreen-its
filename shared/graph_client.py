@@ -12,6 +12,14 @@ Error model:
     Every failure raises a typed exception under GraphError. Callers decide
     whether to log, quarantine, or retry — this module does not swallow.
 
+    One distinction matters for the two SEND functions: whether Graph could
+    have acted on the request. `GraphResponseLostError` (and its read-timeout
+    subclass `GraphReadTimeoutError`) means the connection was made and the
+    request may have been delivered, but no response came back — so a send's
+    outcome is UNKNOWN and a blind retry can deliver the same email twice.
+    Every other GraphError means either Graph answered with an error status or
+    the connection was never made, and nothing was sent. See `_request`.
+
 External Send Gate (Foundation Mission v11, Invariant 1):
     This module *exposes* send_mail() and send_mail_large_attachment() as
     capabilities — both are external SENDS. The architectural gate that prevents
@@ -42,6 +50,13 @@ from typing import Any, Literal
 
 import msal  # type: ignore[import-untyped]
 import requests  # type: ignore[import-untyped]
+
+# urllib3 is requests' own transport (requests>=2.32 requires urllib3<3), so it is
+# always installed with it. Imported for the ONE type `_request_never_left` needs to
+# prove a connection was never made; tests/test_send_engine_at_most_once.py pins the
+# real shape against loopback sockets, so a urllib3/requests change that moves it
+# fails CI.
+from urllib3.exceptions import MaxRetryError, NewConnectionError
 
 from . import keychain
 
@@ -98,6 +113,30 @@ class GraphTimeoutError(GraphError):
     timeout. A distinct subclass so a *hang* is grep-distinguishable in
     ITS_Errors from a rate-limit / auth / not-found failure, and so callers
     that already catch GraphError soft-fail it on the normal path."""
+
+
+class GraphResponseLostError(GraphError):
+    """The request may have reached Graph, but no response came back.
+
+    Raised when the connection WAS made and the exchange then failed before a
+    response arrived: a read timeout, a connection closed or reset mid-request,
+    a response that broke off. Graph may already have acted on the request.
+
+    For a read this is just another transient failure. For a SEND it means the
+    outcome is UNKNOWN: Graph returns 202 for an accepted message, and a lost
+    202 looks exactly like a failure that sent nothing. Retrying it can deliver
+    the same email twice, so the send engine (safety_reports/weekly_send.py)
+    does NOT retry it — it leaves the row in SENDING for a human to confirm.
+    Still a GraphError, so every caller that only catches GraphError is
+    unaffected."""
+
+
+class GraphReadTimeoutError(GraphTimeoutError, GraphResponseLostError):
+    """A read timeout: connected and sent, then no reply within READ_TIMEOUT.
+
+    Both a GraphTimeoutError (it is a hang, as before) and a
+    GraphResponseLostError (the request may have been delivered). A CONNECT
+    timeout stays a plain GraphTimeoutError — Graph never saw that request."""
 
 
 class GraphAttachmentTooLargeError(GraphError):
@@ -259,6 +298,27 @@ def _check_response(response: requests.Response) -> requests.Response:
     raise GraphError(f"HTTP {code}: {msg}")
 
 
+def _request_never_left(exc: requests.RequestException) -> bool:
+    """True only when the TCP connection was never established — Graph cannot have
+    seen the request.
+
+    requests reports a refused connection or a DNS failure as
+    ConnectionError(MaxRetryError(reason=NewConnectionError)) — the socket connect
+    itself failed, before any byte of the request was written. (urllib3 2.x's
+    NameResolutionError subclasses NewConnectionError.) Every other transport
+    failure — a ProtocolError from a connection closed or reset after the request
+    went out, an SSL error, a broken-off response — returns False, so the caller
+    treats it as possibly delivered. Deliberately narrow: a wrong False costs a
+    human check of the Sent Items; a wrong True can send the same email twice.
+    """
+    if not isinstance(exc, requests.ConnectionError) or not exc.args:
+        return False
+    cause = exc.args[0]
+    if isinstance(cause, MaxRetryError):
+        cause = cause.reason
+    return isinstance(cause, NewConnectionError)
+
+
 def _request(
     method: str,
     url: str,
@@ -282,20 +342,38 @@ def _request(
                 headers=headers,
                 timeout=REQUEST_TIMEOUT,
             )
-        except requests.Timeout as exc:
-            # Fail fast — do NOT consume retries on a hang. A hung host rarely
-            # un-hangs within the same cycle, and retrying would re-create the
-            # very lock-starvation (up to MAX_RETRIES × read timeout) this guard
-            # exists to prevent. The launchd interval + watchdog are the
-            # recovery net. Typed so it lands in callers' `except GraphError`.
+        # Fail fast on every transport failure — do NOT consume retries on a hang. A hung
+        # host rarely un-hangs within the same cycle, and retrying would re-create the
+        # very lock-starvation (up to MAX_RETRIES × read timeout) this guard exists to
+        # prevent. The launchd interval + watchdog are the recovery net. Every branch is
+        # typed under GraphError so it lands in callers' `except GraphError`.
+        #
+        # §42 (2026-12-17, at-most-once send): the three branches below split transport
+        # failures by WHETHER GRAPH COULD HAVE ACTED, because for a send that is the
+        # difference between "retry" and "maybe already delivered". A failure that
+        # provably happened before the connection existed keeps its old type; anything
+        # after the connection was made is GraphResponseLostError. When unsure, this
+        # classifies as LOST — the send engine then asks a human instead of re-sending.
+        except requests.ConnectTimeout as exc:
+            # Never connected → Graph never saw the request. ConnectTimeout is ALSO a
+            # requests.Timeout and a ConnectionError, so it must be caught first.
             raise GraphTimeoutError(
+                f"Graph request {method} {url} timed out: {exc!r}"
+            ) from exc
+        except requests.Timeout as exc:
+            # A read timeout: connected and sent, then silence — Graph may have acted.
+            raise GraphReadTimeoutError(
                 f"Graph request {method} {url} timed out: {exc!r}"
             ) from exc
         except requests.RequestException as exc:
             # Connection reset / DNS failure / etc. — a finite, typed failure
             # rather than a raw requests exception escaping the GraphError
             # hierarchy (mirrors smartsheet_client's RequestException→typed wrap).
-            raise GraphError(
+            if _request_never_left(exc):
+                raise GraphError(
+                    f"Graph request {method} {url} failed: {exc!r}"
+                ) from exc
+            raise GraphResponseLostError(
                 f"Graph request {method} {url} failed: {exc!r}"
             ) from exc
         if response.status_code not in (429, 503):
@@ -459,7 +537,8 @@ def send_mail(
             Bytes are base64-encoded internally — pass raw bytes.
 
     Returns nothing on success (Graph returns 202 Accepted).
-    Raises a GraphError subclass on failure.
+    Raises a GraphError subclass on failure. GraphResponseLostError means the
+    outcome is unknown — the message may have been sent (see the module docstring).
     """
     message: dict[str, Any] = {
         "subject": subject,
@@ -594,6 +673,10 @@ def send_mail_large_attachment(
       * any step raising → the typed GraphError propagates and the /send (step 4)
         is never reached, so a partially-uploaded draft is left UNSENT in Drafts
         (a recompile/re-send re-creates a fresh draft; an abandoned draft is inert).
+      * only step 4 can transmit, so only step 4 can raise GraphResponseLostError
+        (outcome unknown). A lost response in steps 1–2 is re-raised as a plain
+        GraphTimeoutError / GraphError — nothing was sent, so a retry is safe — and
+        step 3's `_put_upload_chunk` never raises it.
 
     Returns nothing on success (the final /send returns 202 Accepted).
     """
@@ -620,27 +703,33 @@ def send_mail_large_attachment(
         message["ccRecipients"] = [{"emailAddress": {"address": addr}} for addr in cc]
     if bcc:
         message["bccRecipients"] = [{"emailAddress": {"address": addr}} for addr in bcc]
-    draft = _request(
-        "POST", f"{GRAPH_BASE}/users/{from_mailbox}/messages", json_body=message
-    ).json()
+    try:
+        draft = _request(
+            "POST", f"{GRAPH_BASE}/users/{from_mailbox}/messages", json_body=message
+        ).json()
+    except GraphResponseLostError as exc:
+        raise _not_yet_sent(exc, "create-draft") from exc
     message_id = draft.get("id")
     if not message_id:
         raise GraphError("create-draft returned no message id; cannot attach/send")
 
     # Step 2 — open the upload session for the file.
-    session = _request(
-        "POST",
-        f"{GRAPH_BASE}/users/{from_mailbox}/messages/{message_id}"
-        "/attachments/createUploadSession",
-        json_body={
-            "AttachmentItem": {
-                "attachmentType": "file",
-                "name": attachment_name,
-                "size": size,
-                "contentType": attachment_content_type,
-            }
-        },
-    ).json()
+    try:
+        session = _request(
+            "POST",
+            f"{GRAPH_BASE}/users/{from_mailbox}/messages/{message_id}"
+            "/attachments/createUploadSession",
+            json_body={
+                "AttachmentItem": {
+                    "attachmentType": "file",
+                    "name": attachment_name,
+                    "size": size,
+                    "contentType": attachment_content_type,
+                }
+            },
+        ).json()
+    except GraphResponseLostError as exc:
+        raise _not_yet_sent(exc, "createUploadSession") from exc
     upload_url = session.get("uploadUrl")
     if not upload_url:
         raise GraphError("createUploadSession returned no uploadUrl; cannot upload")
@@ -662,5 +751,23 @@ def send_mail_large_attachment(
         # attachment. Outside that window, force linear progress.
         start = next_start if start < next_start <= end + 1 else end + 1
 
-    # Step 4 — transmit the draft (202 Accepted on success).
+    # Step 4 — transmit the draft (202 Accepted on success). The ONLY step that can
+    # deliver mail, so the only one whose GraphResponseLostError propagates as-is.
     _request("POST", f"{GRAPH_BASE}/users/{from_mailbox}/messages/{message_id}/send")
+
+
+def _not_yet_sent(exc: GraphResponseLostError, step: str) -> GraphError:
+    """Re-type a lost response from an upload-session step BEFORE /send.
+
+    Those steps only create or fill a draft; a draft is inert until step 4 sends it,
+    so "Graph may have acted" here means at most an orphan draft, never an email.
+    Returning a plain GraphTimeoutError / GraphError keeps the caller's ordinary
+    retry path, and the message says why. Returned (not raised) so the caller's
+    `raise … from exc` keeps the original transport error as the cause."""
+    msg = (
+        f"{step} response lost before /send — no message was transmitted "
+        f"(an unsent draft may remain in Drafts): {exc}"
+    )
+    if isinstance(exc, GraphTimeoutError):
+        return GraphTimeoutError(msg)
+    return GraphError(msg)

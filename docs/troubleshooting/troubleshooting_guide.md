@@ -330,13 +330,15 @@ A field submission enters at the send-free portal, is pulled + filed on the Mac,
 
 **Resolution class:** Escalate to Seth (co-resolve)
 
-**Signals:** stuck SENDING, SENDING with no Sent At
+**Signals:** stuck SENDING, SENDING with no Sent At, send_outcome_unknown, post_send_row_update_failed
 
 **Checks (in order):**
-- Was there a crash between the SENDING marker and the send completing?
+- Which alert came with it? send_outcome_unknown → Microsoft may have accepted the email but the reply was lost; post_send_row_update_failed → it was sent and only the SENT stamp failed; neither → the daemon stopped mid-send.
+- Is the message in the sending mailbox's Sent Items (subject and mailbox are in the CRITICAL)?
 
 **Resolutions (in order):**
-- Follow the send runbook to clear the stuck marker safely; do not blindly re-send (double-send risk).
+- Found in Sent Items → set Send Status = SENT (records what happened; sends nothing).
+- Not found → escalate to Seth. Never set PENDING or FAILED yourself — that re-sends it (double-send risk).
 
 **See also:** runbook `docs/runbooks/safety_weekly_send.md` · watchdog `_check_stuck_wsr_send`
 

@@ -1528,12 +1528,15 @@ def _check_stuck_wsr_send() -> CheckResult:
 
     The shared send engine writes a SENDING write-ahead marker immediately BEFORE the
     irreversible Graph send, then flips it to SENT (Stage 7). A row that stays in
-    SENDING means that SENT-stamp failed (the report WAS sent but not recorded) or
+    SENDING means that SENT-stamp failed (the report WAS sent but not recorded), the
+    send's outcome is unknown (Graph may have accepted it but the reply was lost —
+    weekly_send leaves the row here on purpose since 2026-12-17, at-most-once), or
     the daemon died mid-send. By design such a row is NOT re-dispatched — no
     double-send (weekly_send_poll.DISPATCH_STATUSES excludes SENDING) — so without
     this check it would sit SILENTLY unsent/unrecorded. A legitimate SENDING is
     sub-second, so any row this (hourly) check catches is effectively stuck → WARN
-    (operator: confirm delivery, then mark SENT; or set back to PENDING to re-send).
+    (operator: check the sending mailbox's Sent Items — found → mark SENT; not found →
+    escalate, because setting PENDING re-sends it. §43: safety_weekly_send.md Symptom F).
 
     Scans every lane in `_REVIEW_SHEETS` (it scanned only WSR until 2026-07-21, so a
     stuck row on the three vendor-facing procurement lanes was never reported).
@@ -1575,8 +1578,9 @@ def _check_stuck_wsr_send() -> CheckResult:
     return CheckResult(
         severity=Severity.WARN,
         summary=(
-            f"{len(stuck)} review row(s) stuck in SENDING (sent-but-not-stamped, or daemon "
-            f"died mid-send) — confirm delivery + mark SENT, or set PENDING to re-send."
+            f"{len(stuck)} review row(s) stuck in SENDING (sent-but-not-stamped, send "
+            f"outcome unknown, or daemon died mid-send) — check the sending mailbox's Sent "
+            f"Items: found → mark SENT; not found → escalate to Seth before re-sending."
         ),
         details=details,
     )

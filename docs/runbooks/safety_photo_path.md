@@ -264,6 +264,8 @@ Status, or touch the transport. Hand Seth the WSR row + the `weekly_send.graph_e
 detail. (A single transient Graph blip self-heals on the next retry — only a
 **persistent** FAILED+retry across cycles is the escalation.)
 
+A lost response — a timeout or dropped connection after Microsoft may already have accepted the email — is **not** this symptom: it leaves the row in `SENDING` with a CRITICAL `weekly_send.send_outcome_unknown` and is never retried automatically. See [`safety_weekly_send.md` → Symptom F](safety_weekly_send.md).
+
 ## Symptom 5 — a checklist item photo is stuck at "screening…" (G1)
 
 ### Symptom

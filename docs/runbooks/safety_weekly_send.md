@@ -178,3 +178,63 @@ recovery**; recovery is the `*_transient` rows stopping. See
   list IS the External Send Gate's approval authority — a FIXED high-capability class.
   **Do not add or edit workspace shares to "fix" it.**
 - Any 401/403 in the same window (auth/secrets — also FIXED high-class).
+
+## Symptom F — a review row stuck at `Send Status = SENDING` (CRITICAL `weekly_send.send_outcome_unknown` or `weekly_send.post_send_row_update_failed`, or a watchdog Check N WARN)
+
+**Applies to all five send lanes** — safety (`WSR_human_review`), progress
+(`WPR_human_review`), purchase orders, RFQs and subcontracts. They share one send engine
+(`safety_reports/weekly_send.py`), so the symptom and the repair are identical; only the
+sheet, the Script name and the sending mailbox differ.
+
+**What it means.** `SENDING` is written just before the email is handed to Microsoft
+Graph. A row stays there only when ITS cannot be sure whether the email went out. No lane
+ever sends a `SENDING` row on its own, so a stuck row waits for you — that is deliberate.
+Three causes, told apart by which alert came with it:
+
+1. **`weekly_send.send_outcome_unknown` (CRITICAL)** — the request reached Microsoft but
+   no answer came back (a timeout or a dropped connection). The email **may or may not**
+   have been delivered. ITS does not retry it, because a retry after a delivered email is
+   a duplicate in the customer's, vendor's or subcontractor's inbox (at-most-once, since
+   2026-12-17). Notes carry `[SEND_OUTCOME_UNKNOWN: <time> — check Sent Items before
+   re-sending]` and the error in `[LAST_SEND_ERROR: …]`.
+2. **`weekly_send.post_send_row_update_failed` (CRITICAL)** — the email **was** sent; only
+   the SENT stamp afterwards failed to save.
+3. **No CRITICAL, only Check N** — the daemon stopped mid-send (a crash or a reboot).
+
+Watchdog **Check N** lists every row in `SENDING`, in all five lanes, as a WARN every
+hour until it is resolved.
+
+**Low-class repair (Successor-Operator can do) — find out whether it went.**
+
+1. Get the **sending mailbox** and the **subject**. Both are in the CRITICAL message. If
+   there is no CRITICAL, the mailbox is the lane's `…from_mailbox` row in ITS_Config
+   (`safety_reports.weekly_send.from_mailbox`, `progress_reports.progress_send.from_mailbox`,
+   `po_materials.po_send.from_mailbox`, `po_materials.rfq_send.from_mailbox`,
+   `subcontracts.subcontract_send.from_mailbox`), and the subject follows the lane's usual
+   pattern (for safety: `Weekly Safety Report — <project> — week of <date>`).
+2. Open that mailbox's **Sent Items** and search for the subject. Check the recipient and
+   the time match the row. Microsoft saves every message ITS sends to Sent Items, but it
+   can lag — if it is not there, look again 15 minutes later before you conclude anything.
+3. **It is there** → set the row's **Send Status = SENT** and add a line to Notes saying
+   you confirmed it in Sent Items, with the date. This only records what already
+   happened; it sends nothing.
+4. **It is not there** → **stop and escalate to Seth.** Do **not** set the row to PENDING
+   or FAILED yourself: either one makes the poller send it, and a re-send is an External
+   Send Gate action (fixed high-capability class).
+
+**Escalate to Seth (Tier 3) — always, for these:**
+
+- The message is not in Sent Items (step 4).
+- You cannot tell — e.g. two similar messages, or the subject matches a different week.
+- Several rows go to `SENDING` at once, or the same row comes back to `SENDING` after you
+  resolved it: that points at Microsoft Graph or the network, not one row.
+- Any 401/403 in the same window (auth/secrets — fixed high-class).
+
+**Why it is built this way (pointer to §42).** Before 2026-12-17 a lost response was
+marked FAILED and re-sent on the next cycle — up to three deliveries of one email. The
+engine now leaves the row in `SENDING` instead; the cost is that an email which truly
+failed waits for a person. A failure where the connection was never made, or where
+Microsoft answered with an error, sent nothing and is still retried automatically
+(Symptom G of `po_send.md`; `safety_photo_path.md` Symptom 4). Rationale:
+`shared/graph_client.py` (`GraphResponseLostError`, `_request`) and
+`safety_reports/weekly_send.py` (`_mark_outcome_unknown`).

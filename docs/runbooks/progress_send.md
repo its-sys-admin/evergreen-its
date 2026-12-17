@@ -158,7 +158,8 @@ every `SendConfig` field is required with no default, so progress cannot silentl
 sheet/contacts/tag; `active_jobs_config=PROGRESS_ACTIVE_JOBS_CONFIG` is the recipient-routing
 guard; `_resolve_progress_recipients` is the contact-then-stakeholder fallback) and in
 `safety_reports/weekly_send.py` (the shared Stage-2b contamination guard + the write-ahead
-`SENDING` marker that makes a post-send stamp failure non-re-dispatchable — no double-send).
+`SENDING` marker, which keeps a row whose email may already have gone out — a failed SENT stamp,
+or a lost Graph response — from being re-dispatched; see `safety_weekly_send.md` Symptom F).
 Companion runbook: `docs/runbooks/safety_weekly_send.md`.
 
 ## Symptom — `<daemon>.approver_read_*` / `review_read_*` (shared send-poller core)
@@ -170,3 +171,13 @@ identically everywhere. The full §43 entry — what it means, why ZERO sends ha
 lives once in [`safety_weekly_send.md` → Symptom E](safety_weekly_send.md), with the
 outage-vs-permanently-broken-sheet caveat in
 [`circuit_breaker.md`](circuit_breaker.md).
+
+## Symptom — a row stuck at `Send Status = SENDING` (shared send engine)
+
+This lane sends through the shared engine (`safety_reports/weekly_send.py`), so a row left in
+`SENDING` — after a CRITICAL `weekly_send.send_outcome_unknown` (Microsoft may have accepted the
+email but the reply was lost) or `weekly_send.post_send_row_update_failed` (sent, stamp failed),
+or reported by watchdog Check N — means the same thing and has the same repair everywhere: check
+the sending mailbox's Sent Items, set SENT if it is there, and escalate to Seth if it is not.
+Never set the row to PENDING or FAILED yourself — that sends it again. The full §43 entry lives
+once in [`safety_weekly_send.md` → Symptom F](safety_weekly_send.md).

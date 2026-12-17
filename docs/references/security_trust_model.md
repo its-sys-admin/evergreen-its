@@ -172,13 +172,24 @@ code change.
 
 ### Double-send protection (write-ahead SENDING marker)
 
-<!-- src: safety_reports/weekly_send.py:560-582 | verified 2026-07-14 -->
+<!-- src: safety_reports/weekly_send.py:560-582 | verified 2026-07-14; lost-response branch: safety_reports/weekly_send.py `_mark_outcome_unknown` + shared/graph_client.py `GraphResponseLostError` | verified 2026-12-17 -->
 Just before the irreversible Graph send, `send_one_row` flips the row to
 `Send Status = SENDING` as a **write-ahead intent marker**. `SENDING` is *not* in the
 poller's dispatch set, so if the post-send SENT stamp later fails, the row is left in
 `SENDING` and is never re-dispatched — the customer is not double-sent. If the SENDING
 write itself fails, nothing has been sent yet, so the handler returns without sending
 and the row retries next cycle. The design always fails toward *not* sending.
+
+The same marker covers a **lost send response** (since 2026-12-17). When the request
+reached Graph but no reply came back — a read timeout, or a connection closed
+mid-request — `graph_client` raises `GraphResponseLostError` and the engine leaves the
+row in `SENDING` with a CRITICAL (`weekly_send.send_outcome_unknown`) instead of marking
+it FAILED, because Graph may already have delivered it. A human confirms delivery in the
+sending mailbox's Sent Items. Only failures that provably sent nothing — the connection
+was never made, or Graph answered with an error status — are retried automatically.
+Delivery is therefore **at most once** per approved row, with one known exception: an
+HTTP 5xx reply that Graph returns *after* accepting the message is still retried
+(tracked in `docs/tech_debt.md`).
 
 ### HELD — operator-actionable refusals
 

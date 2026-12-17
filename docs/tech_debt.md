@@ -3373,3 +3373,53 @@ lines and 3 marks, so this is theoretical today.
 page, or order the events read so marks on removed lines are never the ones dropped.
 
 Surfaced: 2026-10-21, receipt-void Worker security re-review.
+
+## [OPEN 2026-12-17, medium] Send engine at-most-once — what the lost-response fix does not cover
+
+The shared send engine (`safety_reports/weekly_send.py`, all five send lanes) now leaves a row in
+`SENDING` with a CRITICAL `weekly_send.send_outcome_unknown` when the request reached Graph and no
+response came back (`shared/graph_client.GraphResponseLostError`), instead of marking it FAILED and
+re-sending it. Before the fix one lost 202 meant two deliveries and every-reply-lost meant three
+(`tests/test_send_engine_at_most_once.py`). Production logs held one send ever and no transport
+errors, so no duplicate is known to have gone out. These are the edges the fix leaves open:
+
+- **A 5xx Graph returns after accepting the message is still retried.** A 502/504 from a gateway
+  in front of Exchange can arrive after the backend queued the mail; `_check_response` types it as
+  plain `GraphError`, so the row goes FAILED and is re-sent. Treating every 5xx on `/sendMail` and
+  `/messages/{id}/send` as outcome-unknown would close it, at the cost of a human step for every
+  ordinary 503. Not done without evidence that it happens — it needs a decision from Seth.
+- **`_request` retries a 429/503 on the send POST inside one call** (`MAX_RETRIES = 3`). A 429 is
+  Graph throttling the request before processing it; a 503 is believed to mean the same, but that
+  is not verified against Microsoft's documentation. Same class as above: a non-idempotent POST
+  retried on a server status.
+- **The operator step depends on the CRITICAL reaching someone.** Watchdog Check N re-reports the
+  stuck row hourly on the dashboard and in ITS_Errors, but the push leg is the Resend sender still
+  on the sandbox domain (PM-3 above). Until CL-10 lands, an `outcome_unknown` row is found by
+  looking, not by being told.
+- **A lost reply on upload-session steps 1–2 leaves an unsent draft in the sending mailbox's
+  Drafts.** It is inert (only step 4 transmits) and the retry builds a fresh draft, but nothing
+  cleans the orphan up.
+
+**Tag:** `external-send-gate`, `weekly_send`, `graph`, `at-most-once`.
+
+**Revisit when:** the first `weekly_send.send_outcome_unknown` CRITICAL fires in production (check
+whether the message had in fact been delivered, which says how often the human step is a false
+alarm), or any duplicate delivery is reported by a customer, vendor or subcontractor.
+
+Surfaced: 2026-12-17, agent-loop brief Task 0 (decision D5, option a).
+
+## [OPEN 2026-12-17, low] Two upload-session tests patch a threshold constant the engine never reads
+
+`tests/test_weekly_send.py` (around lines 311 and 506) patches
+`weekly_send.UPLOAD_SESSION_THRESHOLD_BYTES` to force the upload-session branch. The engine reads
+`cfg.upload_session_threshold_bytes`, which `CONFIG` bound at import, so the patch does nothing:
+deleting the line leaves the test passing. The tests still reach the branch because their packets
+happen to be large enough, so they prove what they claim, but the patch reads as the reason and is
+not. Fix: build a `SendConfig` with `dataclasses.replace(weekly_send.CONFIG,
+upload_session_threshold_bytes=10)` and pass it in, or delete the patch and size the packet.
+
+**Tag:** `tests`, `weekly_send`.
+
+**Revisit when:** next edit to `tests/test_weekly_send.py`.
+
+Surfaced: 2026-12-17, agent-loop brief validation.
