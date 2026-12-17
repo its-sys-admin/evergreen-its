@@ -85,8 +85,8 @@ The **safety send** worker (a *separate* program with no AI in it) picks up each
 - **sends** the email, and marks the row **SENT** with the timestamp.
 
 If the recipient is missing or the packet can't be found, the row is **HELD** (not sent, flagged
-for you to fix) rather than sent to the wrong place or sent blank. An email hiccup that
-provably sent nothing is **retried** a few times before it gives up and raises a critical alert.
+for you to fix) rather than sent to the wrong place or sent blank. An email error that
+normally means nothing was sent is **retried** a few times before it gives up and raises a critical alert.
 But if the connection to Microsoft dropped after the email was handed over, ITS cannot know
 whether it went — so it does **not** retry (that could send it twice). It raises a critical
 alert and leaves the row at **SENDING** for a person to check.
@@ -120,7 +120,8 @@ alert and leaves the row at **SENDING** for a person to check.
   runbook `docs/runbooks/safety_weekly_send.md` has the step-by-step.
 - **Send Status has sat at SENDING for more than 15 minutes** — the email may or may not have
   gone. Do **not** set it back to PENDING (that sends it again). Look in the sending mailbox's
-  Sent Items for the subject and recipient named in the alert, and tell Seth what you find.
+  Sent Items for the subject named in the alert, sent to the recipient written in the row's
+  Notes, and tell Seth what you find.
   The runbook `docs/runbooks/safety_weekly_send.md` (Symptom F) has the steps.
 - **A photo was refused** — look in `ITS_Review_Queue` for the flagged item; the runbook
   `docs/runbooks/safety_photo_path.md` covers it.

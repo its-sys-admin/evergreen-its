@@ -458,8 +458,11 @@ def _never_connected() -> requests.ConnectionError:
         (requests.ConnectionError("reset"), graph_client.GraphResponseLostError, True),
         (requests.exceptions.SSLError("eof"), graph_client.GraphResponseLostError, True),
         (requests.exceptions.ChunkedEncodingError("cut"), graph_client.GraphResponseLostError, True),
-        # The shapes a post-send TLS failure and a mid-request close REALLY take — the
-        # MaxRetryError unwrap must find a non-NewConnectionError reason and say "lost".
+        # MaxRetryError-wrapped failures whose reason is NOT NewConnectionError must read as
+        # "lost". The SSL one is the real urllib3 shape of a TLS failure after the request
+        # went out; the ProtocolError one is defensive — a real mid-request close arrives
+        # unwrapped, ConnectionError(ProtocolError), pinned by the loopback test in
+        # tests/test_send_engine_at_most_once.py.
         (
             _wrapped(requests.exceptions.SSLError, Urllib3SSLError("eof")),
             graph_client.GraphResponseLostError, True,

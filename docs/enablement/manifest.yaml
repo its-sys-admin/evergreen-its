@@ -86,7 +86,7 @@ docs:
     title: "Safety Reports — Submit, Review, Weekly Packet"
     version: v1
     source: docs/enablement/safety_reports_guide.md
-    sha256: 64546e2ad006b1110d1d882400d72ed48aaab09a18014d09c8c3fb449a5d6654
+    sha256: 39f936f2fb114f70464117bb2343a98e5da735ac84704bfa97d8a5467d7960f6
 
   - key: portal_admin_dashboard
     title: "The Portal Admin Dashboard (Accounts)"
@@ -139,7 +139,7 @@ docs:
     title: "ITS Data Model Reference"
     version: v1
     source: docs/references/data_model_reference.md
-    sha256: 512c45e3f427021eb27cfab5aa5e14a55bd578169339bb709ae02137f2b74573
+    sha256: 4cfe5edfb79093fe01ba70310a17c9ef15acc22185cfe74c321ae26f6444666d
     audience: operator
 
   - key: integration_reference
@@ -160,7 +160,7 @@ docs:
     title: "ITS Escalation Matrix"
     version: v1
     source: docs/references/escalation_matrix.md
-    sha256: 1120612c700f8e012862fba5da3eaad7c161abd5499042b91e1bc7a1be2da21a
+    sha256: d8d358ed82a1d90e59a23ea90d119b5d120063a1f12dc915380ea78dcac0e4d3
     audience: "operator / successor-operator"
 
   - key: glossary
@@ -185,5 +185,5 @@ docs:
     title: "ITS Troubleshooting Guide"
     version: v1
     source: docs/troubleshooting/troubleshooting_guide.md
-    sha256: b7310fe9ec3221f320ad78a641bca472c4f8c69a5f2c13c9a6be80c0255157ed
+    sha256: b97f0809244d70f2436fa8022b760375e82111b1371a59e7e1b270fa3e860102
     audience: operator

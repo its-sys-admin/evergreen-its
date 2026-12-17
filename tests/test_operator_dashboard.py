@@ -231,6 +231,24 @@ def test_send_queue_source_rolls_up_status(monkeypatch: pytest.MonkeyPatch) -> N
     assert result.severity == "error"  # a FAILED row makes the panel error-severity
 
 
+def test_send_queue_source_flags_a_row_stuck_in_sending(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A SENDING row alone (no FAILED / HELD) must not read as all-clear: it is a send whose
+    # outcome is unknown or whose SENT stamp failed, and it is never re-sent on its own, so
+    # a person has to look (runbook safety_weekly_send.md, Symptom F).
+    import shared.sheet_ids as sid
+    import shared.smartsheet_client as ss
+    from operator_dashboard.sources.smartsheet_panels import SEV_WARN, SendQueueSource
+
+    rowsets = {sid.SHEET_RFQ_PENDING_REVIEW: [{"Send Status": "SENDING"}, {"Send Status": "SENT"}]}
+    monkeypatch.setattr(ss, "get_rows", lambda sheet_id, **kw: list(rowsets.get(sheet_id, [])))
+    result = SendQueueSource().fetch()
+    assert result.available
+    assert result.severity == "warn"
+    assert "1 SENDING" in result.summary
+    sending = [r for r in result.rows if r.get("status") == "SENDING"]
+    assert len(sending) == 1 and sending[0]["_sev"] == SEV_WARN
+
+
 def test_send_queue_source_fail_soft_per_sheet(monkeypatch: pytest.MonkeyPatch) -> None:
     # one unreachable sheet degrades to a "(unavailable)" row; the panel still renders
     import shared.sheet_ids as sid

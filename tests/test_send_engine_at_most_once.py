@@ -58,6 +58,7 @@ from shared.graph_client import (
     GraphResponseLostError,
     GraphTimeoutError,
 )
+from shared.redact import redact
 from shared.smartsheet_client import SmartsheetError
 
 ROW_ID = 50
@@ -82,6 +83,7 @@ class RowStore:
         self.history: list[str] = [wsr_review.STATUS_PENDING]
         self.fail_sent_stamp = False
         self.fail_outcome_unknown_write = False
+        self.fail_every_write = False  # set mid-send to fail the outcome-unknown writes too
 
     def get_row(self, sheet_id, row_id, *args, **kwargs):
         assert row_id == ROW_ID
@@ -91,6 +93,8 @@ class RowStore:
         for update in updates:
             assert update["_row_id"] == ROW_ID
             new_status = update.get(wsr_review.COL_SEND_STATUS)
+            if self.fail_every_write:
+                raise SmartsheetError("injected: Smartsheet unreachable")
             if self.fail_sent_stamp and new_status == wsr_review.STATUS_SENT:
                 raise SmartsheetError("injected: SENT-stamp write failed")
             if (self.fail_outcome_unknown_write and wsr_review.COL_NOTES in update
@@ -219,13 +223,16 @@ def test_lost_response_leaves_row_sending_with_critical_and_note(mocker):
     notes = store.row[wsr_review.COL_NOTES]
     assert "[SEND_OUTCOME_UNKNOWN:" in notes
     assert "[SEND_RETRY_COUNT: 1]" in notes  # unchanged — no retry was scheduled
-    crit = next(c for c in log.call_args_list
-                if c.kwargs.get("error_code") == "weekly_send.send_outcome_unknown")
     # The operator needs mailbox, subject AND recipient to find THIS row's message in
     # Sent Items — subjects repeat across rows (every vendor row of one RFQ shares one).
-    assert "safety@evergreenmirror.com" in crit.args[2]
-    assert "Weekly Safety Report — Bradley 1 — week of 2026-05-30" in crit.args[2]
-    assert "pm@evergreenmirror.com" in crit.args[2]
+    # Assert on what the operator can READ: §54 redaction rewrites every address in the
+    # CRITICAL's ITS_Errors / Resend / Sentry copies, so the addresses live in Notes.
+    assert "from safety@evergreenmirror.com to pm@evergreenmirror.com" in notes
+    crit = next(c for c in log.call_args_list
+                if c.kwargs.get("error_code") == "weekly_send.send_outcome_unknown")
+    seen_by_operator = redact(crit.args[2])
+    assert "Weekly Safety Report — Bradley 1 — week of 2026-05-30" in seen_by_operator
+    assert "Notes" in seen_by_operator
 
 
 def test_notes_write_failure_still_leaves_row_sending(mocker):
@@ -238,6 +245,56 @@ def test_notes_write_failure_still_leaves_row_sending(mocker):
     assert store.row[wsr_review.COL_SEND_STATUS] == wsr_review.STATUS_SENDING
     assert len(outbox.accepted) == 1
     assert "weekly_send.outcome_unknown_note_failed" in _codes(log, weekly_send.Severity.WARN)
+    assert "weekly_send.outcome_unknown_reassert_failed" not in _codes(log)
+
+
+def _lost_while_a_person_sets_pending(store: RowStore, delivered: list[int], *,
+                                      then_smartsheet_fails: bool = False):
+    def send(**kwargs):
+        delivered.append(1)  # Graph accepted the message...
+        store.row[wsr_review.COL_SEND_STATUS] = wsr_review.STATUS_PENDING  # ...meanwhile
+        store.fail_every_write = then_smartsheet_fails
+        raise GraphReadTimeoutError("injected: reply lost")
+    return send
+
+
+def test_notes_write_failure_still_reasserts_sending(mocker):
+    """The Notes write fails (e.g. the cell is over Smartsheet's length limit) in the
+    same race: the status-only fallback must still put the row back to SENDING."""
+    store = RowStore()
+    store.fail_outcome_unknown_write = True
+    log = _wire(mocker, store, GraphOutbox(faults=[]))
+    delivered: list[int] = []
+    mocker.patch.object(weekly_send.graph_client, "send_mail",
+                        side_effect=_lost_while_a_person_sets_pending(store, delivered))
+
+    assert _poll_cycle(store) == "send_outcome_unknown"
+    assert store.row[wsr_review.COL_SEND_STATUS] == wsr_review.STATUS_SENDING
+    assert _poll_cycle(store) is None
+    assert delivered == [1]
+    assert "weekly_send.outcome_unknown_note_failed" in _codes(log, weekly_send.Severity.WARN)
+
+
+def test_reassert_failure_raises_its_own_critical(mocker):
+    """Both writes fail. The row cannot be protected from here, so the operator must be
+    told — by a CRITICAL with its own error code, so the push-leg dedupe on
+    send_outcome_unknown cannot swallow it."""
+    store = RowStore()
+    log = _wire(mocker, store, GraphOutbox(faults=[]))
+    delivered: list[int] = []
+    mocker.patch.object(
+        weekly_send.graph_client, "send_mail",
+        side_effect=_lost_while_a_person_sets_pending(store, delivered, then_smartsheet_fails=True),
+    )
+
+    result = weekly_send.send_one_row(ROW_ID, weekly_send.CONFIG)
+
+    assert result.status == "send_outcome_unknown"
+    critical = _codes(log, weekly_send.Severity.CRITICAL)
+    assert "weekly_send.send_outcome_unknown" in critical
+    assert "weekly_send.outcome_unknown_reassert_failed" in critical
+    assert "weekly_send.outcome_unknown_note_failed" not in _codes(log)
+    assert delivered == [1]
 
 
 def test_status_changed_during_a_lost_send_is_put_back_to_sending(mocker):

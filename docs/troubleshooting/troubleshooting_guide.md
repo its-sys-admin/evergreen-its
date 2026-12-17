@@ -330,15 +330,16 @@ A field submission enters at the send-free portal, is pulled + filed on the Mac,
 
 **Resolution class:** Escalate to Seth (co-resolve)
 
-**Signals:** stuck SENDING, SENDING with no Sent At, send_outcome_unknown, post_send_row_update_failed
+**Signals:** stuck SENDING, SENDING with no Sent At, send_outcome_unknown, post_send_row_update_failed, outcome_unknown_reassert_failed
 
 **Checks (in order):**
-- Which alert came with it? send_outcome_unknown → Microsoft may have accepted the email but the reply was lost; post_send_row_update_failed → it was sent and only the SENT stamp failed; neither → the daemon stopped mid-send.
+- outcome_unknown_reassert_failed? Act now — if the row reads PENDING or FAILED, set it to SENDING (stops a re-send, sends nothing).
+- Which alert came with it? send_outcome_unknown → Microsoft may have accepted the email but the reply was lost; post_send_row_update_failed → it was sent and only the SENT stamp failed; neither → the daemon stopped mid-send, or a FAILED/HELD write-back failed (WARN mark_failed_failed / mark_held_failed).
 - Did it go to SENDING in the last 15 minutes? A large send can still be in flight — wait.
-- Is the message in the sending mailbox's Sent Items with the same subject AND recipient (all three are in the send_outcome_unknown CRITICAL)? Subjects repeat across RFQ vendors.
+- Is there a message in the sending mailbox's Sent Items with the same subject (or PO/RFQ/subcontract number), the same recipient, sent after the row went to SENDING? For send_outcome_unknown the mailbox and recipient are in the row's Notes (alerts blank email addresses); otherwise read them as the send did (runbook Symptom F). Subjects repeat across RFQ vendors and recompiled weeks.
 
 **Resolutions (in order):**
-- Bring what you found to Seth. Found → the row is marked SENT with Sent At from Sent Items (records what happened; sends nothing). Not found → Seth decides on the re-send. (post_send_row_update_failed is the exception — the email is known to have gone, so the operator sets SENT directly.)
+- Bring what you found to Seth, whichever alert it was. Found → the row is marked SENT with Sent At from Sent Items (records what happened; sends nothing). Not found → Seth decides on the re-send.
 - Never set PENDING or FAILED yourself — that re-sends it (double-send risk).
 
 **See also:** runbook `docs/runbooks/safety_weekly_send.md` · watchdog `_check_stuck_wsr_send`

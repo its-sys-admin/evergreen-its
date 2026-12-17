@@ -1536,8 +1536,9 @@ def _check_stuck_wsr_send() -> CheckResult:
     this check it would sit SILENTLY unsent/unrecorded. A legitimate SENDING lasts
     seconds (minutes for a large upload-session send), so a row this (hourly) check
     catches is almost always stuck → WARN
-    (operator: check the sending mailbox's Sent Items — found → mark SENT; not found →
-    escalate, because setting PENDING re-sends it. §43: safety_weekly_send.md Symptom F).
+    (operator: check the sending mailbox's Sent Items for the subject AND recipient, then
+    bring the finding to Seth — the row's Send Status is co-resolved, and setting PENDING
+    re-sends it. §43: safety_weekly_send.md Symptom F).
 
     Scans every lane in `_REVIEW_SHEETS` (it scanned only WSR until 2026-07-21, so a
     stuck row on the three vendor-facing procurement lanes was never reported).
@@ -1580,8 +1581,10 @@ def _check_stuck_wsr_send() -> CheckResult:
         severity=Severity.WARN,
         summary=(
             f"{len(stuck)} review row(s) stuck in SENDING (sent-but-not-stamped, send "
-            f"outcome unknown, or daemon died mid-send) — check the sending mailbox's Sent "
-            f"Items: found → mark SENT; not found → escalate to Seth before re-sending."
+            f"outcome unknown, or daemon died mid-send) — never re-sent automatically. Check "
+            f"the sending mailbox's Sent Items for the subject AND recipient, then bring "
+            f"what you find to Seth (runbook safety_weekly_send.md, Symptom F). Do not set "
+            f"PENDING or FAILED — that re-sends it."
         ),
         details=details,
     )

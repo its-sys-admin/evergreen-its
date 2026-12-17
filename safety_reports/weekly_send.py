@@ -758,7 +758,9 @@ def send_one_row(row_id: int, cfg: SendConfig) -> SendResult:
             Severity.CRITICAL, cfg.script_name,
             f"row_id={row_id} send fired but SENT-stamp failed: {exc!r}. Row is left in "
             f"SENDING (the write-ahead marker), so it is NOT re-dispatched — no double-send. "
-            f"Operator: confirm delivery, then mark SENT (watchdog Check N also flags this).",
+            f"Operator: confirm it in the sending mailbox's Sent Items (subject AND "
+            f"recipient), then bring it to Seth — Send Status and Sent At are set with Seth "
+            f"(runbook safety_weekly_send.md, Symptom F; watchdog Check N also flags this).",
             error_code="weekly_send.post_send_row_update_failed", exc_info=repr(exc),
         )
         return SendResult(status="sent", row_id=row_id, project_name=project_name, error=f"row_update_failed: {exc!r}", retry_count=retry_count)
@@ -856,28 +858,38 @@ def _mark_outcome_unknown(
     PENDING left there would re-send a message that may already have been delivered.
     The retry counter is NOT bumped: no retry is scheduled.
 
-    The CRITICAL names the mailbox, the subject AND the recipient: subjects are not
-    unique (every vendor row of one RFQ shares one), so a Sent Items match on subject
-    alone could "confirm" a different row's message. Resolution is co-resolved with
-    Seth — §43 runbook docs/runbooks/safety_weekly_send.md, Symptom F.
+    The sending mailbox and the RECIPIENT go in the row's Notes tag, not only in the
+    CRITICAL: subjects are not unique (every vendor row of one RFQ shares one), so the
+    operator must match the recipient too, and the §54 backstop (shared/redact.py)
+    rewrites every email address in ITS_Errors, Resend and Sentry to
+    ``<redacted-email>`` — an address in the CRITICAL would never reach them. The
+    review sheet already holds the recipient, so Notes adds no new exposure.
+
+    If the combined write fails, a status-only write is tried once (a Notes cell over
+    Smartsheet's length limit fails the pair but not the status alone). If that fails
+    too, a second CRITICAL says so: the row is then still SENDING unless someone
+    changed it during the send, and that case would be re-sent next cycle.
+    Resolution is co-resolved with Seth — §43 runbook safety_weekly_send.md, Symptom F.
     """
     error_text = f"{type(exc).__name__}: {exc!r}"
     error_log.log(
         Severity.CRITICAL, cfg.script_name,
         f"row_id={row_id} project={project_name!r}: send OUTCOME UNKNOWN — the connection to "
         f"Graph was made but no response came back, so the email may already have been "
-        f"delivered. Row kept in SENDING and will NOT be re-sent automatically. Operator: in "
-        f"the Sent Items of {from_mailbox!r}, look for subject {subject!r} sent to "
-        f"{to_addr!r}, then bring what you find to Seth (runbook safety_weekly_send.md, "
-        f"Symptom F). Do not set the row to PENDING or FAILED — that re-sends it. Watchdog "
-        f"Check N also reports this row.",
+        f"delivered. The row is kept in SENDING and will NOT be re-sent automatically. "
+        f"Operator: the sending mailbox and the recipient are in the row's Notes "
+        f"([SEND_OUTCOME_UNKNOWN] tag); look in that mailbox's Sent Items for subject "
+        f"{subject!r} sent to that recipient, then bring what you find to Seth (runbook "
+        f"safety_weekly_send.md, Symptom F). Do not set the row to PENDING or FAILED — that "
+        f"re-sends it. Watchdog Check N also reports this row.",
         error_code="weekly_send.send_outcome_unknown", exc_info=error_text,
     )
+    stamp = datetime.now(UTC).replace(microsecond=0).isoformat()
     new_notes = _update_notes_tags(
         notes, new_last_error=error_text,
         new_status_note=(
-            f"[SEND_OUTCOME_UNKNOWN: {datetime.now(UTC).replace(microsecond=0).isoformat()} "
-            f"— check Sent Items before re-sending]"
+            f"[SEND_OUTCOME_UNKNOWN: {stamp} — from {from_mailbox} to {to_addr} — check "
+            f"Sent Items, then co-resolve with Seth, do not re-send]"
         ),
     )
     try:
@@ -890,14 +902,32 @@ def _mark_outcome_unknown(
             }],
         )
     except SmartsheetError as note_exc:
-        # The write-ahead marker already put the row in SENDING, so this costs the Notes
-        # breadcrumb (and the re-assert); the CRITICAL above and Check N still surface it.
-        error_log.log(
-            Severity.WARN, cfg.script_name,
-            f"row_id={row_id}: failed to write the SEND_OUTCOME_UNKNOWN note: {note_exc!r}. "
-            f"Row remains in SENDING.",
-            error_code="weekly_send.outcome_unknown_note_failed",
-        )
+        try:
+            smartsheet_client.update_rows(
+                cfg.review.SHEET_ID,
+                [{"_row_id": row_id, cfg.review.COL_SEND_STATUS: cfg.review.STATUS_SENDING}],
+            )
+        except SmartsheetError as status_exc:
+            error_log.log(
+                Severity.CRITICAL, cfg.script_name,
+                f"row_id={row_id} project={project_name!r}: after a send with an UNKNOWN "
+                f"outcome, Send Status could not be written back to SENDING "
+                f"({status_exc!r}). The row is still SENDING unless someone changed it "
+                f"during the send. Check it NOW: if it reads PENDING or FAILED, set it to "
+                f"SENDING (that sends nothing) — otherwise the next poll cycle sends it "
+                f"again. Then follow runbook safety_weekly_send.md, Symptom F.",
+                error_code="weekly_send.outcome_unknown_reassert_failed",
+                exc_info=f"{note_exc!r}; {status_exc!r}",
+            )
+        else:
+            # Status re-asserted; only the Notes breadcrumb (mailbox, recipient, time)
+            # is missing. The runbook names each lane's recipient source for this case.
+            error_log.log(
+                Severity.WARN, cfg.script_name,
+                f"row_id={row_id}: failed to write the SEND_OUTCOME_UNKNOWN note: "
+                f"{note_exc!r}. Send Status was re-written as SENDING on its own.",
+                error_code="weekly_send.outcome_unknown_note_failed",
+            )
     return SendResult(
         status="send_outcome_unknown", row_id=row_id, project_name=project_name,
         error=error_text, retry_count=retry_count,
