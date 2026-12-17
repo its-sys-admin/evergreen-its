@@ -3373,3 +3373,134 @@ lines and 3 marks, so this is theoretical today.
 page, or order the events read so marks on removed lines are never the ones dropped.
 
 Surfaced: 2026-10-21, receipt-void Worker security re-review.
+
+## [OPEN 2026-12-17, medium] Send engine at-most-once — what the lost-response fix does not cover
+
+The shared send engine (`safety_reports/weekly_send.py`, all five send lanes) now leaves a row in
+`SENDING` with a CRITICAL `weekly_send.send_outcome_unknown` when the request reached Graph and no
+response came back (`shared/graph_client.GraphResponseLostError`), instead of marking it FAILED and
+re-sending it. Before the fix one lost 202 meant two deliveries and every-reply-lost meant three
+(`tests/test_send_engine_at_most_once.py`). Production logs held one send ever and no transport
+errors, so no duplicate is known to have gone out. These are the edges the fix leaves open:
+
+- **A 5xx Graph returns after accepting the message is still retried.** Microsoft's Graph error
+  reference defines 504 as a proxy that "didn't receive a timely response from the upstream
+  server", so a 502/504 can arrive after the backend queued the mail; `_check_response` types it as
+  plain `GraphError`, so the row goes FAILED and is re-sent. Treating every 5xx on `/sendMail` and
+  `/messages/{id}/send` as outcome-unknown would close it, at the cost of a human step for every
+  ordinary 503. Not done without evidence that it happens — it needs a decision from Seth.
+- **`_request` retries a 429/503 on the send POST inside one call** (`MAX_RETRIES = 3`), and logs
+  nothing when the retry succeeds. Microsoft documents both as retryable — 429 is throttling, and
+  503 reads "temporarily unavailable … You can repeat the request after a delay" — so this is
+  believed safe. It is listed because it is the same shape as the 504 case (a non-idempotent POST
+  retried on a server status), and because a duplicate here would leave no trace at all.
+- **The at-most-once guard lives in the pollers, not the engine.** `send_one_row` refuses SENT and
+  HELD rows but not SENDING, so a lane's send command run by hand on a SENDING row sends it again.
+  That is the intended re-send tool for Seth, and no runbook offers it as a repair step. A refusal
+  in the engine (with an explicit override for the deliberate re-send) would make the guarantee
+  hold for every caller.
+- **The operator step depends on the CRITICAL reaching someone.** Watchdog Check N re-reports the
+  stuck row hourly on the dashboard and in ITS_Errors, but the push leg is the Resend sender still
+  on the sandbox domain (PM-3 above). Until CL-10 lands, an `outcome_unknown` row is found by
+  looking, not by being told.
+- **A lost reply on upload-session steps 1–2 leaves an unsent draft in the sending mailbox's
+  Drafts.** It is inert (only step 4 transmits) and the retry builds a fresh draft, but nothing
+  cleans the orphan up.
+
+**Tag:** `external-send-gate`, `weekly_send`, `graph`, `at-most-once`.
+
+**Revisit when:** the first `weekly_send.send_outcome_unknown` CRITICAL fires in production (check
+whether the message had in fact been delivered, which says how often the human step is a false
+alarm), or any duplicate delivery is reported by a customer, vendor or subcontractor.
+
+Surfaced: 2026-12-17, agent-loop brief Task 0 (decision D5, option a).
+
+## [OPEN 2026-12-17, low] Two upload-session tests patch a threshold constant the engine never reads
+
+`tests/test_weekly_send.py` (around lines 311 and 506) patches
+`weekly_send.UPLOAD_SESSION_THRESHOLD_BYTES` to force the upload-session branch. The engine reads
+`cfg.upload_session_threshold_bytes`, which `CONFIG` bound at import, so the patch does nothing:
+deleting the line leaves the test passing. The tests still reach the branch because their packets
+happen to be large enough, so they prove what they claim, but the patch reads as the reason and is
+not. Fix: build a `SendConfig` with `dataclasses.replace(weekly_send.CONFIG,
+upload_session_threshold_bytes=10)` and pass it in, or delete the patch and size the packet.
+
+**Tag:** `tests`, `weekly_send`.
+
+**Revisit when:** next edit to `tests/test_weekly_send.py`.
+
+Surfaced: 2026-12-17, agent-loop brief validation.
+
+## [OPEN 2026-12-17, medium] `tests/test_publish_daemon.py` reaches for LIVE state on the production Mac — 29 failures there, invisible to CI and the dev Mac
+
+Running the full suite in an isolated worktree on the production host (2026-12-17) gave 29 failures,
+all in `tests/test_publish_daemon.py`, identical at `main` (2f5b5fb) and on the at-most-once branch.
+Each is conftest's `_forbid_live_state_writes` guard firing on
+`~/its/state/publish_daemon_config_read_failures.json.lock`: the guard raised before anything was
+opened, and a before/after hash of `~/its/state` showed no change, so nothing was written.
+
+Cause: `safety_reports/publish_daemon._CONFIG_READ_FENCE` is a `sustained_failure.TransientFence`
+holding its `state_path` inside the object. conftest's module-attribute sweep cannot see a Path held
+in an object, and `_LIVE_STATE_COUNTERS` (the hand list for exactly that case) does not name it. The
+fence touches its file only when the live counter file already exists — true on the production Mac,
+where the real daemon keeps it, and false on the dev Mac and on the ubuntu CI runner, which is why
+nothing else ever saw it (§53, sandbox masks production).
+
+Other module-level counters are also missing from `_LIVE_STATE_COUNTERS` —
+`compile_now_poll._SCAN_FAILS` / `_JOB_LEDGER`, `field_ops.schedule_poll` / `manifest_poll`
+`_FETCH_FAILS`, and three watchdog counters — but their tests did not fail on production; whether
+something else redirects them was not checked.
+
+**Fix:** redirect by type rather than by list — sweep first-party modules for `TransientFence` /
+`SustainedFailureCounter` instances (and `_JobScanLedger`) and repoint each one's state path at
+`tmp_path`, the same way the module-attribute sweep handles bare `Path` constants. Prove it bites
+by running the suite on a host where the live counter files exist.
+
+**Tag:** `tests`, `conftest`, `live-state-guard`, `sandbox-masks-production`.
+
+**Revisit when:** next change to `tests/conftest.py`'s live-state guards, or before anyone runs the
+suite on the production host again expecting a green result.
+
+Surfaced: 2026-12-17, production-host verification of the at-most-once send fix.
+
+## [OPEN 2026-12-17, high] PO and subcontract numbers absorb the send engine's Notes tags on any re-send — internal error text reaches the vendor-facing subject and attachment name
+
+`po_review.row_po_number` and `subcontract_review.row_sc_number` read the contractual number out of
+the review row's Notes with `(?:^|;\s*)po_number=([^;]+?)(?:;|$)` (and the `sc_number=` twin). The
+shared send engine appends its own tags to Notes with a SPACE, not a `;`
+(`weekly_send._update_notes_tags`), so once a row has failed once, the number runs to the end of
+the string. Reproduced 2026-12-17 against `main`:
+
+```
+PO seed : po_id=7; po_number=PO-0042
+after   : po_id=7; po_number=PO-0042 [SEND_RETRY_COUNT: 1] [LAST_SEND_ERROR: GraphError: HTTP 503: Service Unavailable]
+parsed  : 'PO-0042 [SEND_RETRY_COUNT: 1] [LAST_SEND_ERROR: GraphError: HTTP 503: Service Unavailable]'
+```
+
+`po_send` builds the vendor-facing subject and the PDF attachment name from that value at send
+time, so the RETRY of any FAILED PO goes out titled with ITS's internal error text — which, for a
+transport error, includes the Graph URL with the sending mailbox. The subcontract lane has the same
+parser. A row whose Notes end with `supersedes_po_id=…` happens to parse correctly.
+
+The RFQ lane is hit differently (checked the same day): its number is never the last field, so the
+subject is clean, but the LAST field is. With a quote form, `form_box_file_id` stops matching after
+a retry, so `rfq_send` sends the retry WITHOUT the fillable quote form. Without one, `vendor_key`
+absorbs the tags (`'ACME [SEND_RETRY_COUNT: 1] [LAST_SEND_ERROR: …]'`), and `rfq_poll`'s
+status-mirror pass reads it (`rfq_poll.py`, `row_vendor_key`). Pre-existing: it needs nothing from
+the 2026-12-17 at-most-once change, only one ordinary FAILED → retry. That change adds one more
+way to reach it — a row kept in SENDING carries `[LAST_SEND_ERROR]` and `[SEND_OUTCOME_UNKNOWN: … from
+<mailbox> to <recipient> …]`, so if Seth re-sends it, the subject is corrupted the same way and
+carries both addresses. Production logs show one send ever
+(safety) and the send gates read `false` in the 2026-12-17 startup logs, so no corrupted PO or
+subcontract is known to have gone out.
+
+**Fix (needs its own adversarial review — vendor-facing envelope, External Send Gate class):**
+either stop the parsers at the first `[` / whitespace, or have `_update_notes_tags` join with `; `.
+The second changes every lane's Notes format, so the first is the smaller change; either way, add a
+test that a retried row's subject and attachment name equal the first attempt's.
+
+**Tag:** `external-send-gate`, `po_materials`, `subcontracts`, `weekly_send`, `vendor-facing`.
+
+**Revisit when:** before the first PO / subcontract / RFQ send gate is turned on for real sends.
+
+Surfaced: 2026-12-17, adversarial review (attacker lens) of the at-most-once send fix.

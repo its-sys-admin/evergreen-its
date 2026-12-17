@@ -86,7 +86,7 @@ docs:
     title: "Safety Reports — Submit, Review, Weekly Packet"
     version: v1
     source: docs/enablement/safety_reports_guide.md
-    sha256: 49e5f9bf9b0fe2a0db3d623fd9b4853fa6fb09db3aca3fec10d6e03192c7c40a
+    sha256: ba3c2a30a17036384cbc53d86e391850f19a043e6d3c0a4d334cac0f2cb50ed0
 
   - key: portal_admin_dashboard
     title: "The Portal Admin Dashboard (Accounts)"
@@ -132,42 +132,42 @@ docs:
     title: "ITS Daemon Reference"
     version: v1
     source: docs/references/daemon_reference.md
-    sha256: ab330d192fd0b8a69d8c62f38ede59af8b1cd8ecebd706d7b02a910f533aa263
+    sha256: 731326439999d69d746c0fc61ca791e5ff9b3ffd8afe9686a54ef3499ce515eb
     audience: operator
 
   - key: data_model_reference
     title: "ITS Data Model Reference"
     version: v1
     source: docs/references/data_model_reference.md
-    sha256: 234ad3e8526c3ed318f2c0d65c66793694b276e8c4788f1e817158166f1b3a54
+    sha256: 4cfe5edfb79093fe01ba70310a17c9ef15acc22185cfe74c321ae26f6444666d
     audience: operator
 
   - key: integration_reference
     title: "ITS Integration Reference"
     version: v1
     source: docs/references/integration_reference.md
-    sha256: 42adf0c770cbee9e73dbc28f635e18fd857cff134e0cbe7da826250c2c0a9bce
+    sha256: d9d61839d4868ba4557825793fa477f91262512071636210dde01464ddc7e297
     audience: operator
 
   - key: security_trust_model
     title: "ITS Security & Trust Model"
     version: v1
     source: docs/references/security_trust_model.md
-    sha256: e4b0770060874e47f05f6858ffe2aab9c1179d0bd625797fd114ef15259d24e6
+    sha256: 704b9ef139d6f8d7ec61d5f0aaa616680f012affb04c0a70069140516c331367
     audience: operator
 
   - key: escalation_matrix
     title: "ITS Escalation Matrix"
     version: v1
     source: docs/references/escalation_matrix.md
-    sha256: 3640557367df6e46c270fefa48ef77afa03cf02e3a5a9afaa3b7ef215447f704
+    sha256: e1e9fd6c52e8ea502ad7c4eea3f82a5ffb9efdde69301d35d58f4d834cfad22a
     audience: "operator / successor-operator"
 
   - key: glossary
     title: "ITS Glossary"
     version: v1
     source: docs/references/glossary.md
-    sha256: 18a44abc013d487047be7087c24dc3326bd32dfe33d884a44c7b45aa408b543a
+    sha256: 65b23b633590a9f835b4967c861dcb95c5394b9dc9280ea9dc57663d25ed6f73
     audience: all
 
   - key: documentation_index
@@ -185,5 +185,5 @@ docs:
     title: "ITS Troubleshooting Guide"
     version: v1
     source: docs/troubleshooting/troubleshooting_guide.md
-    sha256: 02a77a4f2139fefe127f7078a0bbfaf671a79154ec5a1b81f89d6cdbb69b4378
+    sha256: 414f561b1b65ffc38babc610538c6ef5e922143b16700533960a23ba333b5abd
     audience: operator

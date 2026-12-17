@@ -109,8 +109,8 @@ _WPR_SEND_STATUS_VALUES: frozenset[str] = frozenset({
 
 # WSR_human_review Send Status = the WPR set PLUS `SENDING` — the write-ahead intent marker
 # weekly_send flips the row to immediately BEFORE the irreversible Graph send (PR #247), then
-# to SENT. SENDING is NOT a poller dispatch candidate, so a post-send stamp failure leaves the
-# row in SENDING and it is never re-sent (no double-send). This registry gates every
+# to SENT. SENDING is NOT a poller dispatch candidate, so a post-send stamp failure (or a lost
+# Graph reply, whose outcome is unknown) leaves the row in SENDING and it is never re-sent. This registry gates every
 # update_rows, so SENDING MUST be allowed here or the marker write raises PicklistViolationError
 # and the send is blocked — the regression this fixes (weekly_send_poll went DEGRADED, approved
 # reports could not send). WPR (decommissioned) never writes SENDING, so it keeps the old set.

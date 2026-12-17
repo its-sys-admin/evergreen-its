@@ -43,7 +43,11 @@ send_one_row pipeline
      chunked PUT → send) so it clears the ~3 MB inline /sendMail ceiling. Both paths
      are the same send capability and share the error fences below.
      GraphAuthError → CRITICAL + FAILED; GraphError → FAILED + retry (Notes-encoded);
-     retry-exhaust → CRITICAL.
+     retry-exhaust → CRITICAL. GraphResponseLostError (the request may have reached
+     Graph but no response came back — a read timeout or a connection lost
+     mid-request) → CRITICAL + the row is LEFT IN SENDING, never auto-retried: the
+     email may already have been delivered, and SENDING is not a dispatch status, so
+     a human confirms it in Sent Items. At-most-once (2026-12-17; see Stage 6).
   7. SENT + Sent At + Notes(sent ts).
 
 Schema-degradation (Notes-encoded retry state)
@@ -52,9 +56,11 @@ WSR has no `Send Retry Count` / `Last Send Error` columns, so both are tag-encod
 in `Notes` (`[SEND_RETRY_COUNT: N]`, `[LAST_SEND_ERROR: …]`) — parse-on-read,
 replace-or-append-on-write — exactly as the retired WPR path did (Op Stds §19).
 
-Send Status: PENDING | SENT | FAILED | HELD (the WSR picklist). HELD is an
+Send Status: PENDING | SENDING | SENT | FAILED | HELD (the WSR picklist). HELD is an
 operator-actionable refusal (the poller's filter excludes HELD from re-dispatch);
-FAILED auto-retries until MAX_SEND_RETRIES.
+FAILED auto-retries until MAX_SEND_RETRIES. SENDING is the write-ahead marker; a row
+left in it (stamp failed after a send, or the send's outcome is unknown) is never
+re-dispatched — watchdog Check N reports it for a human to resolve.
 """
 from __future__ import annotations
 
@@ -78,7 +84,12 @@ from shared import (
     smartsheet_client,
 )
 from shared.error_log import Severity, its_error_log
-from shared.graph_client import GraphAttachmentTooLargeError, GraphAuthError, GraphError
+from shared.graph_client import (
+    GraphAttachmentTooLargeError,
+    GraphAuthError,
+    GraphError,
+    GraphResponseLostError,
+)
 from shared.kill_switch import require_active
 from shared.required_config import ConfigKey, resolve_and_log
 from shared.smartsheet_client import SmartsheetError, SmartsheetNotFoundError
@@ -125,6 +136,7 @@ SendStatus = Literal[
     "held_missing_envelope",
     "row_not_found",
     "send_failed",
+    "send_outcome_unknown",
     "invalid_recipients",
 ]
 
@@ -636,6 +648,10 @@ def send_one_row(row_id: int, cfg: SendConfig) -> SendResult:
     # sent yet, so return without sending: the row stays PENDING/FAILED and retries next
     # cycle (a sustained Smartsheet outage is backstopped by the circuit breaker, which
     # also halts the poller's candidate read). Fail toward not-sending.
+    # The same marker is what makes a LOST SEND RESPONSE safe (2026-12-17): when Graph
+    # may have accepted the message but no reply came back, the row is simply left here
+    # in SENDING (see the GraphResponseLostError branch below) instead of being marked
+    # FAILED and re-sent next cycle.
     try:
         smartsheet_client.update_rows(
             cfg.review.SHEET_ID, [{"_row_id": row_id, cfg.review.COL_SEND_STATUS: cfg.review.STATUS_SENDING}],
@@ -694,6 +710,18 @@ def send_one_row(row_id: int, cfg: SendConfig) -> SendResult:
             error_code="weekly_send.graph_auth_failed", exc_info=repr(exc),
         )
         return _mark_failed(row_id, project_name, notes, retry_count + 1, f"GraphAuthError: {exc!r}", "send_failed", cfg)
+    except GraphResponseLostError as exc:
+        # AT-MOST-ONCE (operator decision D5, option a, 2026-12-17). Must precede the
+        # `except GraphError` below — it is a GraphError subclass. The request reached
+        # Graph and the reply was lost, so the email may ALREADY be in the recipient's
+        # inbox; marking FAILED would re-send it next cycle (measured: 2 deliveries for
+        # one lost reply, 3 when every reply is lost). Leave the row in SENDING (not a
+        # dispatch status in any lane) and hand it to a human: a mail that truly did
+        # not go waits for the operator instead of going twice.
+        return _mark_outcome_unknown(
+            row_id, project_name, notes, retry_count, exc, cfg,
+            from_mailbox=from_mailbox, subject=subject, to_addr=to_addr,
+        )
     except GraphError as exc:
         new_retry = retry_count + 1
         if new_retry >= cfg.max_send_retries:
@@ -728,9 +756,12 @@ def send_one_row(row_id: int, cfg: SendConfig) -> SendResult:
     except SmartsheetError as exc:
         error_log.log(
             Severity.CRITICAL, cfg.script_name,
-            f"row_id={row_id} send fired but SENT-stamp failed: {exc!r}. Row is left in "
-            f"SENDING (the write-ahead marker), so it is NOT re-dispatched — no double-send. "
-            f"Operator: confirm delivery, then mark SENT (watchdog Check N also flags this).",
+            f"row_id={row_id} project={project_name!r} send fired but SENT-stamp failed: "
+            f"{exc!r}. Row is left in SENDING (the write-ahead marker), so it is NOT "
+            f"re-dispatched — no double-send. Operator: confirm it in the sending mailbox's "
+            f"Sent Items — subject {subject!r}, and the recipient as runbook "
+            f"safety_weekly_send.md Symptom F says to find it — then bring it to Seth: Send "
+            f"Status and Sent At are set with Seth (watchdog Check N also flags this row).",
             error_code="weekly_send.post_send_row_update_failed", exc_info=repr(exc),
         )
         return SendResult(status="sent", row_id=row_id, project_name=project_name, error=f"row_update_failed: {exc!r}", retry_count=retry_count)
@@ -811,6 +842,110 @@ def _mark_failed(
             error_code="weekly_send.mark_failed_failed",
         )
     return SendResult(status=outcome_status, row_id=row_id, project_name=project_name, error=error_text, retry_count=retry_count)
+
+
+def _notes_safe(value: str) -> str:
+    """Make a value safe to embed in a Notes tag: no field separator, no tag brackets."""
+    return value.replace(";", ",").replace("[", "(").replace("]", ")").replace("\n", " ")
+
+
+def _mark_outcome_unknown(
+    row_id: int, project_name: str, notes: str, retry_count: int,
+    exc: GraphResponseLostError, cfg: SendConfig, *, from_mailbox: str, subject: str,
+    to_addr: str,
+) -> SendResult:
+    """The send's outcome is unknown: CRITICAL, record it in Notes, keep the row SENDING.
+
+    SENDING is not a dispatch status in any lane, so keeping the row there is what stops
+    the automatic re-send — the same recovery path as a failed SENT stamp (watchdog
+    Check N reports any row in SENDING). The write-ahead marker already set it; the
+    Notes write RE-ASSERTS it in the same update, because an upload-session send can be
+    in flight for minutes and a person could have changed Send Status meanwhile — a
+    PENDING left there would re-send a message that may already have been delivered.
+    The retry counter is NOT bumped: no retry is scheduled.
+
+    The sending mailbox and the RECIPIENT go in the row's Notes tag, not only in the
+    CRITICAL: subjects are not unique (every vendor row of one RFQ shares one), so the
+    operator must match the recipient too, and the §54 backstop (shared/redact.py)
+    rewrites every email address in ITS_Errors, Resend and Sentry to
+    ``<redacted-email>`` — an address in the CRITICAL would never reach them. The
+    review sheet already holds the recipient, so Notes adds no new exposure.
+
+    The addresses are made Notes-safe first (``;`` and brackets replaced): the
+    procurement lanes parse ``key=value; …`` out of this same cell, so a malformed
+    address must not be able to add a field.
+
+    If the combined write fails, a second, status-only write is tried once — the status
+    is what stops a re-send, and a smaller second attempt survives a one-off Smartsheet
+    error. If that fails too, a second CRITICAL says so: the row is then still SENDING
+    unless someone changed it during the send, and that case would be re-sent next
+    cycle. (Smartsheet silently truncates a cell over 4,000 characters rather than
+    failing; the tag sits at the end, so a very long Notes cell can lose it — the
+    runbook names each lane's recipient source for a row with no tag.)
+    Resolution is co-resolved with Seth — §43 runbook safety_weekly_send.md, Symptom F.
+    """
+    error_text = f"{type(exc).__name__}: {exc!r}"
+    error_log.log(
+        Severity.CRITICAL, cfg.script_name,
+        f"row_id={row_id} project={project_name!r}: send OUTCOME UNKNOWN — the connection to "
+        f"Graph was made but no response came back, so the email may already have been "
+        f"delivered. The row is kept in SENDING and will NOT be re-sent automatically. "
+        f"Operator: the sending mailbox and the recipient are written to the row's Notes "
+        f"([SEND_OUTCOME_UNKNOWN] tag; if it is missing, runbook safety_weekly_send.md "
+        f"Symptom F says where else to find them); look in that mailbox's Sent Items for "
+        f"subject {subject!r} sent to that recipient, then bring what you find to Seth. Do not set the row to PENDING or FAILED — that "
+        f"re-sends it. Watchdog Check N also reports this row.",
+        error_code="weekly_send.send_outcome_unknown", exc_info=error_text,
+    )
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")  # Outlook shows local time
+    new_notes = _update_notes_tags(
+        notes, new_last_error=error_text,
+        new_status_note=(
+            f"[SEND_OUTCOME_UNKNOWN: {stamp} — from {_notes_safe(from_mailbox)} to "
+            f"{_notes_safe(to_addr)} — check Sent Items, then co-resolve with Seth, do not "
+            f"re-send]"
+        ),
+    )
+    try:
+        smartsheet_client.update_rows(
+            cfg.review.SHEET_ID,
+            [{
+                "_row_id": row_id,
+                cfg.review.COL_SEND_STATUS: cfg.review.STATUS_SENDING,
+                cfg.review.COL_NOTES: new_notes,
+            }],
+        )
+    except SmartsheetError as note_exc:
+        try:
+            smartsheet_client.update_rows(
+                cfg.review.SHEET_ID,
+                [{"_row_id": row_id, cfg.review.COL_SEND_STATUS: cfg.review.STATUS_SENDING}],
+            )
+        except SmartsheetError as status_exc:
+            error_log.log(
+                Severity.CRITICAL, cfg.script_name,
+                f"row_id={row_id} project={project_name!r} subject={subject!r}: after a "
+                f"send with an UNKNOWN outcome, Send Status could not be written back to SENDING "
+                f"({status_exc!r}). The row is still SENDING unless someone changed it "
+                f"during the send. Check it NOW: if it reads PENDING or FAILED, set it to "
+                f"SENDING (that sends nothing) — otherwise the next poll cycle sends it "
+                f"again. Then follow runbook safety_weekly_send.md, Symptom F.",
+                error_code="weekly_send.outcome_unknown_reassert_failed",
+                exc_info=f"{note_exc!r}; {status_exc!r}",
+            )
+        else:
+            # Status re-asserted; only the Notes breadcrumb (mailbox, recipient, time)
+            # is missing. The runbook names each lane's recipient source for this case.
+            error_log.log(
+                Severity.WARN, cfg.script_name,
+                f"row_id={row_id}: failed to write the SEND_OUTCOME_UNKNOWN note: "
+                f"{note_exc!r}. Send Status was re-written as SENDING on its own.",
+                error_code="weekly_send.outcome_unknown_note_failed",
+            )
+    return SendResult(
+        status="send_outcome_unknown", row_id=row_id, project_name=project_name,
+        error=error_text, retry_count=retry_count,
+    )
 
 
 # ---- main + CLI ----------------------------------------------------------

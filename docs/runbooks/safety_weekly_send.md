@@ -13,7 +13,7 @@ tags: [runbook, successor-remediation, weekly_send, external-send-gate, workstre
 > **In the troubleshooting tree** ([printable guide](../troubleshooting/troubleshooting_guide.md) · dashboard `/troubleshoot`). This runbook resolves:
 >   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “An approved packet is not sent; Send Status shows a HELD reason.”
 >   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “A packet is held for size or a workstream-tag mismatch.”
->   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “A row is stuck in the SENDING state (write-ahead marker set, no terminal status).”
+>   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “A row is stuck in the SENDING state (write-ahead marker set, no terminal status) — in any of the five send lanes.”
 > Daemon(s): `weekly-send` — see the [daemon reference](../references/daemon_reference.md).
 <!-- END TREE-XREF -->
 
@@ -178,3 +178,121 @@ recovery**; recovery is the `*_transient` rows stopping. See
   list IS the External Send Gate's approval authority — a FIXED high-capability class.
   **Do not add or edit workspace shares to "fix" it.**
 - Any 401/403 in the same window (auth/secrets — also FIXED high-class).
+
+## Symptom F — a review row stuck at `Send Status = SENDING` (CRITICAL `weekly_send.send_outcome_unknown`, `weekly_send.post_send_row_update_failed` or `weekly_send.outcome_unknown_reassert_failed`, or a watchdog Check N WARN)
+
+**Applies to all five send lanes** — safety (`WSR_human_review`), progress
+(`WPR_human_review`), purchase orders, RFQs and subcontracts. They share one send engine
+(`safety_reports/weekly_send.py`), so the symptom and the repair are identical; only the
+sheet, the Script name, the sending mailbox, the recipient and the subject differ.
+
+**What it means.** `SENDING` is written just before the email is handed to Microsoft
+Graph. A row stays there only when ITS cannot be sure the email's outcome was recorded.
+No lane ever sends a `SENDING` row on its own, so a stuck row waits for a person — that
+is deliberate, and nothing gets worse while it waits. The cause, told apart by which
+alert came with it:
+
+1. **`weekly_send.send_outcome_unknown` (CRITICAL)** — the connection to Microsoft was made
+   but no answer came back (a timeout or a dropped connection). The email **may or may
+   not** have been delivered. ITS does not retry it, because a retry after a delivered
+   email is a duplicate in the customer's, vendor's or subcontractor's inbox
+   (at-most-once, since 2026-12-17). Notes carry
+   `[SEND_OUTCOME_UNKNOWN: <time> — from <mailbox> to <recipient> — …]` and the error in
+   `[LAST_SEND_ERROR: …]`.
+2. **`weekly_send.post_send_row_update_failed` (CRITICAL)** — the email **was** sent; only
+   the SENT stamp afterwards failed to save.
+3. **No CRITICAL, only Check N** — the daemon stopped mid-send (a crash or a reboot), or a
+   send that failed could not write FAILED/HELD back to the row (WARN
+   `weekly_send.mark_failed_failed` / `weekly_send.mark_held_failed` in ITS_Errors).
+
+**If the alert is `weekly_send.outcome_unknown_reassert_failed`, act now.** It comes with
+cause 1 and means ITS could not write `SENDING` back after the lost reply. Open the row:
+if Send Status reads **PENDING** or **FAILED** (someone changed it during the send), set it
+to **SENDING** straight away — otherwise the next poll cycle sends the email again. This
+is the one Send Status change you make yourself: it stops a send, it never starts one.
+Then carry on below.
+
+Watchdog **Check N** lists every row in `SENDING`, in all five lanes, as a WARN every hour
+until it is resolved. A CRITICAL email is sent once per lane per alert window
+(`alerting.dedupe_window_minutes`), so when two rows go at once you get one email — Check N
+and the ITS_Errors sheet list them all.
+
+**What the Successor-Operator does — find out whether it went, then bring it to Seth.**
+The Sent Items check below is read-only and yours. Changing the row's Send Status is
+co-resolved with Seth, whichever cause it is: nothing is urgent, because the row is never
+re-sent while it sits in `SENDING`.
+
+1. **If the row went to SENDING in the last 15 minutes, wait.** A large packet sends
+   through an upload session that can take minutes, and Check N reports a row the moment
+   it is in SENDING.
+2. Get the **sending mailbox**, the **recipient** and what to search for.
+   - For cause 1 the mailbox and recipient are normally in the row's Notes
+     (`… — from <mailbox> to <recipient> — …`). Alerts cannot carry them: every email
+     address in ITS_Errors, the alert email and Sentry is blanked to `<redacted-email>`.
+   - Otherwise — causes 2 and 3, or a cause-1 row with no tag (the Notes write failed) —
+     the mailbox is the lane's `…from_mailbox` row in ITS_Config
+     (`safety_reports.weekly_send.from_mailbox`, `progress_reports.progress_send.from_mailbox`,
+     `po_materials.po_send.from_mailbox`, `po_materials.rfq_send.from_mailbox`,
+     `subcontracts.subcontract_send.from_mailbox`), and the recipient is read the way the
+     send read it — never from the review row's display columns:
+     - safety: `ITS_Active_Jobs` → **Safety Reports Contact Email** for the row's Job ID
+     - progress: `ITS_Active_Jobs_Progress` → **Progress Reports Contact Email** for the
+       Job ID — or, when that cell is blank, the same row's **Stakeholder Email** (the
+       send falls back to it and logs `progress_send.stakeholder_fallback_used`)
+     - PO and RFQ: `ITS_Vendors` → **Contact Email** for the Vendor Key (the review row's
+       Job ID column holds the Vendor Key)
+     - subcontract: `ITS_Subcontractors` → **Contact Email** for the Sub Key (same column)
+
+     The send read these LIVE, so if the contact was changed after the send, use the
+     value it had then (the cell's history in Smartsheet), not today's.
+   - Search Sent Items by the subject (the `send_outcome_unknown` and
+     `post_send_row_update_failed` CRITICALs quote it). For PO, RFQ and
+     subcontract rows, search by the **number** instead — a row that failed once before
+     can carry extra text in its subject (`docs/tech_debt.md`, the Notes-tag bleed entry):
+     - safety: `Weekly Safety Report — <project> — week of <date>`
+     - progress: `Weekly Progress Report — <project> — week of <date>`
+     - PO: `Purchase Order <PO number> — <project> — <our company name>`
+     - RFQ: `Request for Quote <RFQ number> — <project> — <our company name>`
+     - subcontract: `Subcontract <subcontract number> — <project> — <our company name>`
+
+     (`<our company name>` is Evergreen's own entity name, not the vendor's.)
+3. In that mailbox's **Sent Items**, a match must agree on all three: the **subject** (or
+   number), the **recipient**, and the **send time**. The message is sent just BEFORE the
+   alert and the Notes-tag time — those are stamped after the reply was given up on — so
+   look for a message in the few minutes before that time, never only after it. The Notes-tag time is **UTC**; Outlook shows
+   local time (Pacific is 8 hours behind UTC in winter, 7 in summer). The row's Send
+   Status cell history shows when it went to SENDING, the earliest the message can be.
+   Subjects repeat — every vendor on one RFQ gets the same one, and a recompiled safety
+   week reuses one with the same recipient, so the time is what tells those apart.
+   Microsoft saves every message ITS sends to Sent Items, but it can lag; if it is not
+   there, look again 15 minutes later. If you are not sure whether a message matches,
+   say so to Seth rather than "not found".
+4. **Tell Seth what you found** — the row, the lane, and either "in Sent Items, sent to
+   `<recipient>` at `<time>`" or "not in Sent Items". If it was sent, the row gets
+   **Send Status = SENT** and **Sent At** = the time in Sent Items (the PO and subcontract
+   logs copy Sent At from this row), plus a Notes line saying it was confirmed in Sent
+   Items. If it was not, Seth decides on the re-send.
+
+**Never** set the row to PENDING or FAILED: either one makes the poller send it, and a
+re-send is an External Send Gate action (fixed high-capability class). Running a lane's
+send command by hand on the row also sends it — that is Seth's tool, not a repair step.
+
+**Escalate to Seth now (do not wait for the routine check-in) when:**
+
+- Several rows go to `SENDING` at once, or the same row comes back to `SENDING` after it
+  was resolved: that points at Microsoft Graph or the network, not one row.
+- Any 401/403 in the same window (auth/secrets — fixed high-class).
+
+**Why it is built this way (pointer to §42).** Before 2026-12-17 a lost response was
+marked FAILED and re-sent on the next cycle — up to three deliveries of one email. The
+engine now keeps the row in `SENDING` instead; the cost is that an email which truly
+failed waits for a person. A failure where the connection was never made is still
+retried automatically, and so is an error Microsoft answered with. One known gap: a
+gateway error (504) can arrive after Microsoft accepted the email, and that is still
+retried — tracked in `docs/tech_debt.md`. So the same applies to a FAILED row that ran out
+of retries (`weekly_send.retries_exhausted`): before re-arming it, check Sent Items the
+way step 3 above says (number, recipient, time). Re-arming is your low-class repair only
+when the email is clearly NOT there; if it is there, or you are unsure, it is co-resolved
+with Seth like any re-send of an email that may have gone.
+Rationale: `shared/graph_client.py` (`GraphResponseLostError`, `_request`) and
+`safety_reports/weekly_send.py` (`_mark_outcome_unknown`).

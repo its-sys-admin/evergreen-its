@@ -326,17 +326,21 @@ A field submission enters at the send-free portal, is pulled + filed on the Mac,
 
 **See also:** runbook `docs/runbooks/safety_weekly_send.md`
 
-#### A row is stuck in the SENDING state (write-ahead marker set, no terminal status).
+#### A row is stuck in the SENDING state (write-ahead marker set, no terminal status) — in any of the five send lanes.
 
 **Resolution class:** Escalate to Seth (co-resolve)
 
-**Signals:** stuck SENDING, SENDING with no Sent At
+**Signals:** stuck SENDING, SENDING with no Sent At, send_outcome_unknown, post_send_row_update_failed, outcome_unknown_reassert_failed
 
 **Checks (in order):**
-- Was there a crash between the SENDING marker and the send completing?
+- outcome_unknown_reassert_failed? Act now — if the row reads PENDING or FAILED, set it to SENDING (stops a re-send, sends nothing).
+- Which alert came with it? send_outcome_unknown → Microsoft may have accepted the email but the reply was lost; post_send_row_update_failed → it was sent and only the SENT stamp failed; neither → the daemon stopped mid-send, or a FAILED/HELD write-back failed (WARN mark_failed_failed / mark_held_failed).
+- Did it go to SENDING in the last 15 minutes? A large send can still be in flight — wait.
+- Is there a message in the sending mailbox's Sent Items with the same subject (or PO/RFQ/subcontract number) and the same recipient, sent in the minutes BEFORE the alert / Notes-tag time (that time is stamped after the send and is UTC; Outlook shows local time)? For send_outcome_unknown the mailbox and recipient are normally in the row's Notes (alerts blank email addresses); otherwise read them as the send did (runbook Symptom F). Subjects repeat across RFQ vendors and recompiled weeks; if unsure, say so to Seth.
 
 **Resolutions (in order):**
-- Follow the send runbook to clear the stuck marker safely; do not blindly re-send (double-send risk).
+- Bring what you found to Seth, whichever alert it was. Found → the row is marked SENT with Sent At from Sent Items (records what happened; sends nothing). Not found → Seth decides on the re-send.
+- Never set PENDING or FAILED yourself — that re-sends it (double-send risk).
 
 **See also:** runbook `docs/runbooks/safety_weekly_send.md` · watchdog `_check_stuck_wsr_send`
 
@@ -450,13 +454,14 @@ The Safety-Reports twin for weekly progress packets, on its own Active-Jobs shee
 
 **Resolution class:** Escalate to Seth (co-resolve)
 
-**Signals:** held_no_recipient, EMPTY_ALLOWLIST, F22 fail-closed
+**Signals:** held_no_recipient, EMPTY_ALLOWLIST, F22 fail-closed, stuck SENDING, send_outcome_unknown
 
 **Checks (in order):**
 - Read the WPR Send Status; confirm the progress workspace approver share list is non-empty (§46).
 
 **Resolutions (in order):**
 - Fix the job's progress contact or the approver share, then re-approve. Auth/approver changes → confirm with Seth.
+- Stuck in SENDING (send_outcome_unknown) → do NOT re-approve or set PENDING; follow safety_weekly_send.md Symptom F (shared send engine).
 
 **See also:** runbook `docs/runbooks/progress_send.md`
 
@@ -1021,7 +1026,7 @@ The deterministic PO pipeline (no AI). Every stage is independently gated by its
 
 **Resolution class:** Escalate to Seth (co-resolve)
 
-**Signals:** held_no_recipient, EMPTY_ALLOWLIST, po-send gate off (fail-safe default false)
+**Signals:** held_no_recipient, EMPTY_ALLOWLIST, po-send gate off (fail-safe default false), stuck SENDING, send_outcome_unknown
 
 **Checks (in order):**
 - Is po-send loaded and its gate on? (The gate defaults false so a missing row fails safe.)
@@ -1029,6 +1034,7 @@ The deterministic PO pipeline (no AI). Every stage is independently gated by its
 
 **Resolutions (in order):**
 - Load/flip the gate if sending is intended; re-share approvers. Auth changes → confirm with Seth.
+- Stuck in SENDING (send_outcome_unknown) → do NOT re-approve or set PENDING; follow safety_weekly_send.md Symptom F (shared send engine).
 
 **See also:** runbook `docs/runbooks/po_send.md`
 
@@ -1047,7 +1053,7 @@ The deterministic PO pipeline (no AI). Every stage is independently gated by its
 
 **Resolution class:** Escalate to Seth (co-resolve)
 
-**Signals:** held_no_recipient, held_missing_envelope, held_workstream_mismatch, EMPTY_ALLOWLIST, rfq-send gate off (fail-safe default false)
+**Signals:** held_no_recipient, held_missing_envelope, held_workstream_mismatch, EMPTY_ALLOWLIST, rfq-send gate off (fail-safe default false), stuck SENDING, send_outcome_unknown
 
 **Checks (in order):**
 - Is rfq-send loaded and its gate on? (The gate defaults false so a missing row fails safe; go-live is a FIXED External-Send-Gate flip done with Seth.)
@@ -1055,6 +1061,7 @@ The deterministic PO pipeline (no AI). Every stage is independently gated by its
 
 **Resolutions (in order):**
 - Fix the vendor email / restore the numberless-row Notes tag, then re-approve; re-share approvers. A contamination HELD or gate flip is Send-Gate class → Seth.
+- Stuck in SENDING (send_outcome_unknown) → do NOT re-approve or set PENDING; follow safety_weekly_send.md Symptom F (shared send engine).
 
 **See also:** runbook `docs/runbooks/rfq_send.md`
 
@@ -1126,13 +1133,14 @@ The deterministic subcontract-package pipeline (no AI), PO-mirror. Every stage i
 
 **Resolution class:** Escalate to Seth (co-resolve)
 
-**Signals:** held_no_recipient, EMPTY_ALLOWLIST, subcontract-send gate off
+**Signals:** held_no_recipient, EMPTY_ALLOWLIST, subcontract-send gate off, stuck SENDING, send_outcome_unknown
 
 **Checks (in order):**
 - Is subcontract-send loaded and its gate on? Is the subcontracts send-workspace approver share non-empty (§46)?
 
 **Resolutions (in order):**
 - Load/flip if intended; re-share approvers. Auth/send-gate territory → confirm with Seth.
+- Stuck in SENDING (send_outcome_unknown) → do NOT re-approve or set PENDING; follow safety_weekly_send.md Symptom F (shared send engine).
 
 **See also:** runbook `docs/runbooks/subcontract_send.md`
 

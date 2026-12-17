@@ -203,7 +203,7 @@ which reuse the same `COL_*` constants under "parameterize, not clone", §14). C
 | Approve for Scheduled Send · Send Now | CHECKBOXes — the F22 gate columns |
 | Approved By · Approved At | stamped by the verified approver |
 | Send Status | PICKLIST (PENDING / SENDING / SENT / FAILED / HELD) |
-| Sent At · Notes | send timestamp + retry-state (Notes-encoded, §19) |
+| Sent At · Notes | send timestamp + retry-state (Notes-encoded, §19: `[SEND_RETRY_COUNT: N]`, `[LAST_SEND_ERROR: …]`, and `[SEND_OUTCOME_UNKNOWN: <ts> — from <mailbox> to <recipient> — …]` when a lost Graph reply kept the row in SENDING) |
 | Workstream | PICKLIST — cross-workstream send guard (a row tagged ≠ the daemon's own is HARD-HELD) |
 
 <!-- src: shared/active_jobs.py:68-131, 202-220 | verified 2026-07-14 -->

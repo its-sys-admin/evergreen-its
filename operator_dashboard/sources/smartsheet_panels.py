@@ -312,7 +312,7 @@ class SendQueueSource(DataSource):
     def _fetch(self, detail: bool = False) -> PanelResult:
         data = cached("send_queue", SMARTSHEET_TTL_SECONDS, self._load)
         rows: list[dict[str, str]] = []
-        held = failed = pending = 0
+        held = failed = pending = sending = 0
         any_avail = False
         for entry in data["per"]:
             ws = entry["ws"]
@@ -328,15 +328,25 @@ class SendQueueSource(DataSource):
                     s, held = SEV_WARN, held + n
                 elif up == "PENDING":
                     s, pending = SEV_INFO, pending + n
+                elif up == "SENDING":
+                    # A real send leaves SENDING within seconds (minutes for a large upload
+                    # session). One still here was sent-but-not-stamped, or its outcome is
+                    # unknown (the reply was lost) — never re-sent automatically, so it
+                    # needs a person (runbook safety_weekly_send.md, Symptom F).
+                    s, sending = SEV_WARN, sending + n
                 elif up == "SENT":
                     s = SEV_OK
                 else:
                     s = SEV_INFO
                 rows.append({"workstream": clean(ws), "status": clean(status), "count": clean(n), "_sev": s})
-        parts = [f"{n} {lbl}" for n, lbl in ((pending, "PENDING"), (held, "HELD"), (failed, "FAILED")) if n]
+        parts = [
+            f"{n} {lbl}"
+            for n, lbl in ((pending, "PENDING"), (sending, "SENDING"), (held, "HELD"), (failed, "FAILED"))
+            if n
+        ]
         summary = " · ".join(parts) if parts else ("all clear" if any_avail else "unavailable")
         panel_sev = (
-            SEV_ERROR if failed else SEV_WARN if held else SEV_INFO if any_avail else SEV_UNAVAILABLE
+            SEV_ERROR if failed else SEV_WARN if (held or sending) else SEV_INFO if any_avail else SEV_UNAVAILABLE
         )
         return PanelResult(
             panel_id=self.panel_id,

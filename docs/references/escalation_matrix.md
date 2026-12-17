@@ -190,7 +190,7 @@ low-class repair kit is small and bounded:
 |-------------|------------|-------|
 | **Re-run a daemon** | Kick a stalled interval daemon (unload/reload, or re-invoke a cycle) per its runbook | Low |
 | **Toggle a documented `ITS_Config` value** | Flip a gate/interval whose runbook authorizes the change — after reading the row's full Description first | Low |
-| **Re-send an approval** | Re-drive a human-approved row that failed to send transiently | Low |
+| **Re-send an approval** | Re-drive a human-approved row that failed to send transiently (Send Status FAILED — never a row in SENDING, whose email may already have gone). Check the sending mailbox's Sent Items first, matched as in `safety_weekly_send.md` Symptom F step 3: a gateway 502/504 can follow delivery, so if it is there, or you are unsure, co-resolve with Seth | Low |
 | **Re-seed a row** | Recreate a missing tracking/config row per the runbook | Low |
 | **Clear a stuck lock** | Release a stale state-file lock so a daemon can proceed | Low |
 
@@ -217,7 +217,8 @@ same two classes.
 | A stuck state-file lock blocks a daemon | **Successor-Operator — solo** | Clear the stale lock per the runbook | (per-daemon §43 runbook) |
 | A missing tracking/config row | **Successor-Operator — solo** | Re-seed the row per the runbook | (per-workstream §43 runbook) |
 | A documented `ITS_Config` gate needs flipping, preconditions met | **Successor-Operator — solo** | Toggle after reading the row's full Description | <!-- src: docs/runbooks/config_actuator.md:72 --> config_actuator.md |
-| A human-approved send failed transiently | **Successor-Operator — solo** | Re-send the approved row per the runbook | (per-send §43 runbook) |
+| A human-approved send failed transiently | **Successor-Operator — solo** | Check Sent Items first (a 502/504 can follow delivery — if it is there or you are unsure, co-resolve), then re-send the approved row per the runbook | (per-send §43 runbook) |
+| A send row is stuck in SENDING (`weekly_send.send_outcome_unknown`, `post_send_row_update_failed`, or watchdog Check N) — the email may already have been delivered | **Escalate → co-resolve** | Check the sending mailbox's Sent Items for subject + recipient + time (read-only), bring the finding to Seth; never set PENDING/FAILED (on `outcome_unknown_reassert_failed`, set a PENDING/FAILED row back to SENDING at once) | <!-- src: docs/runbooks/safety_weekly_send.md Symptom F --> safety_weekly_send.md |
 | Circuit breaker open — transient storm, documented cause | **Successor-Operator — solo** | Follow the breaker-clear runbook step (delete the stale local breaker state file — an explicitly low-capability-class action) | <!-- src: docs/runbooks/circuit_breaker.md:78-81 (low-class clear step) --> circuit_breaker.md |
 | Circuit breaker open — root cause is high-class | **Escalate → co-resolve** | Recognize, confirm, escalate | <!-- src: docs/runbooks/circuit_breaker.md:85-94 (breaker-open Escalate-to-Seth condition) --> circuit_breaker.md |
 | Box OAuth token stale / near expiry | **Escalate → co-resolve** | Recognize + confirm + escalate; developer rotates the token | <!-- src: docs/runbooks/box_token_freshness.md:28-29,77 --> box_token_freshness.md |

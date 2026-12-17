@@ -162,6 +162,15 @@ with exponential-backoff fallback. A **timeout does not consume retries** — a 
 rarely un-hangs within a cycle, and retrying would re-create the lock-starvation the
 timeout exists to prevent; the launchd interval + watchdog are the recovery net.
 
+<!-- src: shared/graph_client.py `_request`, `_request_never_left` | verified 2026-12-17 -->
+**Transport failures are typed by whether Graph could have acted** (at-most-once send,
+2026-12-17). A failure before the connection existed — refused, DNS, connect timeout —
+keeps `GraphError` / `GraphTimeoutError`: nothing was sent. A failure after it — read
+timeout, connection closed or reset mid-request, TLS error, broken-off reply — raises
+`GraphResponseLostError` (`GraphReadTimeoutError` for a read timeout): the request may
+have been delivered. For a send that means the outcome is UNKNOWN, and the send engine
+keeps the row in SENDING for a person instead of retrying it.
+
 ### Failure signatures
 
 | Exception | HTTP | Meaning |
@@ -170,12 +179,16 @@ timeout exists to prevent; the launchd interval + watchdog are the recovery net.
 | `GraphPermissionError` | 403 | Typically an **Application Access Policy** denial for the sending mailbox |
 | `GraphNotFoundError` | 404 | Mailbox / message / attachment / folder missing |
 | `GraphRateLimitError` | 429 | Retry budget exhausted |
-| `GraphTimeoutError` | — | Connect/read hang (distinct so a *hang* is grep-distinguishable) |
+| `GraphTimeoutError` | — | Connect hang (distinct so a *hang* is grep-distinguishable); nothing was sent |
+| `GraphResponseLostError` | — | Connected, then no reply (reset, closed, TLS error, broken body). **A send may have been delivered — never retry it blindly** |
+| `GraphReadTimeoutError` | — | Read hang after connecting. Is both a `GraphTimeoutError` and a `GraphResponseLostError` |
 | `GraphAttachmentTooLargeError` | — | Attachment over the 150 MB upload-session ceiling — operator-actionable HELD, not a transient retry |
 
-<!-- src: shared/graph_client.py:80-108, 245-259 | verified 2026-07-14 -->
-All six are subclasses of `GraphError`, so a caller that only catches `GraphError`
-still fails toward *not sending*. A `403` in a send path almost always means the app's
+<!-- src: shared/graph_client.py:80-108, 245-259 | verified 2026-07-14; lost-response types verified 2026-12-17 -->
+All eight are subclasses of `GraphError`. A caller that only catches `GraphError` still
+fails toward *not sending* on that call — but a SEND caller that catches `GraphError` and
+retries will deliver twice whenever the reply was lost. A sender must handle
+`GraphResponseLostError` first, as `safety_reports/weekly_send.py` does. A `403` in a send path almost always means the app's
 Application Access Policy does not cover the `from_mailbox`.
 
 ### External Send Gate role
@@ -191,8 +204,10 @@ import `graph_client`**, enforced by `tests/test_capability_gating.py`. `send_ma
 <!-- src: scripts/smoke_test_graph.py (referenced graph_client.py:5) | verified 2026-07-14 -->
 Run `scripts/smoke_test_graph.py` for the proven sandbox send path. There is no
 dedicated watchdog check for Graph reachability; send failures surface through the
-per-workstream send daemons (`weekly_send`, `progress_send`, `po_send`) as `FAILED`/`HELD`
-rows and CRITICALs on auth failure or retry exhaustion.
+per-workstream send daemons (`weekly_send`, `progress_send`, `po_send`, `rfq_send`,
+`subcontract_send`) as `FAILED`/`HELD` rows, rows kept in `SENDING` (outcome unknown —
+watchdog Check N), and CRITICALs on auth failure, retry exhaustion or a lost send reply
+(`weekly_send.send_outcome_unknown`).
 
 ---
 
