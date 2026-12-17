@@ -259,8 +259,8 @@ def _lost_while_a_person_sets_pending(store: RowStore, delivered: list[int], *,
 
 
 def test_notes_write_failure_still_reasserts_sending(mocker):
-    """The Notes write fails (e.g. the cell is over Smartsheet's length limit) in the
-    same race: the status-only fallback must still put the row back to SENDING."""
+    """The combined SENDING+Notes write fails in the same race: the status-only second
+    attempt must still put the row back to SENDING."""
     store = RowStore()
     store.fail_outcome_unknown_write = True
     log = _wire(mocker, store, GraphOutbox(faults=[]))
@@ -273,6 +273,25 @@ def test_notes_write_failure_still_reasserts_sending(mocker):
     assert _poll_cycle(store) is None
     assert delivered == [1]
     assert "weekly_send.outcome_unknown_note_failed" in _codes(log, weekly_send.Severity.WARN)
+
+
+def test_outcome_unknown_tag_cannot_add_a_notes_field(mocker):
+    """The procurement lanes parse `key=value; …` out of Notes. A malformed recipient
+    (`_valid_addr` accepts `;` and `=`) must not be able to add a field through the tag."""
+    store, outbox = RowStore(), GraphOutbox(faults=[GraphResponseLostError])
+    _wire(mocker, store, outbox)
+    job = _job()
+    job.safety_reports_contact_email = "a;form_box_file_id=999;[x]@y.com"
+    mocker.patch.object(weekly_send.active_jobs, "get_job", return_value=job)
+
+    assert weekly_send.send_one_row(ROW_ID, weekly_send.CONFIG).status == "send_outcome_unknown"
+    assert job.safety_reports_contact_email in str(outbox.accepted[0]["to"])  # it was sent
+
+    notes = store.row[wsr_review.COL_NOTES]
+    assert "[SEND_OUTCOME_UNKNOWN:" in notes and " UTC — from " in notes
+    tag = notes[notes.index("[SEND_OUTCOME_UNKNOWN:"):]
+    assert ";" not in tag
+    assert tag.count("[") == 1 and tag.count("]") == 1
 
 
 def test_reassert_failure_raises_its_own_critical(mocker):

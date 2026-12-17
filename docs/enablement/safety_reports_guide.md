@@ -120,8 +120,8 @@ alert and leaves the row at **SENDING** for a person to check.
   runbook `docs/runbooks/safety_weekly_send.md` has the step-by-step.
 - **Send Status has sat at SENDING for more than 15 minutes** — the email may or may not have
   gone. Do **not** set it back to PENDING (that sends it again). Look in the sending mailbox's
-  Sent Items for the subject named in the alert, sent to the recipient written in the row's
-  Notes, and tell Seth what you find.
+  Sent Items for the subject named in the alert, sent to the recipient (usually written in
+  the row's Notes; the runbook says where else to look), and tell Seth what you find.
   The runbook `docs/runbooks/safety_weekly_send.md` (Symptom F) has the steps.
 - **A photo was refused** — look in `ITS_Review_Queue` for the flagged item; the runbook
   `docs/runbooks/safety_photo_path.md` covers it.

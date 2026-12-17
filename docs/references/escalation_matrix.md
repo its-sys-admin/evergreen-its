@@ -190,7 +190,7 @@ low-class repair kit is small and bounded:
 |-------------|------------|-------|
 | **Re-run a daemon** | Kick a stalled interval daemon (unload/reload, or re-invoke a cycle) per its runbook | Low |
 | **Toggle a documented `ITS_Config` value** | Flip a gate/interval whose runbook authorizes the change — after reading the row's full Description first | Low |
-| **Re-send an approval** | Re-drive a human-approved row that failed to send transiently (Send Status FAILED — never a row in SENDING, whose email may already have gone). Check the sending mailbox's Sent Items first: a gateway 502/504 can follow delivery, so if it is there, or you are unsure, co-resolve with Seth | Low |
+| **Re-send an approval** | Re-drive a human-approved row that failed to send transiently (Send Status FAILED — never a row in SENDING, whose email may already have gone). Check the sending mailbox's Sent Items first, matched as in `safety_weekly_send.md` Symptom F step 3: a gateway 502/504 can follow delivery, so if it is there, or you are unsure, co-resolve with Seth | Low |
 | **Re-seed a row** | Recreate a missing tracking/config row per the runbook | Low |
 | **Clear a stuck lock** | Release a stale state-file lock so a daemon can proceed | Low |
 

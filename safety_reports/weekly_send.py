@@ -756,11 +756,12 @@ def send_one_row(row_id: int, cfg: SendConfig) -> SendResult:
     except SmartsheetError as exc:
         error_log.log(
             Severity.CRITICAL, cfg.script_name,
-            f"row_id={row_id} send fired but SENT-stamp failed: {exc!r}. Row is left in "
-            f"SENDING (the write-ahead marker), so it is NOT re-dispatched — no double-send. "
-            f"Operator: confirm it in the sending mailbox's Sent Items (subject AND "
-            f"recipient), then bring it to Seth — Send Status and Sent At are set with Seth "
-            f"(runbook safety_weekly_send.md, Symptom F; watchdog Check N also flags this).",
+            f"row_id={row_id} project={project_name!r} send fired but SENT-stamp failed: "
+            f"{exc!r}. Row is left in SENDING (the write-ahead marker), so it is NOT "
+            f"re-dispatched — no double-send. Operator: confirm it in the sending mailbox's "
+            f"Sent Items — subject {subject!r}, and the recipient as runbook "
+            f"safety_weekly_send.md Symptom F says to find it — then bring it to Seth: Send "
+            f"Status and Sent At are set with Seth (watchdog Check N also flags this row).",
             error_code="weekly_send.post_send_row_update_failed", exc_info=repr(exc),
         )
         return SendResult(status="sent", row_id=row_id, project_name=project_name, error=f"row_update_failed: {exc!r}", retry_count=retry_count)
@@ -843,6 +844,11 @@ def _mark_failed(
     return SendResult(status=outcome_status, row_id=row_id, project_name=project_name, error=error_text, retry_count=retry_count)
 
 
+def _notes_safe(value: str) -> str:
+    """Make a value safe to embed in a Notes tag: no field separator, no tag brackets."""
+    return value.replace(";", ",").replace("[", "(").replace("]", ")").replace("\n", " ")
+
+
 def _mark_outcome_unknown(
     row_id: int, project_name: str, notes: str, retry_count: int,
     exc: GraphResponseLostError, cfg: SendConfig, *, from_mailbox: str, subject: str,
@@ -865,10 +871,17 @@ def _mark_outcome_unknown(
     ``<redacted-email>`` — an address in the CRITICAL would never reach them. The
     review sheet already holds the recipient, so Notes adds no new exposure.
 
-    If the combined write fails, a status-only write is tried once (a Notes cell over
-    Smartsheet's length limit fails the pair but not the status alone). If that fails
-    too, a second CRITICAL says so: the row is then still SENDING unless someone
-    changed it during the send, and that case would be re-sent next cycle.
+    The addresses are made Notes-safe first (``;`` and brackets replaced): the
+    procurement lanes parse ``key=value; …`` out of this same cell, so a malformed
+    address must not be able to add a field.
+
+    If the combined write fails, a second, status-only write is tried once — the status
+    is what stops a re-send, and a smaller second attempt survives a one-off Smartsheet
+    error. If that fails too, a second CRITICAL says so: the row is then still SENDING
+    unless someone changed it during the send, and that case would be re-sent next
+    cycle. (Smartsheet silently truncates a cell over 4,000 characters rather than
+    failing; the tag sits at the end, so a very long Notes cell can lose it — the
+    runbook names each lane's recipient source for a row with no tag.)
     Resolution is co-resolved with Seth — §43 runbook safety_weekly_send.md, Symptom F.
     """
     error_text = f"{type(exc).__name__}: {exc!r}"
@@ -877,19 +890,20 @@ def _mark_outcome_unknown(
         f"row_id={row_id} project={project_name!r}: send OUTCOME UNKNOWN — the connection to "
         f"Graph was made but no response came back, so the email may already have been "
         f"delivered. The row is kept in SENDING and will NOT be re-sent automatically. "
-        f"Operator: the sending mailbox and the recipient are in the row's Notes "
-        f"([SEND_OUTCOME_UNKNOWN] tag); look in that mailbox's Sent Items for subject "
-        f"{subject!r} sent to that recipient, then bring what you find to Seth (runbook "
-        f"safety_weekly_send.md, Symptom F). Do not set the row to PENDING or FAILED — that "
+        f"Operator: the sending mailbox and the recipient are written to the row's Notes "
+        f"([SEND_OUTCOME_UNKNOWN] tag; if it is missing, runbook safety_weekly_send.md "
+        f"Symptom F says where else to find them); look in that mailbox's Sent Items for "
+        f"subject {subject!r} sent to that recipient, then bring what you find to Seth. Do not set the row to PENDING or FAILED — that "
         f"re-sends it. Watchdog Check N also reports this row.",
         error_code="weekly_send.send_outcome_unknown", exc_info=error_text,
     )
-    stamp = datetime.now(UTC).replace(microsecond=0).isoformat()
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")  # Outlook shows local time
     new_notes = _update_notes_tags(
         notes, new_last_error=error_text,
         new_status_note=(
-            f"[SEND_OUTCOME_UNKNOWN: {stamp} — from {from_mailbox} to {to_addr} — check "
-            f"Sent Items, then co-resolve with Seth, do not re-send]"
+            f"[SEND_OUTCOME_UNKNOWN: {stamp} — from {_notes_safe(from_mailbox)} to "
+            f"{_notes_safe(to_addr)} — check Sent Items, then co-resolve with Seth, do not "
+            f"re-send]"
         ),
     )
     try:
@@ -910,8 +924,8 @@ def _mark_outcome_unknown(
         except SmartsheetError as status_exc:
             error_log.log(
                 Severity.CRITICAL, cfg.script_name,
-                f"row_id={row_id} project={project_name!r}: after a send with an UNKNOWN "
-                f"outcome, Send Status could not be written back to SENDING "
+                f"row_id={row_id} project={project_name!r} subject={subject!r}: after a "
+                f"send with an UNKNOWN outcome, Send Status could not be written back to SENDING "
                 f"({status_exc!r}). The row is still SENDING unless someone changed it "
                 f"during the send. Check it NOW: if it reads PENDING or FAILED, set it to "
                 f"SENDING (that sends nothing) — otherwise the next poll cycle sends it "

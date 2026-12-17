@@ -226,20 +226,27 @@ re-sent while it sits in `SENDING`.
    through an upload session that can take minutes, and Check N reports a row the moment
    it is in SENDING.
 2. Get the **sending mailbox**, the **recipient** and what to search for.
-   - For cause 1 the mailbox and recipient are in the row's Notes
+   - For cause 1 the mailbox and recipient are normally in the row's Notes
      (`… — from <mailbox> to <recipient> — …`). Alerts cannot carry them: every email
      address in ITS_Errors, the alert email and Sentry is blanked to `<redacted-email>`.
-   - Otherwise, the mailbox is the lane's `…from_mailbox` row in ITS_Config
+   - Otherwise — causes 2 and 3, or a cause-1 row with no tag (the Notes write failed) —
+     the mailbox is the lane's `…from_mailbox` row in ITS_Config
      (`safety_reports.weekly_send.from_mailbox`, `progress_reports.progress_send.from_mailbox`,
      `po_materials.po_send.from_mailbox`, `po_materials.rfq_send.from_mailbox`,
      `subcontracts.subcontract_send.from_mailbox`), and the recipient is read the way the
      send read it — never from the review row's display columns:
      - safety: `ITS_Active_Jobs` → **Safety Reports Contact Email** for the row's Job ID
-     - progress: `ITS_Active_Jobs_Progress` → **Progress Reports Contact Email** for the Job ID
+     - progress: `ITS_Active_Jobs_Progress` → **Progress Reports Contact Email** for the
+       Job ID — or, when that cell is blank, the same row's **Stakeholder Email** (the
+       send falls back to it and logs `progress_send.stakeholder_fallback_used`)
      - PO and RFQ: `ITS_Vendors` → **Contact Email** for the Vendor Key (the review row's
        Job ID column holds the Vendor Key)
      - subcontract: `ITS_Subcontractors` → **Contact Email** for the Sub Key (same column)
-   - Search Sent Items by the subject (the CRITICAL quotes it). For PO, RFQ and
+
+     The send read these LIVE, so if the contact was changed after the send, use the
+     value it had then (the cell's history in Smartsheet), not today's.
+   - Search Sent Items by the subject (the `send_outcome_unknown` and
+     `post_send_row_update_failed` CRITICALs quote it). For PO, RFQ and
      subcontract rows, search by the **number** instead — a row that failed once before
      can carry extra text in its subject (`docs/tech_debt.md`, the Notes-tag bleed entry):
      - safety: `Weekly Safety Report — <project> — week of <date>`
@@ -250,11 +257,16 @@ re-sent while it sits in `SENDING`.
 
      (`<our company name>` is Evergreen's own entity name, not the vendor's.)
 3. In that mailbox's **Sent Items**, a match must agree on all three: the **subject** (or
-   number), the **recipient**, and a **send time after the row went to SENDING** (the time
-   in the Notes tag, or the alert's time). Subjects repeat — every vendor on one RFQ gets
-   the same one, and a recompiled safety week reuses one with the same recipient, so the
-   time is what tells those apart. Microsoft saves every message ITS sends to Sent Items,
-   but it can lag; if it is not there, look again 15 minutes later.
+   number), the **recipient**, and the **send time**. The message is sent just BEFORE the
+   alert and the Notes-tag time — those are stamped after the reply was given up on — so
+   look for a message in the few minutes before that time, never only after it. The Notes-tag time is **UTC**; Outlook shows
+   local time (Pacific is 8 hours behind UTC in winter, 7 in summer). The row's Send
+   Status cell history shows when it went to SENDING, the earliest the message can be.
+   Subjects repeat — every vendor on one RFQ gets the same one, and a recompiled safety
+   week reuses one with the same recipient, so the time is what tells those apart.
+   Microsoft saves every message ITS sends to Sent Items, but it can lag; if it is not
+   there, look again 15 minutes later. If you are not sure whether a message matches,
+   say so to Seth rather than "not found".
 4. **Tell Seth what you found** — the row, the lane, and either "in Sent Items, sent to
    `<recipient>` at `<time>`" or "not in Sent Items". If it was sent, the row gets
    **Send Status = SENT** and **Sent At** = the time in Sent Items (the PO and subcontract
@@ -277,7 +289,10 @@ engine now keeps the row in `SENDING` instead; the cost is that an email which t
 failed waits for a person. A failure where the connection was never made is still
 retried automatically, and so is an error Microsoft answered with. One known gap: a
 gateway error (504) can arrive after Microsoft accepted the email, and that is still
-retried — tracked in `docs/tech_debt.md`. The same applies to a FAILED row that ran out
-of retries (`weekly_send.retries_exhausted`): check Sent Items before re-arming it.
+retried — tracked in `docs/tech_debt.md`. So the same applies to a FAILED row that ran out
+of retries (`weekly_send.retries_exhausted`): before re-arming it, check Sent Items the
+way step 3 above says (number, recipient, time). Re-arming is your low-class repair only
+when the email is clearly NOT there; if it is there, or you are unsure, it is co-resolved
+with Seth like any re-send of an email that may have gone.
 Rationale: `shared/graph_client.py` (`GraphResponseLostError`, `_request`) and
 `safety_reports/weekly_send.py` (`_mark_outcome_unknown`).

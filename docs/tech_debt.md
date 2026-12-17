@@ -3488,8 +3488,9 @@ a retry, so `rfq_send` sends the retry WITHOUT the fillable quote form. Without 
 absorbs the tags (`'ACME [SEND_RETRY_COUNT: 1] [LAST_SEND_ERROR: …]'`), and `rfq_poll`'s
 status-mirror pass reads it (`rfq_poll.py`, `row_vendor_key`). Pre-existing: it needs nothing from
 the 2026-12-17 at-most-once change, only one ordinary FAILED → retry. That change adds one more
-way to reach it — a row kept in SENDING carries `[LAST_SEND_ERROR]` and `[SEND_OUTCOME_UNKNOWN]`,
-so if Seth re-sends it, the subject is corrupted the same way. Production logs show one send ever
+way to reach it — a row kept in SENDING carries `[LAST_SEND_ERROR]` and `[SEND_OUTCOME_UNKNOWN: … from
+<mailbox> to <recipient> …]`, so if Seth re-sends it, the subject is corrupted the same way and
+carries both addresses. Production logs show one send ever
 (safety) and the send gates read `false` in the 2026-12-17 startup logs, so no corrupted PO or
 subcontract is known to have gone out.
 
