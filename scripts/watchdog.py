@@ -1533,8 +1533,9 @@ def _check_stuck_wsr_send() -> CheckResult:
     weekly_send leaves the row here on purpose since 2026-12-17, at-most-once), or
     the daemon died mid-send. By design such a row is NOT re-dispatched — no
     double-send (weekly_send_poll.DISPATCH_STATUSES excludes SENDING) — so without
-    this check it would sit SILENTLY unsent/unrecorded. A legitimate SENDING is
-    sub-second, so any row this (hourly) check catches is effectively stuck → WARN
+    this check it would sit SILENTLY unsent/unrecorded. A legitimate SENDING lasts
+    seconds (minutes for a large upload-session send), so a row this (hourly) check
+    catches is almost always stuck → WARN
     (operator: check the sending mailbox's Sent Items — found → mark SENT; not found →
     escalate, because setting PENDING re-sends it. §43: safety_weekly_send.md Symptom F).
 

@@ -185,11 +185,17 @@ reached Graph but no reply came back — a read timeout, or a connection closed
 mid-request — `graph_client` raises `GraphResponseLostError` and the engine leaves the
 row in `SENDING` with a CRITICAL (`weekly_send.send_outcome_unknown`) instead of marking
 it FAILED, because Graph may already have delivered it. A human confirms delivery in the
-sending mailbox's Sent Items. Only failures that provably sent nothing — the connection
-was never made, or Graph answered with an error status — are retried automatically.
-Delivery is therefore **at most once** per approved row, with one known exception: an
-HTTP 5xx reply that Graph returns *after* accepting the message is still retried
-(tracked in `docs/tech_debt.md`).
+sending mailbox's Sent Items. Only failures where the connection was never made, or
+Graph answered with an error status, are retried automatically.
+
+Delivery is therefore **at most once** per approved row *through the pollers*, with two
+known limits, both tracked in `docs/tech_debt.md`:
+- **A 5xx after acceptance.** A gateway 504, returned after Exchange had already
+  accepted the message, is still retried.
+- **The guard lives in the poller.** It is the poller's dispatch filter that never
+  selects a SENDING row; the engine itself refuses only SENT and HELD rows. So a
+  developer running a lane's send command by hand on a SENDING row sends it again. That
+  is the deliberate re-send tool, never a repair step.
 
 ### HELD — operator-actionable refusals
 

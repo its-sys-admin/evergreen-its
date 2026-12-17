@@ -37,8 +37,9 @@ from shared import keychain, sheet_ids, smartsheet_client  # noqa: E402
 FOLDER_ID = sheet_ids.FOLDER_SAFETY_PORTAL  # ITS –– Safety Portal folder (existing)
 SHEET_NAME = "WSR_human_review"
 # Lifecycle: PENDING → SENDING (write-ahead marker, weekly_send Stage 6) → SENT;
-# FAILED (retryable) / HELD (operator hold) are off-path. SENDING is a transient
-# in-flight state the poller never dispatches on (weekly_send_poll.DISPATCH_STATUSES).
+# FAILED (retryable) / HELD (operator hold) are off-path. SENDING is the in-flight
+# state the poller never dispatches on (weekly_send_poll.DISPATCH_STATUSES); a row
+# stays there when its outcome is unknown, for a person to resolve.
 SEND_STATUS_OPTIONS = ["PENDING", "SENDING", "SENT", "FAILED", "HELD"]
 WORKSTREAM_OPTIONS = ["safety"]  # P1b cross-workstream send guard; WSR is the safety review sheet
 

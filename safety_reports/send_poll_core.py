@@ -21,8 +21,8 @@ thin per-workstream entry (``weekly_send_poll`` for safety) binds the one config
     the halt changed. Auth / permission / rate-limit / any unrecognised exception still
     propagate immediately to CRITICAL. Do NOT add a fallback-to-empty catch.
   * ``DaemonConfig.dispatch_statuses`` EXCLUDES the SENDING write-ahead marker — a
-    row left SENDING (post-send stamp failure) must NEVER be re-dispatched or the
-    customer is double-sent. The safety bind passes ``{PENDING, FAILED}``.
+    row left SENDING (post-send stamp failure, or a lost Graph reply whose outcome is
+    unknown) must NEVER be re-dispatched or the customer is double-sent. The safety bind passes ``{PENDING, FAILED}``.
   * The F22 ``verify_approval`` gate on the DRIVING column, the per-row fence, the
     verified-approver stamp, and CRITICAL-only-for-``wake_reasons`` are unchanged.
 

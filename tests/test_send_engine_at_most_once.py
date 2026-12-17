@@ -81,7 +81,7 @@ class RowStore:
         }
         self.history: list[str] = [wsr_review.STATUS_PENDING]
         self.fail_sent_stamp = False
-        self.fail_notes_only_write = False
+        self.fail_outcome_unknown_write = False
 
     def get_row(self, sheet_id, row_id, *args, **kwargs):
         assert row_id == ROW_ID
@@ -93,8 +93,9 @@ class RowStore:
             new_status = update.get(wsr_review.COL_SEND_STATUS)
             if self.fail_sent_stamp and new_status == wsr_review.STATUS_SENT:
                 raise SmartsheetError("injected: SENT-stamp write failed")
-            if self.fail_notes_only_write and new_status is None:
-                raise SmartsheetError("injected: Notes-only write failed")
+            if (self.fail_outcome_unknown_write and wsr_review.COL_NOTES in update
+                    and new_status == wsr_review.STATUS_SENDING):
+                raise SmartsheetError("injected: outcome-unknown Notes write failed")
             for key, value in update.items():
                 if key != "_row_id":
                     self.row[key] = value
@@ -203,28 +204,33 @@ def test_control_stamp_failure_is_not_resent(mocker):
 
 def test_lost_response_leaves_row_sending_with_critical_and_note(mocker):
     store, outbox = RowStore(), GraphOutbox(faults=[GraphReadTimeoutError])
+    store.row[wsr_review.COL_NOTES] = "[SEND_RETRY_COUNT: 1]"  # one earlier, honest failure
     log = _wire(mocker, store, outbox)
 
-    status = _poll_cycle(store)
+    result = weekly_send.send_one_row(ROW_ID, weekly_send.CONFIG)
 
-    assert status == "send_outcome_unknown"
-    assert store.history == [wsr_review.STATUS_PENDING, wsr_review.STATUS_SENDING]
+    assert result.status == "send_outcome_unknown"
+    assert result.retry_count == 1  # not bumped: no retry is scheduled
+    assert wsr_review.STATUS_FAILED not in store.history
+    assert store.history[-1] == wsr_review.STATUS_SENDING
     assert store.row[wsr_review.COL_SEND_STATUS] == wsr_review.STATUS_SENDING
     assert "weekly_send.send_outcome_unknown" in _codes(log, weekly_send.Severity.CRITICAL)
     assert "weekly_send.graph_error" not in _codes(log)  # never took the retry branch
     notes = store.row[wsr_review.COL_NOTES]
     assert "[SEND_OUTCOME_UNKNOWN:" in notes
-    assert "[SEND_RETRY_COUNT:" not in notes  # no retry was scheduled
+    assert "[SEND_RETRY_COUNT: 1]" in notes  # unchanged — no retry was scheduled
     crit = next(c for c in log.call_args_list
                 if c.kwargs.get("error_code") == "weekly_send.send_outcome_unknown")
-    # The operator needs the mailbox and subject to look the message up in Sent Items.
+    # The operator needs mailbox, subject AND recipient to find THIS row's message in
+    # Sent Items — subjects repeat across rows (every vendor row of one RFQ shares one).
     assert "safety@evergreenmirror.com" in crit.args[2]
     assert "Weekly Safety Report — Bradley 1 — week of 2026-05-30" in crit.args[2]
+    assert "pm@evergreenmirror.com" in crit.args[2]
 
 
 def test_notes_write_failure_still_leaves_row_sending(mocker):
     store, outbox = RowStore(), GraphOutbox(faults=[GraphResponseLostError])
-    store.fail_notes_only_write = True
+    store.fail_outcome_unknown_write = True
     log = _wire(mocker, store, outbox)
 
     assert _poll_cycle(store) == "send_outcome_unknown"
@@ -232,6 +238,31 @@ def test_notes_write_failure_still_leaves_row_sending(mocker):
     assert store.row[wsr_review.COL_SEND_STATUS] == wsr_review.STATUS_SENDING
     assert len(outbox.accepted) == 1
     assert "weekly_send.outcome_unknown_note_failed" in _codes(log, weekly_send.Severity.WARN)
+
+
+def test_status_changed_during_a_lost_send_is_put_back_to_sending(mocker):
+    """A person sets PENDING while a long send is in flight, then the reply is lost.
+
+    An upload-session send can take minutes and Check N reports SENDING with no minimum
+    age, so this is reachable. Without the re-assert the row would stay PENDING and the
+    next cycle would send a message that may already have been delivered."""
+    store = RowStore()
+    _wire(mocker, store, GraphOutbox(faults=[]))
+    delivered: list[int] = []
+
+    def accepted_while_a_person_edits_the_row(**kwargs):
+        delivered.append(1)  # Graph accepted the message...
+        store.row[wsr_review.COL_SEND_STATUS] = wsr_review.STATUS_PENDING  # ...meanwhile
+        raise GraphReadTimeoutError("injected: reply lost")
+
+    mocker.patch.object(
+        weekly_send.graph_client, "send_mail", side_effect=accepted_while_a_person_edits_the_row,
+    )
+
+    assert _poll_cycle(store) == "send_outcome_unknown"
+    assert store.row[wsr_review.COL_SEND_STATUS] == wsr_review.STATUS_SENDING
+    assert _poll_cycle(store) is None
+    assert delivered == [1]
 
 
 def test_graph_answered_with_error_is_still_retried(mocker):
@@ -329,10 +360,14 @@ def _real_transport_error(kind: str) -> requests.RequestException:
         port = _free_port()
     else:
         port, release = _serve_once({"closed": "close", "read_timeout": "hang"}[kind])
+    # Only the hang needs a short read timeout. The "closed" server answers at once, so it
+    # gets a long one: a starved scheduler must not turn a close into a read timeout.
+    read_timeout = 0.3 if kind == "read_timeout" else 5
     try:
         with requests.Session() as session:
             session.request(
-                "POST", f"http://127.0.0.1:{port}/sendMail", json={"m": 1}, timeout=(2, 0.3),
+                "POST", f"http://127.0.0.1:{port}/sendMail", json={"m": 1},
+                timeout=(2, read_timeout),
             )
     except requests.RequestException as exc:
         return exc

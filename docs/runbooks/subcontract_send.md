@@ -156,6 +156,8 @@ This lane sends through the shared engine (`safety_reports/weekly_send.py`), so 
 `SENDING` — after a CRITICAL `weekly_send.send_outcome_unknown` (Microsoft may have accepted the
 email but the reply was lost) or `weekly_send.post_send_row_update_failed` (sent, stamp failed),
 or reported by watchdog Check N — means the same thing and has the same repair everywhere: check
-the sending mailbox's Sent Items, set SENT if it is there, and escalate to Seth if it is not.
-Never set the row to PENDING or FAILED yourself — that sends it again. The full §43 entry lives
-once in [`safety_weekly_send.md` → Symptom F](safety_weekly_send.md).
+the sending mailbox's Sent Items for the subject AND the recipient, and bring what you find to
+Seth. The row's Send Status is decided with Seth — this does not relax the rule that the
+operator never marks a row SENT alone. Never set the row to PENDING or FAILED yourself — that
+sends it again. The full §43 entry lives once in
+[`safety_weekly_send.md` → Symptom F](safety_weekly_send.md).

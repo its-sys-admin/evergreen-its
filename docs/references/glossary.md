@@ -39,6 +39,7 @@ this file says it means.
 | **§46 authorization-by-workspace-share** | The approver set for a workstream **is** the Smartsheet workspace's share list. To grant someone send-approval authority you share them into the workstream's ITS workspace; to revoke it you unshare them. |
 | **`*_Pending_Review` / `*_human_review`** | The human-in-the-loop approval sheet for a workstream: `WSR_human_review` (safety), `WPR_human_review` (progress), `PO_Pending_Review` (purchase orders), `RFQ_Pending_Review` (outbound RFQs), `Subcontract_Pending_Review`. A row carries `Approved for Send` / `Approved By` / `Approved At` / `Sent At` / `Send Status`, plus a `Workstream` lane tag (see [Workstream tags](#workstream-tags)). |
 | **Send Now / Approve for Scheduled Send** | The two approval checkboxes on a review row: immediate dispatch vs the batched Monday-morning (or per-workstream) scheduled window. |
+| **SENDING** | The write-ahead Send Status set just before an email is handed to Microsoft Graph. No poller ever sends a SENDING row, so a row left there — SENT stamp failed, the Graph reply was lost (`weekly_send.send_outcome_unknown`; the email may have gone), or the daemon stopped mid-send — waits for a person: check Sent Items, then co-resolve with Seth. Watchdog Check N reports it hourly. |
 
 ## HELD send states
 

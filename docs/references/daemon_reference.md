@@ -221,7 +221,7 @@ the running plist holds the interval.
 | **Config gates** | `safety_reports.weekly_send.polling_enabled`; `safety_reports.weekly_send.poll_interval_seconds` |
 | **Heartbeat row** | `safety_reports.weekly_send_poll` — marker slug `safety_weekly_send_poll` (window 30 min) |
 | **Log** | `~/its/logs/launchd/weekly_send_poll.out.log` / `.err.log` |
-| **Known failure modes** | F22 gate is **fail-closed** (empty approver set blocks all sends). Per-row fence isolates a bad row. Rows HELD on empty/unknown recipient or missing/oversized PDF. Watchdog **Check N** catches rows stuck in `SENDING`; **Check T** catches rows stuck HELD; **Check U** catches approver-set drift. |
+| **Known failure modes** | F22 gate is **fail-closed** (empty approver set blocks all sends). Per-row fence isolates a bad row. Rows HELD on empty/unknown recipient or missing/oversized PDF. A lost Graph reply (the email may have gone) keeps the row in `SENDING` + CRITICAL `weekly_send.send_outcome_unknown`, never auto-retried (at-most-once). Watchdog **Check N** catches rows stuck in `SENDING`; **Check T** catches rows stuck HELD; **Check U** catches approver-set drift. |
 | **Restart** | Dashboard **kickstart**; shell `install.sh load org.solutionsmith.its.weekly-send` |
 
 ---
@@ -255,7 +255,7 @@ the running plist holds the interval.
 | **Config gates** | `progress_reports.progress_send.polling_enabled`; `progress_reports.progress_send.poll_interval_seconds` |
 | **Heartbeat row** | `progress_reports.progress_send_poll` — marker slug `progress_send_poll` (window 30 min) |
 | **Log** | `~/its/logs/launchd/progress_send_poll.out.log` / `.err.log` |
-| **Known failure modes** | F22 fail-closed (circuit-open / auth error aborts the cycle with zero sends; empty approver set = `EMPTY_ALLOWLIST` blocks all). Per-row fence. `polling_enabled=false` short-circuits (operator pause). §43 tree: `docs/runbooks/progress_send.md`. |
+| **Known failure modes** | F22 fail-closed (circuit-open / auth error aborts the cycle with zero sends; empty approver set = `EMPTY_ALLOWLIST` blocks all). Per-row fence. `polling_enabled=false` short-circuits (operator pause). §43 tree: `docs/runbooks/progress_send.md`. A lost Graph reply keeps the row in `SENDING` + CRITICAL `weekly_send.send_outcome_unknown` (shared engine; never auto-retried; watchdog Check N). |
 | **Restart** | Dashboard **kickstart**; shell `install.sh load org.solutionsmith.its.progress-send` |
 
 ---
@@ -289,7 +289,7 @@ the running plist holds the interval.
 | **Config gates** | `po_materials.po_send.polling_enabled`; `po_materials.po_send.poll_interval_seconds` |
 | **Heartbeat row** | `po_materials.po_send_poll` — marker slug `po_send_poll` (window 30 min) |
 | **Log** | `~/its/logs/launchd/po_send.out.log` / `.err.log` (note: `po_send`, not `po_send_poll`) |
-| **Known failure modes** | F22 fail-closed (empty approver set = `EMPTY_ALLOWLIST` — the §46 share list of ITS — Purchase Orders must include the approvers). Per-row fence isolates a row with no parseable `po_number`. `polling_enabled=false` short-circuits. §43 tree: `docs/runbooks/po_send.md`. |
+| **Known failure modes** | F22 fail-closed (empty approver set = `EMPTY_ALLOWLIST` — the §46 share list of ITS — Purchase Orders must include the approvers). Per-row fence isolates a row with no parseable `po_number`. `polling_enabled=false` short-circuits. §43 tree: `docs/runbooks/po_send.md`. A lost Graph reply keeps the row in `SENDING` + CRITICAL `weekly_send.send_outcome_unknown` (shared engine; never auto-retried; watchdog Check N). |
 | **Restart** | Dashboard **kickstart**; shell `install.sh load org.solutionsmith.its.po-send` |
 
 ### estimate-poll — `po_materials.estimate_poll`
@@ -349,7 +349,7 @@ the running plist holds the interval.
 | **Config gates** | `po_materials.rfq_send.polling_enabled` (**ships false** — dark; seeded by `scripts/migrations/seed_rfq_send_config.py`); `po_materials.rfq_send.poll_interval_seconds`; `po_materials.rfq_send.scheduled_send_local` (default `MON 07:00`); `po_materials.rfq_send.from_mailbox` (default `procurement@evergreenmirror.com`) |
 | **Heartbeat row** | `po_materials.rfq_send_poll` — marker slug `rfq_send_poll` (window 30 min). WARNs until loaded AND the gate flipped (a loaded-but-dark send daemon writes no marker by design). |
 | **Log** | `~/its/logs/launchd/rfq_send.out.log` / `.err.log` (note: `rfq_send`, not `rfq_send_poll`) |
-| **Known failure modes** | F22 fail-closed (a circuit-open / auth error aborts the cycle with zero sends; an empty approver set = `EMPTY_ALLOWLIST` blocks all — the §46 share list of ITS — Purchase Orders must include the approvers). Per-row fence. The `po_materials_rfq` **contamination guard** HARD-HELDs (`held_workstream_mismatch` + CRITICAL) any row not tagged for this lane, before the write-ahead `SENDING` marker — cross-lane dispatch by `po-send`/`subcontract-send` is structurally impossible. Rows HELD on unknown Vendor Key / blank vendor email (`held_no_recipient`), missing compiled RFQ PDF (`held_missing_pdf`), or a numberless row (`held_missing_envelope`). A transient Box failure fetching the quote form degrades the send to PDF-only (WARN), never HELD. `polling_enabled=false` short-circuits (the dark default — a send gate never fails open). §43 tree: `docs/runbooks/rfq_send.md`. |
+| **Known failure modes** | F22 fail-closed (a circuit-open / auth error aborts the cycle with zero sends; an empty approver set = `EMPTY_ALLOWLIST` blocks all — the §46 share list of ITS — Purchase Orders must include the approvers). Per-row fence. The `po_materials_rfq` **contamination guard** HARD-HELDs (`held_workstream_mismatch` + CRITICAL) any row not tagged for this lane, before the write-ahead `SENDING` marker — cross-lane dispatch by `po-send`/`subcontract-send` is structurally impossible. Rows HELD on unknown Vendor Key / blank vendor email (`held_no_recipient`), missing compiled RFQ PDF (`held_missing_pdf`), or a numberless row (`held_missing_envelope`). A transient Box failure fetching the quote form degrades the send to PDF-only (WARN), never HELD. `polling_enabled=false` short-circuits (the dark default — a send gate never fails open). §43 tree: `docs/runbooks/rfq_send.md`. A lost Graph reply keeps the row in `SENDING` + CRITICAL `weekly_send.send_outcome_unknown` (shared engine; never auto-retried; watchdog Check N). |
 | **Restart** | Dashboard **kickstart**; shell `install.sh load org.solutionsmith.its.rfq-send`. **Go-live is a FIXED high-capability-class External-Send-Gate action** (flip the gate true + load the plist) — escalate to Seth, never a Tier-2 repair. |
 
 ---
@@ -383,7 +383,7 @@ the running plist holds the interval.
 | **Config gates** | `subcontracts.subcontract_send.polling_enabled` (**default False** — dark-ship / CO-1 fail-safe); `subcontracts.subcontract_send.poll_interval_seconds` |
 | **Heartbeat row** | `subcontracts.subcontract_send_poll` — marker slug `subcontract_send_poll` (window 30 min). WARNs until loaded AND the gate flipped (a loaded-but-dark daemon writes no marker). |
 | **Log** | `~/its/logs/launchd/subcontract_send.out.log` / `.err.log` |
-| **Known failure modes** | F22 fail-closed (empty approver set blocks all sends). Per-row fence. `polling_enabled=false` short-circuits (the dark default). §43 tree: `docs/runbooks/subcontract_send.md`. |
+| **Known failure modes** | F22 fail-closed (empty approver set blocks all sends). Per-row fence. `polling_enabled=false` short-circuits (the dark default). §43 tree: `docs/runbooks/subcontract_send.md`. A lost Graph reply keeps the row in `SENDING` + CRITICAL `weekly_send.send_outcome_unknown` (shared engine; never auto-retried; watchdog Check N). |
 | **Restart** | Dashboard **kickstart**; shell `install.sh load org.solutionsmith.its.subcontract-send` |
 
 ---

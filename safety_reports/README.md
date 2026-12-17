@@ -420,7 +420,9 @@ job's safety-reports contact; CC = the non-empty CC 1–5; stakeholder NOT on th
 envelope) — NOT the WSR display columns. Body = the WSR `Email Body` (the reviewer's
 edits are the source of truth). The compiled Box PDF is attached. **HELD** (refuse,
 no send) on empty/unknown TO or a missing Compiled PDF; **FAILED** + retry on a
-transient Graph/Box error.
+transient Graph/Box error that provably sent nothing; kept in **SENDING** + CRITICAL
+`weekly_send.send_outcome_unknown` when the Graph reply was lost after connecting (the
+email may have gone — at-most-once, never auto-retried; runbook Symptom F).
 
 > **NOT live-verified.** Transport stays on Graph (the Resend-vs-Graph decision is
 > separate). Scheduled cadence (`Approve for Scheduled Send`) is the
@@ -435,8 +437,8 @@ transient Graph/Box error.
 | WSR row went **HELD** | No Compiled PDF, or the job's safety-reports contact (TO) is empty/unknown | The Notes cell carries the reason. Missing PDF → check `Compile Now` on the week sheet's Rollup row to recompile. Empty TO → set the Safety Reports Contact on the job in `ITS_Active_Jobs`, then re-check `Send Now`. |
 | `approval_unverified` CRITICAL/WARN | The approve checkbox was flipped by an actor who is NOT a member of the ITS — Safety Portal workspace (CRITICAL), the workspace has no individual members (CRITICAL), or a benign un-approve race (WARN) | UNAUTHORIZED/EMPTY → **escalate to Seth** (send-gate = high-class; authorizing == being shared on the workspace, an owner access decision — do NOT change workspace sharing yourself). Benign race → no action. |
 | `weekly_send.graph_auth_failed` CRITICAL | Graph send credentials rejected | **Escalate to Seth** (secrets/auth = high-class). |
-| `weekly_send.retries_exhausted` CRITICAL | A row hit MAX_SEND_RETRIES on transient Graph errors | Investigate the `[LAST_SEND_ERROR: …]` Notes tag; if transient is resolved, clear the `[SEND_RETRY_COUNT: N]` tag (low-class) to re-arm, else **escalate to Seth**. |
-| `weekly_send.send_outcome_unknown` CRITICAL | Microsoft may have accepted the email but the reply was lost (timeout / dropped connection). The row is left in SENDING and is NOT retried — a retry could deliver it twice | Look for the subject (in the CRITICAL) in the sending mailbox's Sent Items. Found → set Send Status = SENT (low-class). Not found → **escalate to Seth** (a re-send is the External Send Gate). Full steps: `docs/runbooks/safety_weekly_send.md` Symptom F. |
+| `weekly_send.retries_exhausted` CRITICAL | A row hit MAX_SEND_RETRIES on transient Graph errors | Investigate the `[LAST_SEND_ERROR: …]` Notes tag. **First check the sending mailbox's Sent Items** — a gateway error (502/504) can follow a delivered email, so an exhausted row may already have gone out. Not there and the transient is resolved → clear the `[SEND_RETRY_COUNT: N]` tag (low-class) to re-arm; there, or unsure → **escalate to Seth**. |
+| `weekly_send.send_outcome_unknown` CRITICAL | Microsoft may have accepted the email but the reply was lost (timeout / dropped connection). The row is kept in SENDING and is NOT retried — a retry could deliver it twice | Look for the subject AND recipient (both in the CRITICAL) in the sending mailbox's Sent Items, then **bring what you found to Seth** — marking SENT or re-sending is co-resolved (External Send Gate). Never set PENDING/FAILED yourself. Full steps: `docs/runbooks/safety_weekly_send.md` Symptom F. |
 | `weekly_send.post_send_row_update_failed` CRITICAL | The email sent but the row didn't flip to SENT (DOUBLE-SEND RISK) | Manually set the WSR row's Send Status = SENT to prevent a re-send (low-class, time-sensitive). |
 
 **Escalate-to-Seth boundary (high-class):** the **External Send Gate** itself, the

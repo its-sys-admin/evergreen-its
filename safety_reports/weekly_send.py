@@ -720,7 +720,7 @@ def send_one_row(row_id: int, cfg: SendConfig) -> SendResult:
         # not go waits for the operator instead of going twice.
         return _mark_outcome_unknown(
             row_id, project_name, notes, retry_count, exc, cfg,
-            from_mailbox=from_mailbox, subject=subject,
+            from_mailbox=from_mailbox, subject=subject, to_addr=to_addr,
         )
     except GraphError as exc:
         new_retry = retry_count + 1
@@ -844,27 +844,33 @@ def _mark_failed(
 def _mark_outcome_unknown(
     row_id: int, project_name: str, notes: str, retry_count: int,
     exc: GraphResponseLostError, cfg: SendConfig, *, from_mailbox: str, subject: str,
+    to_addr: str,
 ) -> SendResult:
-    """The send's outcome is unknown: CRITICAL, record it in Notes, leave the row SENDING.
+    """The send's outcome is unknown: CRITICAL, record it in Notes, keep the row SENDING.
 
-    Deliberately does NOT touch Send Status. The write-ahead marker already put the row
-    in SENDING, which no lane's poller dispatches, so leaving it there is what stops the
-    automatic re-send — the same recovery path as a failed SENT stamp (watchdog Check N
-    reports any row in SENDING). The retry counter is NOT bumped: no retry is scheduled.
-    The CRITICAL names the mailbox and subject so the operator can search Sent Items:
-    found → set Send Status = SENT; not found → co-resolve the re-send with Seth (a
-    re-send is an External-Send-Gate action). §43 runbook: docs/runbooks/
-    safety_weekly_send.md, Symptom F.
+    SENDING is not a dispatch status in any lane, so keeping the row there is what stops
+    the automatic re-send — the same recovery path as a failed SENT stamp (watchdog
+    Check N reports any row in SENDING). The write-ahead marker already set it; the
+    Notes write RE-ASSERTS it in the same update, because an upload-session send can be
+    in flight for minutes and a person could have changed Send Status meanwhile — a
+    PENDING left there would re-send a message that may already have been delivered.
+    The retry counter is NOT bumped: no retry is scheduled.
+
+    The CRITICAL names the mailbox, the subject AND the recipient: subjects are not
+    unique (every vendor row of one RFQ shares one), so a Sent Items match on subject
+    alone could "confirm" a different row's message. Resolution is co-resolved with
+    Seth — §43 runbook docs/runbooks/safety_weekly_send.md, Symptom F.
     """
     error_text = f"{type(exc).__name__}: {exc!r}"
     error_log.log(
         Severity.CRITICAL, cfg.script_name,
-        f"row_id={row_id} project={project_name!r}: send OUTCOME UNKNOWN — the request reached "
-        f"Graph but no response came back, so the email may already have been delivered. "
-        f"Row left in SENDING and will NOT be re-sent automatically. Operator: look in the "
-        f"Sent Items of {from_mailbox!r} for subject {subject!r}. If it is there, set Send "
-        f"Status = SENT. If it is not, escalate to Seth before re-sending (watchdog Check N "
-        f"also reports this row).",
+        f"row_id={row_id} project={project_name!r}: send OUTCOME UNKNOWN — the connection to "
+        f"Graph was made but no response came back, so the email may already have been "
+        f"delivered. Row kept in SENDING and will NOT be re-sent automatically. Operator: in "
+        f"the Sent Items of {from_mailbox!r}, look for subject {subject!r} sent to "
+        f"{to_addr!r}, then bring what you find to Seth (runbook safety_weekly_send.md, "
+        f"Symptom F). Do not set the row to PENDING or FAILED — that re-sends it. Watchdog "
+        f"Check N also reports this row.",
         error_code="weekly_send.send_outcome_unknown", exc_info=error_text,
     )
     new_notes = _update_notes_tags(
@@ -876,11 +882,16 @@ def _mark_outcome_unknown(
     )
     try:
         smartsheet_client.update_rows(
-            cfg.review.SHEET_ID, [{"_row_id": row_id, cfg.review.COL_NOTES: new_notes}],
+            cfg.review.SHEET_ID,
+            [{
+                "_row_id": row_id,
+                cfg.review.COL_SEND_STATUS: cfg.review.STATUS_SENDING,
+                cfg.review.COL_NOTES: new_notes,
+            }],
         )
     except SmartsheetError as note_exc:
-        # The row is still SENDING (the marker write succeeded), so this costs only the
-        # Notes breadcrumb; the CRITICAL above and Check N still surface it.
+        # The write-ahead marker already put the row in SENDING, so this costs the Notes
+        # breadcrumb (and the re-assert); the CRITICAL above and Check N still surface it.
         error_log.log(
             Severity.WARN, cfg.script_name,
             f"row_id={row_id}: failed to write the SEND_OUTCOME_UNKNOWN note: {note_exc!r}. "

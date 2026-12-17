@@ -17,8 +17,11 @@ Error model:
     subclass `GraphReadTimeoutError`) means the connection was made and the
     request may have been delivered, but no response came back — so a send's
     outcome is UNKNOWN and a blind retry can deliver the same email twice.
-    Every other GraphError means either Graph answered with an error status or
-    the connection was never made, and nothing was sent. See `_request`.
+    Every other GraphError means either the connection was never made (nothing
+    was sent) or Graph answered with an error status. An error status is
+    treated as not-sent, with one known exception: a gateway 5xx (504 above
+    all) can arrive after Exchange accepted the message — tracked in
+    docs/tech_debt.md, not handled here. See `_request`.
 
 External Send Gate (Foundation Mission v11, Invariant 1):
     This module *exposes* send_mail() and send_mail_large_attachment() as
@@ -132,11 +135,16 @@ class GraphResponseLostError(GraphError):
 
 
 class GraphReadTimeoutError(GraphTimeoutError, GraphResponseLostError):
-    """A read timeout: connected and sent, then no reply within READ_TIMEOUT.
+    """A read timeout: connected, then no reply within the read timeout.
 
     Both a GraphTimeoutError (it is a hang, as before) and a
     GraphResponseLostError (the request may have been delivered). A CONNECT
-    timeout stays a plain GraphTimeoutError — Graph never saw that request."""
+    timeout stays a plain GraphTimeoutError — Graph never saw that request.
+
+    Deliberately conservative: urllib3 also reports a TLS-handshake stall as a
+    read timeout, although no request byte had been sent yet. That case lands
+    here too and costs a human check of Sent Items; telling it apart would
+    need hooks below requests, and the wrong direction would be a double send."""
 
 
 class GraphAttachmentTooLargeError(GraphError):
@@ -307,9 +315,11 @@ def _request_never_left(exc: requests.RequestException) -> bool:
     itself failed, before any byte of the request was written. (urllib3 2.x's
     NameResolutionError subclasses NewConnectionError.) Every other transport
     failure — a ProtocolError from a connection closed or reset after the request
-    went out, an SSL error, a broken-off response — returns False, so the caller
-    treats it as possibly delivered. Deliberately narrow: a wrong False costs a
-    human check of the Sent Items; a wrong True can send the same email twice.
+    went out, an SSL error (including a certificate failure that in fact
+    happened during the handshake), a broken-off response — returns False, so
+    the caller treats it as possibly delivered. Deliberately narrow: a wrong
+    False costs a human check of the Sent Items; a wrong True can send the same
+    email twice.
     """
     if not isinstance(exc, requests.ConnectionError) or not exc.args:
         return False
