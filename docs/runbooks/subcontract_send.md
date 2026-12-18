@@ -102,6 +102,7 @@ never by forcing the send.
   **and** the gate is flipped — expected pre-go-live, not a fault.
 - Env prereqs: `python scripts/smoke_test_subcontract_send.py` (kill switch, subcontract config
   binding, Graph creds, Subcontract_Pending_Review schema, F22 approver set, ITS_Daemon_Health).
+- **Sending a row by hand:** `python -m subcontracts.subcontract_send <row_id>` sends one approved row on demand. It makes the same checks as the poller (refuses a row that is not approved or is `SENDING`) but ignores the send gate. It is an external send — Seth only. What each refusal means: `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand".
 - **Reload discipline:** reload only against `~/its` on `main` (the live tree), never a
   feature-branch worktree (`docs/operations/worktree_discipline.md`).
 

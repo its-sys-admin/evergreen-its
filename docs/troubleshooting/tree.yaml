@@ -253,6 +253,15 @@ workflows:
               - Re-share the approver(s) into the send workspace. A change to who-may-approve is auth territory — confirm with Seth.
             class: seth_coresolve
             watchdog_check: _check_approver_drift
+          - id: manual_send_refused
+            symptom: A hand-run send command (python -m <lane>_send <row_id>) printed a refused_ status and sent nothing.
+            signals: ["refused_not_approved", "refused_unverified", "refused_sending", "refused_locked", "refused_row_not_found", "manual_send.approval_overridden", "manual_send.sending_overridden"]
+            checks:
+              - "Read the printed detail; it names the cause. refused_not_approved = no approval box ticked. refused_unverified = a box is ticked but the approval did not verify (the person who ticked it is not an authorized approver, or the cell history could not be read). refused_sending = the row may ALREADY have been sent. refused_locked = a poll cycle or another hand-run send is running. refused_row_not_found = wrong row id or wrong lane's command."
+            resolutions:
+              - "Nothing was sent and the row was not changed. Approval: have an authorized approver tick Send Now (or untick and re-tick it), then run again. Locked: wait a minute and run again. SENDING: do NOT re-send; check the sending mailbox's Sent Items and bring what you find to Seth. The overrides (--allow-unapproved, --allow-sending-row) are Seth's only and each is recorded as a WARN in ITS_Errors. The command applies to all five send lanes."
+            class: seth_coresolve
+            runbook: docs/runbooks/safety_weekly_send.md
 
   # ── 2. Progress report ───────────────────────────────────────────────────────────────────
   - id: progress_report
