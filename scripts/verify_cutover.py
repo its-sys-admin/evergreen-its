@@ -259,6 +259,25 @@ WRANGLER_TIMEOUT_SECONDS = 180
 # blueprint references/daemon-health-schema.md).
 DAEMON_HEALTH_STALE_MULTIPLIER = 2.0
 
+# The five SEND pollers' ITS_Daemon_Health row -> the send gate that switches them.
+# A gated-off send poller writes NO heartbeat row (it touches only its Check C marker,
+# send_poll_core.poll_once), so with its gate off its row ages forever. VC-04 reports
+# such a row as "gated off", not as stale: since the operator decision of 2026-12-17
+# (no automatic send) that is the expected state, and calling it a fault pushes toward
+# switching sending back on. A send poller whose gate reads true is checked like any
+# other daemon. Declared here rather than imported, so this script never imports a
+# send module; tests/test_send_gate_posture.py pins it to the pollers' own DaemonConfig.
+SEND_POLLER_GATES: dict[str, tuple[str, str]] = {
+    "safety_reports.weekly_send_poll": (
+        "safety_reports.weekly_send.polling_enabled", "safety_reports"),
+    "progress_reports.progress_send_poll": (
+        "progress_reports.progress_send.polling_enabled", "progress_reports"),
+    "po_materials.po_send_poll": ("po_materials.po_send.polling_enabled", "po_materials"),
+    "po_materials.rfq_send_poll": ("po_materials.rfq_send.polling_enabled", "po_materials"),
+    "subcontracts.subcontract_send_poll": (
+        "subcontracts.subcontract_send.polling_enabled", "subcontracts"),
+}
+
 # Keychain service names, verified against live HEAD (shared/*, safety_reports/*,
 # progress_reports/*, field_ops/fieldops_sync.py, po_materials/*, subcontracts/*,
 # operator_dashboard/auth.py, safety_portal/worker/*.ts). Presence-only check —
@@ -746,16 +765,25 @@ def _check_daemon_health(opts: Options) -> CheckOutcome:
     Enabled=false rows are ignored — per the schema, Enabled marks "expected
     to write heartbeats" (report-filter metadata; the runtime gate is the
     ITS_Config row, which VC-03 covers).
+
+    A SEND poller whose send gate does not read ``true`` is noted as gated off,
+    not checked for age: it writes no heartbeat row while off (SEND_POLLER_GATES).
+    A gate that cannot be read is treated as on, so the row is age-checked — the
+    check never passes BECAUSE of a read failure.
     """
     rows = smartsheet_client.get_rows(sheet_ids.SHEET_DAEMON_HEALTH)
     now = datetime.now(UTC)
     problems: list[str] = []
+    gated_off: list[str] = []
     enabled_count = 0
     for row in rows:
         if not row.get("Enabled"):
             continue
         enabled_count += 1
         name = str(row.get("Daemon Name") or f"row {row.get('_row_id')}")
+        if name in SEND_POLLER_GATES and not _send_gate_reads_on(name):
+            gated_off.append(name)
+            continue
         heartbeat = _parse_heartbeat(row.get("Last Heartbeat"))
         if heartbeat is None:
             problems.append(f"{name}: no parseable Last Heartbeat")
@@ -774,16 +802,44 @@ def _check_daemon_health(opts: Options) -> CheckOutcome:
             passed=False,
             summary="ITS_Daemon_Health has zero Enabled rows — nothing is heartbeating.",
         )
+    off_note = (
+        f" {len(gated_off)} send poller(s) gated off, not age-checked: "
+        + ", ".join(sorted(gated_off)) + "."
+        if gated_off else ""
+    )
     if problems:
         return CheckOutcome(
             passed=False,
-            summary=f"{len(problems)} of {enabled_count} enabled daemon rows stale/unparseable.",
+            summary=f"{len(problems)} of {enabled_count} enabled daemon rows stale/unparseable."
+            + off_note,
             details="; ".join(problems),
         )
     return CheckOutcome(
         passed=True,
-        summary=f"all {enabled_count} enabled daemon-health rows fresh (< 2x interval).",
+        summary=f"all {enabled_count - len(gated_off)} enabled daemon-health rows fresh "
+        f"(< 2x interval).{off_note}",
     )
+
+
+#: The values send_poll_core._read_bool_setting treats as ON — mirrored, not imported.
+_GATE_ON_VALUES = frozenset({"true", "1", "yes", "on"})
+
+
+def _send_gate_reads_on(daemon_name: str) -> bool:
+    """Whether the send poller would run its send cycle, by the poller's own rule.
+
+    A missing or blank row is OFF, as it is for the poller (VC-03 reports that row
+    separately). A gate that cannot be READ counts as on, so the row is age-checked:
+    a config outage can make VC-04 stricter, never quieter.
+    """
+    key, workstream = SEND_POLLER_GATES[daemon_name]
+    try:
+        value = smartsheet_client.get_setting(key, workstream=workstream)
+    except SmartsheetNotFoundError:
+        return False  # no row: the poller falls back to its default, False
+    except Exception:  # noqa: BLE001 — any read failure must fall to the stricter branch
+        return True
+    return isinstance(value, str) and value.strip().lower() in _GATE_ON_VALUES
 
 
 # ---- VC-05 review-queue ---------------------------------------------------

@@ -60,7 +60,8 @@ every other send gate: the operator decided on 2026-12-17 that ITS sends nothing
 automatically, and switching a send gate on is a FIXED high-capability-class External Send
 Gate decision for Seth (§44) — never a seeder's side effect. 'false' is also the code
 default (progress_send_poll.DEFAULT_POLLING_ENABLED), so seeding it changes no behavior.
-`tests/test_send_gate_seeds.py` keeps every send-gate seed across every seeder at 'false'.
+`tests/test_send_gate_posture.py` (`test_every_send_gate_seed_is_false`) keeps every send-gate seed
+across every seeder at 'false'.
 
 Blank-value repair: a row that EXISTS with an empty Value is a half-written
 misconfiguration (seen live: seed_config_actuator_config mirrored the po_materials

@@ -551,6 +551,70 @@ def test_daemon_health_zero_enabled_rows_fail(monkeypatch):
     assert not vc._check_daemon_health(OPTS).passed
 
 
+_SEND_POLLER = "po_materials.po_send_poll"
+
+
+def _stale_send_poller_rows():
+    return [
+        _health_row("safety_reports.portal_poll", enabled=True, age_seconds=30, interval=60),
+        _health_row(_SEND_POLLER, enabled=True, age_seconds=10**6, interval=900),
+    ]
+
+
+@pytest.mark.parametrize("gate_value", ["false", "", "  FALSE ", None])
+def test_daemon_health_gated_off_send_poller_is_noted_not_failed(monkeypatch, gate_value):
+    """A gated-off send poller writes no heartbeat row, so its row ages forever. Since the
+    2026-12-17 no-automatic-send decision that is expected — VC-04 notes it, never fails."""
+    monkeypatch.setattr(vc.smartsheet_client, "get_rows", lambda sheet_id: _stale_send_poller_rows())
+    monkeypatch.setattr(vc.smartsheet_client, "get_setting", lambda key, workstream: gate_value)
+    outcome = vc._check_daemon_health(OPTS)
+    assert outcome.passed, outcome.details
+    assert "gated off" in outcome.summary and _SEND_POLLER in outcome.summary
+
+
+def test_daemon_health_missing_send_gate_row_counts_as_off(monkeypatch):
+    """No row -> the poller falls back to its default (False), so it is off. VC-03 reports
+    the missing row itself."""
+    def missing(key, workstream):
+        raise vc.SmartsheetNotFoundError("no row")
+    monkeypatch.setattr(vc.smartsheet_client, "get_rows", lambda sheet_id: _stale_send_poller_rows())
+    monkeypatch.setattr(vc.smartsheet_client, "get_setting", missing)
+    assert vc._check_daemon_health(OPTS).passed
+
+
+@pytest.mark.parametrize("gate_value", ["true", "TRUE", "1", "yes", "on"])
+def test_daemon_health_gated_on_send_poller_is_age_checked(monkeypatch, gate_value):
+    """A send poller whose gate is ON is checked like any daemon: a stale row fails."""
+    monkeypatch.setattr(vc.smartsheet_client, "get_rows", lambda sheet_id: _stale_send_poller_rows())
+    monkeypatch.setattr(vc.smartsheet_client, "get_setting", lambda key, workstream: gate_value)
+    outcome = vc._check_daemon_health(OPTS)
+    assert not outcome.passed
+    assert _SEND_POLLER in outcome.details
+
+
+def test_daemon_health_unreadable_send_gate_is_age_checked(monkeypatch):
+    """A config read FAILURE must never make VC-04 quieter: the row is age-checked."""
+    def boom(key, workstream):
+        raise RuntimeError("smartsheet down")
+    monkeypatch.setattr(vc.smartsheet_client, "get_rows", lambda sheet_id: _stale_send_poller_rows())
+    monkeypatch.setattr(vc.smartsheet_client, "get_setting", boom)
+    outcome = vc._check_daemon_health(OPTS)
+    assert not outcome.passed
+    assert _SEND_POLLER in outcome.details
+
+
+def test_daemon_health_reads_only_send_poller_gates(monkeypatch):
+    """Non-send daemons are age-checked with no config read at all."""
+    calls: list[str] = []
+    monkeypatch.setattr(vc.smartsheet_client, "get_rows", lambda sheet_id: [
+        _health_row("safety_reports.portal_poll", enabled=True, age_seconds=500, interval=60),
+    ])
+    monkeypatch.setattr(vc.smartsheet_client, "get_setting",
+                        lambda key, workstream: calls.append(key) or "false")
+    assert not vc._check_daemon_health(OPTS).passed
+    assert calls == []
+
+
 # ---- VC-08 d1-migrations --------------------------------------------------
 
 

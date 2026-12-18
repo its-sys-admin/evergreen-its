@@ -582,16 +582,19 @@ the gate is flipped.
   plist at `install.sh load` time. Editing the `poll_interval_seconds` ITS_Config row
   alone does nothing to a running daemon; re-load (or use the dashboard interval edit).
 - **A loaded dark INTAKE/generation daemon writes no Check-C marker.** `po-poll`,
-  `estimate-poll`, `rfq-poll`, `subcontract-poll`, `progress-weekly-generate`, and
-  `compile-now-poll` will legitimately WARN in Check C until the operator BOTH loads the
-  plist AND flips at least one runtime gate. Register + activate together; an
+  `estimate-poll`, `rfq-poll`, `subcontract-poll`, and `compile-now-poll` will
+  legitimately WARN in Check C until the operator BOTH loads the plist AND flips at least
+  one runtime gate. (`progress-generate` has no runtime gate: once loaded it writes its
+  marker every Friday run, and a stale one means a missed run — Check I.) Register + activate together; an
   all-gates-false loaded daemon is an intentional dark no-op, not a fault.
 - **The five SEND pollers are the exception (2026-12-18).** `weekly-send`, `progress-send`,
   `po-send`, `rfq-send` and `subcontract-send` write their marker on every run, gated off
   included — they stop at the `polling_enabled=false` gate, touch the marker, and send
   nothing (`send_poll_core.poll_once`). A deliberately-off send lane therefore reads fresh,
   and Check C WARNs only for one that is not running. (Before, all five read "stale" every
-  hour while the operator's no-automatic-send decision was in force.)
+  hour while the operator's no-automatic-send decision was in force.) A send daemon that is
+  NOT loaded is a deliberate dark posture (e.g. after a `--posture dark` stand-up); loading
+  one is a FIXED External Send Gate decision for Seth, never a Tier-2 repair.
 - **The two §50 actuators and the dashboard are absent from Check C.** `publish-daemon`
   and `config-actuator` report via ITS_Daemon_Health heartbeat only; the dashboard
   relies on `KeepAlive`. None of the three has a marker-staleness alert.

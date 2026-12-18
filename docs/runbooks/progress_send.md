@@ -145,8 +145,10 @@ how it was created and escalate to Seth** (a non-compile writer on the send shee
   (Check-C staleness, 30-min window) as of the P5 watchdog slice (PR #381) — so a stale/stopped
   daemon surfaces. A loaded daemon whose gate is `false` still writes the marker each run (it
   stops at the gate and sends nothing), so it reads fresh; Check C WARNs only if the daemon is not
-  running — check the `progress-send` plist is loaded. The HELD-row backstop (Check T) +
-  approver-drift (Check U) also landed in #381.
+  running — check whether the `progress-send` plist is loaded. If it is not loaded, that is a deliberate dark posture (for example after a
+  `--posture dark` stand-up): loading a send daemon is a FIXED External Send Gate
+  decision — escalate to Seth, never load it as a Tier-2 repair. The
+  HELD-row backstop (Check T) + approver-drift (Check U) also landed in #381.
 - The daemon must NOT be reloaded from a feature-branch worktree. Reload only against `~/its` on
   `main` (the live tree), per `docs/operations/worktree_discipline.md`.
 

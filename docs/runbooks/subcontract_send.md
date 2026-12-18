@@ -100,7 +100,9 @@ never by forcing the send.
 - **Staleness monitoring:** the marker slug `subcontract_send_poll` **is** in
   `watchdog.TRACKED_JOBS` (Check C, ~30-minute window). A loaded daemon whose gate is `false`
   still writes the marker each run (it stops at the gate and sends nothing), so it reads fresh;
-  Check C WARNs only if the daemon is not running — check it is loaded.
+  Check C WARNs only if the daemon is not running — check whether it is loaded. If it is not loaded, that is a deliberate dark posture (for example after a
+  `--posture dark` stand-up): loading a send daemon is a FIXED External Send Gate
+  decision — escalate to Seth, never load it as a Tier-2 repair.
 - Env prereqs: `python scripts/smoke_test_subcontract_send.py` (kill switch, subcontract config
   binding, Graph creds, Subcontract_Pending_Review schema, F22 approver set, ITS_Daemon_Health).
 - **Reload discipline:** reload only against `~/its` on `main` (the live tree), never a
