@@ -205,9 +205,9 @@ to the one-shot rule is the **dashboard**, a long-lived server with
 | `subcontract-poll` | interval | 120s | subcontract draft drain + file |
 | `config-actuator` | interval | 120s | privileged §50 config-edit actuator |
 | `publish-daemon` | interval | 120s | privileged form-publish actuator |
-| `weekly-send` | interval | 900s | dispatch approved safety report emails |
-| `progress-send` | interval | 900s | dispatch approved progress report emails |
-| `po-send` | interval | 900s | dispatch approved purchase-order emails |
+| `weekly-send` | interval | 900s | dispatch approved safety report emails (only while `safety_reports.weekly_send.polling_enabled` is on) |
+| `progress-send` | interval | 900s | dispatch approved progress report emails (only while `progress_reports.progress_send.polling_enabled` is on) |
+| `po-send` | interval | 900s | dispatch approved purchase-order emails (only while `po_materials.po_send.polling_enabled` is on) |
 | `picklist-sync` | interval | 3600s (hourly) | sync cross-sheet picklist options |
 | `weekly-generate` | calendar | Fri 14:00 | deterministic safety weekly compile |
 | `progress-generate` | calendar | Fri 14:30 | deterministic progress weekly compile |

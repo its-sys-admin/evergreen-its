@@ -242,9 +242,10 @@ NODE_BRIEFS: dict[str, NodeBrief] = {
             "rows a human approved."
             "\n\n"
             "Day-to-day this is your main approval surface: review the attached PDF, edit Email "
-            "Body if needed (it IS what gets sent), then tick Approve for Scheduled Send (goes "
-            "out Monday morning) or Send Now. Nothing sends without that tick, and the system "
-            "verifies the approver is authorized (a workspace member)."
+            "Body if needed (it IS what gets sent), then tick Approve for Scheduled Send or Send "
+            "Now. Nothing sends without that tick, and the system verifies the approver is "
+            "authorized (a workspace member). Whether ITS then sends it on its own depends on "
+            "the lane's send gate; with it off, the developer sends approved rows by hand."
         ),
         key_label="Key columns",
         key_line=(
@@ -276,8 +277,9 @@ NODE_BRIEFS: dict[str, NodeBrief] = {
     "weekly_send": NodeBrief(
         what=(
             "The shared send engine — the progress, PO, RFQ and subcontract sends are all "
-            "bindings of it. Send Now dispatches next cycle, scheduled approval on Monday at 7am "
-            "Pacific. Recipients come off the job's row at send time, stakeholder deliberately "
+            "bindings of it. With its send gate on, Send Now dispatches next cycle, scheduled "
+            "approval Monday 7am. Recipients come off the job's row at send time, "
+            "stakeholder deliberately "
             "excluded. A transient error becomes FAILED and retries; what it can't send safely "
             "becomes HELD."
             "\n\n"
@@ -352,7 +354,8 @@ NODE_BRIEFS: dict[str, NodeBrief] = {
             "Day-to-day approval happens on the WPR sheet, not here. When a report doesn't "
             "arrive, read the row's Send Status and Notes: HELD means it refused rather than "
             "mis-sent — an unknown job, or both addresses blank. Nothing sending at all means "
-            "nobody is shared into that workspace. Contamination HELDs, and re-enabling this "
+            "its send gate is off or nobody is shared into that workspace. Contamination HELDs, "
+            "and re-enabling this "
             "daemon, go to the developer."
         ),
         key_label="Key signals",
@@ -545,7 +548,8 @@ NODE_BRIEFS: dict[str, NodeBrief] = {
         what=(
             "The approval desk for outgoing purchase orders — same layout and rules as the "
             "weekly-report approval sheets: review, optionally edit Email Body, tick Approve for "
-            "Scheduled Send or Send Now; only then does po-send email the vendor."
+            "Scheduled Send or Send Now. Nothing reaches the vendor without that tick, and "
+            "po-send emails it on its own only while its send gate is on."
             "\n\n"
             "Note three columns are borrowed slots: \"Job ID\" holds the Vendor Key, \"Week Of\" "
             "holds the PO date, and \"Compiled PDF\" is the PO PDF link. A row numbered "
@@ -578,8 +582,9 @@ NODE_BRIEFS: dict[str, NodeBrief] = {
     "sheet_rfq_pending_review": NodeBrief(
         what=(
             "The approval desk for outgoing RFQs — one row per RFQ per vendor, same layout and "
-            "rules as the PO approval sheet. On approval, rfq-send emails the vendor the "
-            "price-free RFQ PDF plus a fillable quote form."
+            "rules as the PO approval sheet. Once approved, rfq-send emails the vendor the "
+            "price-free RFQ PDF plus a fillable quote form — on its own only while its send gate "
+            "is on."
             "\n\n"
             "Same borrowed slots as the PO sheet (\"Job ID\" = Vendor Key). Its distinct Workstream "
             "tag is a safety wall so the PO and subcontract senders can never dispatch an RFQ row "
@@ -677,8 +682,9 @@ NODE_BRIEFS: dict[str, NodeBrief] = {
     "sheet_subcontract_pending_review": NodeBrief(
         what=(
             "The approval desk for outgoing subcontract packages — same layout and rules as the "
-            "other send-approval sheets. On approval, subcontract-send emails the package "
-            "(contract + Exhibit A + schedule of values, one editable ZIP) to the subcontractor."
+            "other send-approval sheets. Once approved, subcontract-send emails the package "
+            "(contract + Exhibit A + schedule of values, one editable ZIP) to the subcontractor "
+            "— on its own only while its send gate is on."
             "\n\n"
             "Borrowed slots: \"Job ID\" = Sub Key, \"Week Of\" = subcontract date, \"Compiled PDF\" = "
             "the package link. A -CO-numbered row is a change order awaiting its own approval — "
@@ -690,7 +696,8 @@ NODE_BRIEFS: dict[str, NodeBrief] = {
             "It emails approved subcontracts, but only when the approver belongs to the ITS — "
             "Subcontracts workspace rather than procurement's. The subcontractor gets one file "
             "and no CC, by design: a combined package zip of contract, Exhibit A and schedule of "
-            "values. Send Now goes next cycle, scheduled approvals Monday morning. A blank "
+            "values. While its send gate is on, Send Now goes next cycle and scheduled approvals "
+            "Monday morning; otherwise the developer sends approved rows by hand. A blank "
             "Contact Email or a missing package holds the row instead of sending."
             "\n\n"
             "Day-to-day you fix the data behind a HELD row — usually the Contact Email in "

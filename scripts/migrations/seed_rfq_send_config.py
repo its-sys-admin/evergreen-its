@@ -82,8 +82,11 @@ CONFIG_ROWS: list[dict[str, Any]] = [
         "Value": "MON 07:00",
         "Description": (
             "The scheduled-send batch window (America/Los_Angeles wall-clock) for rows "
-            "marked 'Approve for Scheduled Send' (rows marked 'Send Now' dispatch "
-            "immediately, any cycle). Format 'DOW HH:MM'. Default 'MON 07:00' — mirrors "
+            "marked 'Approve for Scheduled Send' (rows marked 'Send Now' dispatch at the next "
+            "poll, any day). Both apply only while po_materials.rfq_send.polling_enabled is "
+            "true; with it false nothing dispatches on its own and an approved row goes out "
+            "only when Seth sends it by hand (python -m po_materials.rfq_send <row_id>). Format "
+            "'DOW HH:MM'. Default 'MON 07:00' — mirrors "
             "po_send / subcontract_send. The window is a convenience batching control, NOT a "
             "security boundary (the External Send Gate is F22 + the two-process split)."
         ),

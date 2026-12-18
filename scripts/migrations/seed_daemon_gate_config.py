@@ -160,7 +160,10 @@ CONFIG_ROWS: list[dict[str, Any]] = [
             "Scheduled-send window for approved WPR rows "
             "(progress_reports/progress_send_poll.py): rows checked 'Approve for Scheduled "
             "Send' dispatch on/after this local wall-clock moment each week "
-            "(America/Los_Angeles), format 'DDD HH:MM'. " + _SEEDED_NOTE
+            "(America/Los_Angeles), format 'DDD HH:MM'. The window applies only while "
+            "progress_reports.progress_send.polling_enabled is true; with it false nothing "
+            "dispatches on its own and an approved row goes out only when Seth sends it by hand "
+            "(python -m progress_reports.progress_send <row_id>). " + _SEEDED_NOTE
         ),
     },
     # ---- 2026-07-23 rehearsal batch (see module docstring) -------------------
@@ -219,7 +222,10 @@ CONFIG_ROWS: list[dict[str, Any]] = [
         "Value": "MON 07:00",
         "Description": (
             "Scheduled-send window for 'Approve for Scheduled Send' WSR rows "
-            "(weekday HH:MM Pacific). 'Send Now' rows dispatch immediately regardless. "
+            "(weekday HH:MM Pacific). 'Send Now' rows dispatch at the next poll, outside this "
+            "window. Both apply only while safety_reports.weekly_send.polling_enabled is true; "
+            "with it false nothing dispatches on its own and an approved row goes out only when "
+            "Seth sends it by hand (python -m safety_reports.weekly_send <row_id>). "
             + _REHEARSAL_NOTE
         ),
     },

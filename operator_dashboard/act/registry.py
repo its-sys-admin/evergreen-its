@@ -438,8 +438,9 @@ GROUP_INTROS: dict[str, str] = {
         "to attest the row's go-live preconditions, and is never done casually."
     ),
     _WINDOWS: (
-        "When each approved queue actually dispatches — a weekly 'DAY HH:MM' "
-        "Pacific window per send lane."
+        "When each approved queue dispatches on its own — a weekly 'DAY HH:MM' "
+        "Pacific window per send lane, honored only while that lane's send gate is on; "
+        "with the gate off nothing dispatches on schedule."
     ),
     _BEHAVIOR: (
         "How the pipelines behave while running — extraction confidence, model "

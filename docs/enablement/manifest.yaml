@@ -70,7 +70,7 @@ docs:
     title: "Purchase Orders in the ITS Portal"
     version: v1
     source: docs/enablement/purchase_orders.md
-    sha256: 0ad8018890f6f76a7aa760cfe3b6c9db7f8dd3677bdf345dd4579fef77fe3a85
+    sha256: b019f7d65ca288840199b7e524f082754d0d80909e5d8fe8d2f6c1b5286d22a4
 
   # ── D2-2 content (authored 2026-07-10): the owner's manual, the safety-forms + admin-
   #    dashboard guides, and the auto-generated ITS_Config data dictionary. The dictionary
@@ -80,13 +80,13 @@ docs:
     title: "The ITS Owner's Manual"
     version: v1
     source: docs/enablement/its_owners_manual.md
-    sha256: 6e098235e076622f2f80bdd2d2e4d839404461d62386f6be9fde5b205113cf51
+    sha256: 1e32422dfee59dc441c2e95096f5f54ca82f90ab2828ea5790127a3775986034
 
   - key: safety_reports_guide
     title: "Safety Reports — Submit, Review, Weekly Packet"
     version: v1
     source: docs/enablement/safety_reports_guide.md
-    sha256: 49e5f9bf9b0fe2a0db3d623fd9b4853fa6fb09db3aca3fec10d6e03192c7c40a
+    sha256: 988635c70ea215f97d314989b0ef6719e5237c9f33f6223ef35a5ff0327c534c
 
   - key: portal_admin_dashboard
     title: "The Portal Admin Dashboard (Accounts)"
@@ -107,13 +107,13 @@ docs:
     title: "The Operator Dashboard"
     version: v1
     source: docs/enablement/operator_dashboard.md
-    sha256: 5e43dfb3d9dca73fdcad4f139d5f4983ca8e8c9f6f1dce6660fa5b3f27a63f74
+    sha256: 64c7bc22a7d1088b9abb2229f601b6e2ca31f74d231c4134e76cdbd6c6e25e1b
 
   - key: subcontracts
     title: "Subcontracts — Generating a Subcontract Package"
     version: v1
     source: docs/enablement/subcontracts.md
-    sha256: 8e9bd4b93dd8b11f2f28c73e4a1910450b84ac788e2fb4842053f16769730912
+    sha256: 80d12fbc97636537fe15c2ad38adf83712b28555bcd5aa37f98d25411bca9e97
 
   # ── Tier-1 system references (documentation-corpus, WS3 / Tranche A, authored 2026-07-14/15).
   #    Extraction-first operator references — each factual paragraph carries an invisible
@@ -125,7 +125,7 @@ docs:
     title: "ITS System Architecture"
     version: v1
     source: docs/references/system_architecture.md
-    sha256: 63a5167e946e294cdd0961b354eb37f6eb3590827534b743dd090f1f473633f1
+    sha256: 771043a3ecca9a7f852432e32c179c49f4183cdce67c77af64a487e73d566c80
     audience: operator
 
   - key: daemon_reference
@@ -153,21 +153,21 @@ docs:
     title: "ITS Security & Trust Model"
     version: v1
     source: docs/references/security_trust_model.md
-    sha256: e4b0770060874e47f05f6858ffe2aab9c1179d0bd625797fd114ef15259d24e6
+    sha256: f453fdb3bca346fa0bd8d84af5d80161bdfa9d31e6bb69966db0ea73a6c0b1de
     audience: operator
 
   - key: escalation_matrix
     title: "ITS Escalation Matrix"
     version: v1
     source: docs/references/escalation_matrix.md
-    sha256: 3640557367df6e46c270fefa48ef77afa03cf02e3a5a9afaa3b7ef215447f704
+    sha256: e37cc8182cb7eb8b05b98b1eea04ac64af0dcc1f4982d500938ed4b65139b218
     audience: "operator / successor-operator"
 
   - key: glossary
     title: "ITS Glossary"
     version: v1
     source: docs/references/glossary.md
-    sha256: 18a44abc013d487047be7087c24dc3326bd32dfe33d884a44c7b45aa408b543a
+    sha256: 8f49de14257f0f3c0aa735daf7441709c19e4e9633bb44dcb5cfdd812d4266d2
     audience: all
 
   - key: documentation_index
@@ -185,5 +185,5 @@ docs:
     title: "ITS Troubleshooting Guide"
     version: v1
     source: docs/troubleshooting/troubleshooting_guide.md
-    sha256: 691ca03af7b5fd4bbce62b24c86394f942a448ceaa89e2aa124faf9e9d5dec6e
+    sha256: bb20368f82b5720ecefa91ef50243bd087e1440bbdd66e417576f592bebbd7cf
     audience: operator

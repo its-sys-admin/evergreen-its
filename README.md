@@ -84,9 +84,12 @@ error-log-wrapped, and heartbeating to the `ITS_Daemon_Health` sheet:
 switch — which only fires once `system.heartbeat_url` is configured; see
 `docs/references/integration_reference.md`).
 
-**15** daemon plists ship; **14 load at cutover** — `po-send` (a send daemon) stays
-launchd-**unloaded** (send-gate defense-in-depth, VC-02-enforced), while the dark generation
-daemons load but sit runtime-gated off.
+Every shipped daemon plist loads at cutover, including the five send pollers (`weekly-send`,
+`progress-send`, `po-send`, `rfq-send`, `subcontract-send`). A send poller stays loaded but
+dispatches nothing while its lane's `*_send.polling_enabled` send gate in ITS_Config is off
+(operator decision 2026-12-17: automatic sending is off; an approved row is then sent by hand, see
+`docs/runbooks/safety_weekly_send.md`, "Sending a row by hand"). Gated generation daemons
+likewise load and do nothing while their own gate is off.
 
 ## Current state
 

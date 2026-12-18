@@ -67,12 +67,13 @@ through Phase C go/no-go BEFORE this list starts),
   `REQUIRED_SECRETS` is the composition of record.
   Verify: `python -m scripts.verify_cutover --only keychain` → PASS. (VC-01)
 - [ ] **CL-03 — every must-load daemon runs on the production host only** (the shipped
-  plist set minus `DARK_UNLOADED_LABELS` — VC-02 derives the exact set; 18 of the 20
-  shipped plists at last count, don't trust a hardcoded number). `po-send` **and
-  `rfq-send`** (both SEND daemons) stay **UNLOADED** — send-gate defense-in-depth; VC-02
-  excludes them from the must-load set (both in `DARK_UNLOADED_LABELS`) and FAILS if either
-  IS loaded. `subcontract-poll`, `rfq-poll`, and the other generation daemons load but are
-  runtime-dark (`polling_enabled=false`).
+  plist set minus `DARK_UNLOADED_LABELS` — VC-02 derives the exact set; don't trust a
+  hardcoded number). `DARK_UNLOADED_LABELS` is EMPTY (since 2026-08-10), so every shipped
+  plist is must-load — the five send pollers (`weekly-send`, `progress-send`, `po-send`,
+  `rfq-send`, `subcontract-send`) included; VC-02 FAILS a loaded daemon only if its label is
+  added back to that set. A loaded daemon does nothing while its `polling_enabled` gate is
+  off — ITS_Config holds every gate's live value (send gates: operator decision 2026-12-17,
+  automatic sending is off).
   Verify: `python -m scripts.verify_cutover --only launchd` → PASS on the
   production host, AND on the dev box:
   `launchctl list | grep solutionsmith` prints nothing. (VC-02)
@@ -136,10 +137,12 @@ through Phase C go/no-go BEFORE this list starts),
 > **Bridge step (required before VC-02/CL-30):** finish's `dark` posture leaves ALL FIVE
 > send-dispatch plists unloaded, but the must-load set (CL-03/VC-02) expects every
 > production-approved send lane loaded — after `finish`, load each per-plist
-> (`./install.sh load org.solutionsmith.its.<label>`; a §44 operator action). As of
-> 2026-08-10 that is ALL FIVE — `weekly-send`, `progress-send`, `subcontract-send`,
-> `po-send` and `rfq-send` — because `DARK_UNLOADED_LABELS` is now EMPTY; the last two
-> were activated by the operator and are no longer dark. Derive the set from
+> (`./install.sh load org.solutionsmith.its.<label>`; a §44 operator action). That is
+> ALL FIVE — `weekly-send`, `progress-send`, `subcontract-send`, `po-send` and `rfq-send`
+> — because `DARK_UNLOADED_LABELS` is EMPTY (since 2026-08-10). Loading a send poller does
+> not turn on automatic sending: each dispatches only while its `*_send.polling_enabled`
+> gate is on (operator decision 2026-12-17: automatic sending is off — ITS_Config holds the
+> live value), and turning a gate on is a FIXED External-Send-Gate decision for Seth. Derive the set from
 > `_expected_labels()` rather than from this list. Skipping this step fails CL-03, CL-24,
 > CL-28 and CL-30 verbatim-by-design. (Historically `--posture full` was NOT the bridge
 > because it also loaded po/rfq-send; with the set empty that distinction no longer bites,
@@ -285,9 +288,14 @@ Order: intake → mirrors/trackers → compile → **send paths last**.
   check green in the Healthchecks.io dashboard. (VC-09)
 - [ ] **CL-28 — fail-closed send smoke, per send-bearing workstream (safety,
   progress; PO when live).** On the production review sheet: one row approved
-  by a workspace member → `*_send_poll` DISPATCHES it; one row approved by a
+  by a workspace member → SENT; one row approved by a
   NON-member account → send **blocked** and a forensic `approval_unverified`
-  event lands in ITS_Errors.
+  event lands in ITS_Errors. While a lane's send gate is off (operator decision 2026-12-17:
+  automatic sending is off — ITS_Config holds the live value) its `*_send_poll` dispatches
+  nothing, so run both rows by hand with `python -m <lane>_send <row_id>` (Seth-only;
+  `docs/runbooks/safety_weekly_send.md` "Sending a row by hand" — a non-member tick returns
+  `refused_unverified` and raises the same `approval_unverified` CRITICAL). Turning a gate on
+  so the poller dispatches is a FIXED External-Send-Gate decision (Seth).
   Verify: the two rows' `Send Status` cells (SENT vs still PENDING/HELD) +
   the ITS_Errors row exist. This proves F22 against production identities —
   run it BEFORE real recipients are wired live.
@@ -330,20 +338,22 @@ Order: intake → mirrors/trackers → compile → **send paths last**.
   ITS_Config is the single source of the gate's live value; changing a send gate is a
   FIXED External-Send-Gate action (Seth). Runbook: `docs/runbooks/subcontract_send.md`.
   **Do NOT gate Aug-7 done on this item.**
-- [ ] **CL-38b — RFQ SEND half (ADR-0004 R3-R4) — BUILT and since ACTIVATED; a must-load
+- [ ] **CL-38b — RFQ SEND half (ADR-0004 R3-R4) — BUILT; a must-load
   lane, NOT a blocker.** The
   outbound-RFQ send lane (`rfq_send.py`/`rfq_send_poll.py`, plist `org.solutionsmith.its.rfq-send`)
   is built and its config rows are seeded present (`seed_rfq_send_config.py`: `from_mailbox`
   sandbox-scanned, `polling_enabled`/`scheduled_send_local`/`poll_interval_seconds` seeded —
   VC-03 asserts presence, NEVER forced `true`). `rfq-send` WAS a **dark-unloaded** SEND daemon;
-  the operator activated it (gate flipped + plist loaded), and it was removed from
-  `DARK_UNLOADED_LABELS` on 2026-08-10 alongside `po-send` so VC-02 stopped reporting a
-  months-old deliberate decision as a send-gate violation. It is now in the must-load set.
-  ITS_Config is the single source of the gate's live value — read it there, never here.
-  **Re-darkening this lane, or first-enabling any FUTURE send lane, is a FIXED
-  high-capability-class External-Send-Gate operator action (Seth): add the label back to
-  `DARK_UNLOADED_LABELS`, flip `po_materials.rfq_send.polling_enabled`, and unload the plist
-  together.** Uses the existing `ITS_PORTAL_RFQ_TOKEN` bearer — no new secret. **Do NOT gate
+  it was removed from `DARK_UNLOADED_LABELS` on 2026-08-10 alongside `po-send` (the operator
+  had loaded both and flipped their gates on), so VC-02 stopped reporting a months-old
+  deliberate decision as a send-gate violation. It is in the must-load set and its plist stays
+  loaded; whether it sends automatically is its `po_materials.rfq_send.polling_enabled` gate
+  alone (operator decision 2026-12-17: automatic sending is off — ITS_Config holds the live
+  value; an approved row is sent by hand, `docs/runbooks/safety_weekly_send.md` "Sending a
+  row by hand"). **Turning that gate on, or first-enabling any FUTURE send lane, is a FIXED
+  high-capability-class External-Send-Gate operator action (Seth); holding a future lane
+  unloaded as well means adding its label to `DARK_UNLOADED_LABELS` and leaving its plist
+  unloaded.** Uses the existing `ITS_PORTAL_RFQ_TOKEN` bearer — no new secret. **Do NOT gate
   Aug-7 done on this item.**
 
 ### Production Worker topology

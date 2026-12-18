@@ -45,11 +45,11 @@ keep running. You do not start or stop these by hand in normal operation — the
 |---|---|---|
 | **Portal intake** (`portal-poll`) | every ~1 min | Pulls new safety-report submissions from the field portal, screens their photos, and files each as a PDF in Box. |
 | **Safety weekly compile** (`weekly-generate`) | Fridays, early afternoon | Gathers the week's safety reports for each active job into one packet and stages it for your review. |
-| **Safety send** (`weekly-send`) | every ~15 min | Emails the safety packets **you have approved** to the customer. |
+| **Safety send** (`weekly-send`) | every ~15 min | Emails the safety packets **you have approved** to the customer, but only while its send gate (`safety_reports.weekly_send.polling_enabled`) is on. With the gate off it wakes and does nothing (see "The review → approve → send lifecycle"). |
 | **"Compile now"** (`compile-now-poll`) | every few min | Lets you force a safety recompile on demand instead of waiting for Friday. |
 | **Progress weekly compile** (`progress-generate`) | weekly | Same idea as the safety compile, for progress reports. |
-| **Progress send** (`progress-send`) | every ~15 min | Emails the **approved** progress reports. |
-| **Purchase-order pull / send** (`po-poll`, `po-send`) | every few–15 min | Pulls submitted purchase orders from the portal and emails the **approved** ones. |
+| **Progress send** (`progress-send`) | every ~15 min | Emails the **approved** progress reports while its send gate (`progress_reports.progress_send.polling_enabled`) is on. With the gate off it does nothing. |
+| **Purchase-order pull / send** (`po-poll`, `po-send`) | every few–15 min | Pulls submitted purchase orders from the portal. While the PO send gate (`po_materials.po_send.polling_enabled`) is on, it also emails the **approved** ones. |
 | **Job mirror** (`fieldops-sync`) | every few min | Copies portal jobs, hours, equipment, materials, and incidents up into Smartsheet (ships **off** until cutover). |
 | **Config actuator** (`config-actuator`) | every ~2 min | Applies configuration changes **you have approved** (e.g. purchaser/tax/terms). |
 | **Picklist sync / audit** (`picklist-sync`, `picklist-audit`) | hourly / daily | Keeps dropdown lists across sheets in step with their master lists. |
@@ -69,9 +69,14 @@ purchase orders). It always has the same three beats:
 2. **A person approves** — you open the review row, read the draft, edit the email body if you
    like, then check **Send Now** (or **Approve for Scheduled Send** for a Monday-morning window).
    Your name and the time are stamped as the approver.
-3. **ITS sends** — a *separate* send worker notices the approved row, addresses the email to the
-   right people (looked up fresh at send time), attaches the compiled PDF, sends it, and marks the
-   row **SENT**.
+3. **ITS sends** — a *separate* send program (no AI in it) addresses the email to the right
+   people (looked up fresh at send time), attaches the compiled PDF, sends it, and marks the row
+   **SENT**. Whether that happens on its own depends on a switch. Each kind of message has a **send
+   gate** in ITS_Config (for safety, `safety_reports.weekly_send.polling_enabled`). With the gate on,
+   the send worker notices the approved row at its next wake-up and sends it. With the gate off, the
+   approved row waits until Seth sends it by hand (see "Sending a row by hand" in
+   `docs/runbooks/safety_weekly_send.md`). Operator decision 2026-12-17: automatic sending is off.
+   ITS_Config holds the current value.
 
 The two halves are deliberately different programs: the half that **thinks** (uses AI, builds the
 draft) has no ability to send email at all, and the half that **sends** has no AI in it. That
@@ -132,7 +137,7 @@ sheet, so the morning review is "scan ITS_Errors and ITS_Review_Queue."
 There is one master pause: the **`system.state`** setting in ITS_Config. Set it to **PAUSED** or
 **MAINTENANCE** and every worker exits cleanly at its next wake-up without doing anything; set it
 back to **ACTIVE** to resume. It is a convenience pause for maintenance windows — *not* a security
-control (Rule 1, the send gate, is the real safety boundary, and it is always on regardless).
+control (Rule 1, human approval before any send, is the real safety boundary, and it always holds).
 
 ## The rest of the shelf
 

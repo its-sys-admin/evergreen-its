@@ -38,7 +38,7 @@ this file says it means.
 | **F22** | The send-approval **attestation** gate. Before any send poller dispatches a row, `verify_approval` re-checks that the driving approval checkbox was genuinely set by an authorized approver and stamps the verified `Approved By` / `Approved At`. **Fail-closed**: an empty approver set blocks all sends. |
 | **§46 authorization-by-workspace-share** | The approver set for a workstream **is** the Smartsheet workspace's share list. To grant someone send-approval authority you share them into the workstream's ITS workspace; to revoke it you unshare them. |
 | **`*_Pending_Review` / `*_human_review`** | The human-in-the-loop approval sheet for a workstream: `WSR_human_review` (safety), `WPR_human_review` (progress), `PO_Pending_Review` (purchase orders), `RFQ_Pending_Review` (outbound RFQs), `Subcontract_Pending_Review`. A row carries `Approved for Send` / `Approved By` / `Approved At` / `Sent At` / `Send Status`, plus a `Workstream` lane tag (see [Workstream tags](#workstream-tags)). |
-| **Send Now / Approve for Scheduled Send** | The two approval checkboxes on a review row: immediate dispatch vs the batched Monday-morning (or per-workstream) scheduled window. |
+| **Send Now / Approve for Scheduled Send** | The two approval checkboxes on a review row: immediate vs the batched Monday-morning (or per-workstream) scheduled window. Either one approves the row; the send poller dispatches it only while the lane's send gate (its `*_send.polling_enabled` row in ITS_Config) is on, otherwise the row waits for a manual send (operator decision 2026-12-17: automatic sending is off). |
 
 ## HELD send states
 

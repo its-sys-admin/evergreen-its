@@ -73,8 +73,9 @@ tenant cutover lands on the same machine (no second migration).
    `scripts/launchd/install.sh dry-run <name>` and verifies no `__…__`
    placeholder survives. The actual `load` of the **must-load plists** (every
    shipped plist minus whatever `scripts/verify_cutover.py` `DARK_UNLOADED_LABELS`
-   holds — that set is EMPTY as of 2026-08-10, every send lane having been
-   activated, so all shipped plists load) happens in **Phase B**, AFTER the dev box
+   holds — that set is EMPTY as of 2026-08-10, so all shipped plists load, the
+   five send pollers included — a loaded send poller dispatches only while its send gate is on;
+   operator decision 2026-12-17: automatic sending is off) happens in **Phase B**, AFTER the dev box
    is verified empty. Derive the count from `_expected_labels()`; do not carry a
    number in prose.
    > **Program-doc amendment (explicit):** the program doc's Phase-A line
@@ -327,16 +328,12 @@ dead heartbeat. The order below is non-negotiable; do not parallelize.
    cd ~/its/scripts/launchd
    for p in org.solutionsmith.its.*.plist; do
      name="${p%.plist}"
-     case "$name" in
-       org.solutionsmith.its.po-send|org.solutionsmith.its.rfq-send)
-         continue ;;                 # send-gate: BOTH stay UNLOADED
-     esac
+     # DARK_UNLOADED_LABELS is EMPTY (as of 2026-08-10): nothing is skipped, the five send
+     # pollers load too (each sends automatically only while its send gate is on — read ITS_Config)
      ./install.sh load "$name"
    done
    ./install.sh status              # the must-load set = shipped plists minus DARK_UNLOADED_LABELS
-                                    # (18 of the 20 shipped at last count — VC-02 derives it;
-                                    #  don't trust a hardcoded number). po-send + rfq-send
-                                    #  UNLOADED — send-gate.
+                                    # (VC-02 derives it; don't trust a hardcoded number)
    ```
 
    > **Derive the skip-list from `DARK_UNLOADED_LABELS`, never from a name written

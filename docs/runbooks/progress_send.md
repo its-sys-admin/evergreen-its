@@ -85,7 +85,10 @@ send uses it. (No HELD to clear — the prior sends already went out to the stak
    stakeholder is the intended recipient, confirm **Stakeholder Email** is set).
 3. The HELD row is **excluded from re-dispatch** (the poller skips HELD). To re-send, clear the
    hold: set the row's `Send Status` back to `PENDING` and re-check the approval checkbox
-   (`Send Now` or `Approve for Scheduled Send`). The next poll cycle re-dispatches.
+   (`Send Now` or `Approve for Scheduled Send`). The next poll cycle re-dispatches it only while
+   `progress_reports.progress_send.polling_enabled` is on (read ITS_Config); with automatic sending
+   off (operator decision 2026-12-17) the row waits for Seth to send it by hand — see
+   [`safety_weekly_send.md` → "Sending a row by hand"](safety_weekly_send.md).
 4. Confirm the send: the row flips to `SENT` with a `Sent At` stamp.
 
 ## Symptom C — every progress send blocked; F22 `EMPTY_ALLOWLIST` / a wake CRITICAL
@@ -100,8 +103,9 @@ not a bug; it is the expected state until the §46 re-share is done.
    empty set confirms this symptom.
 2. In the Smartsheet UI, share each intended approver (the same people who approve safety weekly
    reports) into the **`ITS — Progress Reporting`** workspace.
-3. Re-run the smoke — Stage 6 should now report a non-empty approver set. Sends dispatch on the
-   next cycle.
+3. Re-run the smoke — Stage 6 should now report a non-empty approver set. Approved rows then
+   dispatch on the next cycle while the lane's send gate is on; with automatic sending off
+   (operator decision 2026-12-17) Seth sends them by hand.
 
 If you lack workspace-share rights, or are unsure who the approvers should be → **escalate to
 Seth.** (The set of who-may-approve is a Send-Gate posture question.)

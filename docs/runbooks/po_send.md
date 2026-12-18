@@ -40,10 +40,12 @@ refuses to transmit a half-formed, wrong-workstream, or numberless PO — it mar
 
 > **The External Send Gate boundary — non-negotiable.** The Successor-Operator **NEVER**
 > bypasses the F22 gate, **NEVER** edits the approval columns (`Send Now` / `Approve for
-> Scheduled Send` / `Approved By` / `Approved At`), and **NEVER** enables a send path without
-> the two fail-closed smokes (`smoke_test_po_send.py` + the live e2e). To re-send a HELD row
-> the operator fixes the *underlying data* (a vendor email, a Notes tag) and re-approves the
-> row through the normal checkbox flow — the operator never marks a row SENT or forces a send.
+> Scheduled Send` / `Approved By` / `Approved At`), and **NEVER** enables a send path —
+> turning the send gate on is a FIXED high-class decision for Seth alone, who requires the two
+> fail-closed smokes (`smoke_test_po_send.py` + the live e2e) first. To re-send a HELD row the
+> operator fixes the *underlying data* (a vendor email, a Notes tag) and re-approves the row
+> through the normal checkbox flow; the poller dispatches it only while the send gate is on,
+> otherwise Seth sends it by hand — the operator never marks a row SENT or forces a send.
 
 ## Symptom A — a PO row stuck HELD `held_no_recipient` (blank / unknown vendor email)
 
@@ -69,7 +71,10 @@ LIVE from `ITS_Vendors` at each dispatch — the display columns are never used.
      vendor address.
 3. Re-send by clearing the hold: set the row's **Send Status** back to `PENDING` and re-check
    the driving approval checkbox (`Send Now` or `Approve for Scheduled Send`). The next poll
-   cycle re-dispatches (the poller skips HELD rows, so the hold must be cleared).
+   cycle re-dispatches it only while `po_materials.po_send.polling_enabled` is on (the poller
+   skips HELD rows, so the hold must be cleared either way); with automatic sending off (operator
+   decision 2026-12-17) the re-approved row waits for Seth to send it by hand — see
+   [`safety_weekly_send.md` → "Sending a row by hand"](safety_weekly_send.md).
 4. Confirm the send: the row flips to `SENT` with a `Sent At` stamp.
 
 > **Change-order documents:** a review row whose number carries a `-CO<n>` suffix (e.g. `2026.384.1.0.0-CO1`) is a CHANGE ORDER to the named parent purchase order — a distinct document, not a duplicate send of the parent. It dispatches exactly like any other row; the parent stays in force.
@@ -97,7 +102,8 @@ the sender HELDs rather than mail a numberless PO to a vendor.
    never edits Notes — this is a targeted repair of a machine tag, not the approval columns.
    *Alternative:* if the number can't be recovered cleanly, **cancel the PO in the portal and
    re-draft it** (a fresh generate re-seeds Notes).
-3. Re-send: Send Status → `PENDING`, re-check the approval checkbox.
+3. Re-arm the row: Send Status → `PENDING`, re-check the approval checkbox — it then goes out as in
+   Symptom A step 3 (next poll cycle only while the send gate is on; otherwise Seth sends it by hand).
 
 ### Escalate-to-Seth condition
 
@@ -153,8 +159,9 @@ correct, not a bug; it is the expected state until the §46 share is done.
    set confirms this symptom.
 2. In the Smartsheet UI, share each intended PO approver **individually** into the
    **`ITS — Purchase Orders`** workspace.
-3. Re-run the smoke — Stage 6 should now report a non-empty approver set. Sends dispatch on
-   the next cycle.
+3. Re-run the smoke — Stage 6 should now report a non-empty approver set. Approved rows then
+   dispatch on the next cycle while the send gate is on; with automatic sending off (operator
+   decision 2026-12-17) Seth sends them by hand.
 
 If you lack workspace-share rights, or are unsure who the PO approvers should be → **escalate
 to Seth** (who-may-approve is a Send-Gate posture question).
@@ -176,8 +183,8 @@ link was cleared.
 
 1. Confirm the PO actually filed: look in Box (the job's `Purchase Orders` folder) and in
    `PO_Log` for that PO number. If the PDF exists, the review row lost its link — restore the
-   Box link into the **"Compiled PDF"** cell, then re-send (Send Status → PENDING, re-check
-   the checkbox).
+   Box link into the **"Compiled PDF"** cell, then re-arm it (Send Status → PENDING, re-check
+   the checkbox) — it goes out as in Symptom A step 3.
 2. If the PO never filed (no Box PDF, no `PO_Log` row), the generation side didn't complete →
    check the `po_poll` runbook ([`po_poll.md`](po_poll.md)); the PO may be queued or fenced
    there. Do not fabricate a PDF.
@@ -241,14 +248,18 @@ or is **not in the app's Application Access Policy scope**, so Graph 403s the se
   `scripts/launchd/install.sh status org.solutionsmith.its.po-send`.
 - **The send gate is `po_materials.po_send.polling_enabled` (Workstream `po_materials`),
   seeded `false` at merge — read ITS_Config, never this runbook, for the CURRENT value.**
-  While the row reads `false` no vendor email can fire; while it reads `true` a
-  human-approved review row dispatches on the next 15-minute cycle. A MISSING or malformed
-  row also fails SAFE — `po_send_poll.py` `DEFAULT_POLLING_ENABLED` is `False` (CO-1, PR #585:
-  "a send gate never fails open") — and nothing sends without an approved row AND approvers
-  in the workspace regardless. Flip
-  to `true` ONLY after (a) `smoke_test_po_send.py` passed on the mirror, (b) `procurement@`
-  exists on the tenant, (c) PO approvers are shared into the `ITS — Purchase Orders` workspace.
-  **Read the gate row's Description before flipping** (HOUSE_REFLEXES §5).
+  While the row reads `false` the poller dispatches nothing — an approved row goes out only
+  when Seth sends it by hand (`python -m po_materials.po_send <row_id>`; see
+  [`safety_weekly_send.md` → "Sending a row by hand"](safety_weekly_send.md)); while it reads
+  `true` a human-approved review row dispatches on the next 15-minute cycle. A MISSING or
+  malformed row also fails SAFE — `po_send_poll.py` `DEFAULT_POLLING_ENABLED` is `False` (CO-1,
+  PR #585: "a send gate never fails open") — and nothing sends without an approved row AND
+  approvers in the workspace regardless. Operator decision 2026-12-17: automatic sending is off.
+  Turning the gate `true` is a **FIXED high-capability-class External-Send-Gate decision →
+  Seth only**, never a Successor-Operator action; Seth turns it on only after (a)
+  `smoke_test_po_send.py` passed on the mirror, (b) `procurement@` exists on the tenant, (c) PO
+  approvers are shared into the `ITS — Purchase Orders` workspace, having read the gate row's
+  Description (HOUSE_REFLEXES §5).
 - Other gates: `po_materials.po_send.scheduled_send_local` (the Mon-≥07:00-Pacific batch
   window for `Approve for Scheduled Send`; `Send Now` dispatches out-of-band),
   `po_materials.po_send.from_mailbox`, and `po_materials.po_send.poll_interval_seconds` (read

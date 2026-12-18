@@ -99,7 +99,13 @@ to the workstream's `*_human_review` sheet (Safety: `WSR_human_review`) with
 `Send Status = PENDING` and an editable `Email Body`. A human reviewer opens the row,
 edits the body if needed, and checks one of two approval boxes — **`Send Now`**
 (immediate) or **`Approve for Scheduled Send`** (the Monday ≥ 07:00 Pacific batch).
-Only then does the send poller consider the row a candidate.
+Only then does the send poller consider the row a candidate — and only while the
+lane's send gate (`safety_reports.weekly_send.polling_enabled`) is on; with it off the
+poller dispatches nothing. An approved row can also be sent by a person running the
+send script directly (`python -m safety_reports.weekly_send <row_id>`,
+Developer-Operator only), which still requires a ticked, F22-verified approval and
+refuses a `SENDING` row. Operator decision 2026-12-17: automatic sending is off;
+ITS_Config holds the live value.
 
 <!-- src: safety_reports/send_poll_core.py:214-229 (_filter_dispatch_candidates) | verified 2026-07-14 -->
 The send poller (`weekly_send_poll.py`, a launchd daemon on a 15-minute

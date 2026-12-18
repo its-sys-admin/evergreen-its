@@ -125,8 +125,10 @@ production workspace share list doesn't match approver Smartsheet emails.
    CL-28 fail-closed smoke before switching back.
 
 Verify: `list_workspace_share_emails(<workspace_id>)` returns the intended
-set; one member-approved row DISPATCHES, one non-member row BLOCKS with the
-forensic ITS_Errors row.
+set; one member-approved row SENDS, one non-member row BLOCKS with the
+forensic ITS_Errors row (with the send gates off — operator decision 2026-12-17 — run both
+rows by hand, `python -m <lane>_send <row_id>`, Seth-only; see
+`docs/runbooks/safety_weekly_send.md` "Sending a row by hand").
 
 ### R4 — Box
 
