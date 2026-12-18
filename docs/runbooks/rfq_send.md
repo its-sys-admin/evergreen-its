@@ -46,7 +46,7 @@ External-Send-Gate decision → Seth**, never a Successor-Operator action.
 
 **Sending a row by hand:** `python -m po_materials.rfq_send <row_id>` sends one approved row on
 demand whatever the gate says. It makes the same checks as the poller (refuses a row that is not
-approved — F22-verified — or is `SENDING`). It is an external send, so Seth only. What each refusal
+approved — F22-verified — is `SENDING`, or has any Send Status other than `PENDING`/`FAILED`). It is an external send, so Seth only. What each refusal
 means: `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand".
 
 > **The both-rule (FM v11 / Op Stds §44).** A fault is Tier-2-eligible (the Successor-Operator

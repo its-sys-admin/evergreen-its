@@ -729,7 +729,8 @@ def send_one_row(row_id: int, cfg: SendConfig) -> SendResult:
             Severity.CRITICAL, cfg.script_name,
             f"row_id={row_id} send fired but SENT-stamp failed: {exc!r}. Row is left in "
             f"SENDING (the write-ahead marker), so it is NOT re-dispatched — no double-send. "
-            f"Operator: confirm delivery, then mark SENT (watchdog Check N also flags this).",
+            f"Operator: check Sent Items; if it went, pick SENT from the Send Status dropdown "
+            f"(watchdog Check N also flags this).",
             error_code="weekly_send.post_send_row_update_failed", exc_info=repr(exc),
         )
         return SendResult(status="sent", row_id=row_id, project_name=project_name, error=f"row_update_failed: {exc!r}", retry_count=retry_count)

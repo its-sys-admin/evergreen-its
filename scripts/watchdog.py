@@ -1533,7 +1533,10 @@ def _check_stuck_wsr_send() -> CheckResult:
     double-send (weekly_send_poll.DISPATCH_STATUSES excludes SENDING) — so without
     this check it would sit SILENTLY unsent/unrecorded. A legitimate SENDING is
     sub-second, so any row this (hourly) check catches is effectively stuck → WARN
-    (operator: confirm delivery, then mark SENT; or set back to PENDING to re-send).
+    (operator: check the sending mailbox's Sent Items. If it went, pick SENT from the Send
+    Status dropdown. If it did not, Seth re-sends it with `python -m <lane>_send <row_id>
+    --allow-sending-row` — never set it back to PENDING, which would let a re-send skip
+    that deliberate override. Runbook safety_weekly_send.md, "Sending a row by hand".)
 
     Scans every lane in `_REVIEW_SHEETS` (it scanned only WSR until 2026-07-21, so a
     stuck row on the three vendor-facing procurement lanes was never reported).
@@ -1576,7 +1579,8 @@ def _check_stuck_wsr_send() -> CheckResult:
         severity=Severity.WARN,
         summary=(
             f"{len(stuck)} review row(s) stuck in SENDING (sent-but-not-stamped, or daemon "
-            f"died mid-send) — confirm delivery + mark SENT, or set PENDING to re-send."
+            f"died mid-send) — check Sent Items: if it went, pick SENT from the dropdown; if "
+            f"not, Seth re-sends it with --allow-sending-row (safety_weekly_send.md)."
         ),
         details=details,
     )

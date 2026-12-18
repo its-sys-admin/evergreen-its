@@ -689,15 +689,23 @@ def poll_inside_lock(
 #   1. the lane's own lock (`config.lock_path`) — a poll cycle or a second manual send on the
 #      same lane is running → refuse; retry in a minute.
 #   2. the row exists on this lane's review sheet.
-#   3. Send Status is not SENDING — unless `allow_sending_row` (Sent Items was checked and
-#      shows it did NOT go; that call is Seth's, runbook Symptom F).
+#   3. Send Status is one the POLLER would dispatch (`config.dispatch_statuses`, compared
+#      exactly as `_filter_dispatch_candidates` does — PENDING / FAILED). A SENT or HELD row,
+#      or any value typed by hand instead of picked from the dropdown ("Sent", "SENT "), is
+#      refused: the engine's own SENT/HELD skip is an exact match and would not catch it.
+#      SENDING gets its own refusal — the row may ALREADY have reached the recipient — and is
+#      the one status an override can pass: `allow_sending_row` (Sent Items was checked and
+#      shows it did NOT go; that call is Seth's — runbook safety_weekly_send.md, "Sending a
+#      row by hand").
 #   4. an approval box is ticked AND F22 verifies the person who ticked it is an authorized
 #      approver (the same `verify_approval` + `_handle_unverified` as the poller, so an
 #      unauthorized tick still raises the same CRITICAL) — unless `allow_unapproved`.
 #   5. then the lane's bound sender, which keeps its own SENT / HELD / workstream guards.
 #
-# Each override is a deliberate, separate flag (neither implies the other) and writes a WARN
-# row to ITS_Errors naming the OS user, so a manual override is always on the record.
+# Each override is a deliberate, separate flag (neither implies the other). It is recorded
+# as a WARN row in ITS_Errors naming the OS user — written only once EVERY other check has
+# passed, immediately before the send, and followed by a second WARN with the sender's
+# result. A refused command therefore never leaves an override record claiming a send.
 
 
 MANUAL_REFUSED_PREFIX = "refused_"
@@ -774,35 +782,42 @@ def manual_send(
                 "check the row id and that you ran the right lane's command",
             )
 
-        status = str(row.get(config.col_send_status) or config.status_pending).strip()
-        if status.upper() == "SENDING":
+        # The poller's own reading: a blank status is PENDING, then an EXACT membership test.
+        status = row.get(config.col_send_status) or config.status_pending
+        overrides: list[tuple[str, str]] = []  # (error_code, what was waived) — logged pre-send
+        if str(status).strip().upper() == "SENDING":
             if not allow_sending_row:
                 return ManualSendOutcome(
                     row_id, "refused_sending",
                     "Send Status is SENDING: this row may ALREADY have reached the recipient "
                     "(a lost reply, or a send whose status write failed). Do not re-send it. "
                     "Check the sending mailbox's Sent Items and bring what you find to Seth "
-                    "(runbook docs/runbooks/safety_weekly_send.md, Symptom F). Only if Sent "
-                    "Items shows it did NOT go may Seth re-run this with --allow-sending-row.",
+                    "(runbook docs/runbooks/safety_weekly_send.md, \"Sending a row by hand\"). "
+                    "Only if Sent Items shows it did NOT go may Seth re-run this with "
+                    "--allow-sending-row.",
                 )
-            error_log.log(
-                Severity.WARN, config.script_name,
-                f"MANUAL SEND OVERRIDE: row_id={row_id} is SENDING and was re-sent by hand "
-                f"with --allow-sending-row (os user {who!r}). The operator asserts Sent Items "
-                "showed it had not gone.",
-                error_code="manual_send.sending_overridden",
+            overrides.append((
+                "manual_send.sending_overridden",
+                f"--allow-sending-row (Send Status was {status!r}; the operator asserts Sent "
+                "Items showed it had not gone)",
+            ))
+        elif status not in config.dispatch_statuses:
+            return ManualSendOutcome(
+                row_id, "refused_status",
+                f"Send Status is {status!r}; only {sorted(config.dispatch_statuses)} can be sent, "
+                "exactly as for the automatic poller. A SENT row has gone already. A HELD row "
+                "needs its cause fixed first (see this lane's runbook). A value typed by hand "
+                "must be re-picked from the Send Status dropdown.",
             )
 
         send_now = bool(row.get(config.col_send_now))
         scheduled = bool(row.get(config.col_approve_scheduled))
         if allow_unapproved:
-            error_log.log(
-                Severity.WARN, config.script_name,
-                f"MANUAL SEND OVERRIDE: row_id={row_id} sent by hand with --allow-unapproved "
-                f"(os user {who!r}); approval boxes: Send Now={send_now}, "
-                f"Approve for Scheduled Send={scheduled}. F22 was NOT checked.",
-                error_code="manual_send.approval_overridden",
-            )
+            overrides.append((
+                "manual_send.approval_overridden",
+                f"--allow-unapproved (approval boxes: Send Now={send_now}, Approve for "
+                f"Scheduled Send={scheduled}; F22 was NOT checked)",
+            ))
             approval = "overridden (--allow-unapproved)"
         else:
             if not (send_now or scheduled):
@@ -828,6 +843,15 @@ def manual_send(
             _stamp_approval(config, row_id, verdict)
             approval = f"verified ({approval_column} by {verdict.actor})"
 
+        # Every check has passed: only now is an override on the record, so a refused
+        # command never leaves a WARN claiming a send that did not happen.
+        for code, waived in overrides:
+            error_log.log(
+                Severity.WARN, config.script_name,
+                f"MANUAL SEND OVERRIDE: row_id={row_id} is being sent by hand with {waived} "
+                f"(os user {who!r}); the sender's result follows as manual_send.override_result.",
+                error_code=code,
+            )
         error_log.log(
             Severity.INFO, config.script_name,
             f"manual send: dispatching row_id={row_id} (os user {who!r}; approval {approval}; "
@@ -835,6 +859,13 @@ def manual_send(
             error_code="manual_send.dispatched",
         )
         result = config.send_fn(row_id)
+        if overrides:
+            error_log.log(
+                Severity.WARN, config.script_name,
+                f"MANUAL SEND OVERRIDE RESULT: row_id={row_id} -> {result.status!r} "
+                f"(overrides: {', '.join(code for code, _ in overrides)}; os user {who!r})",
+                error_code="manual_send.override_result",
+            )
         return ManualSendOutcome(row_id, result.status, result=result)
 
 

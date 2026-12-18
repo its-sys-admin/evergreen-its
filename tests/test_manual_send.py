@@ -10,6 +10,7 @@ OWN poller config.
 from __future__ import annotations
 
 import dataclasses
+import fcntl
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -135,6 +136,37 @@ def test_a_sending_row_is_refused(tmp_path, seams, status):
     assert sent == []
     seams["verify"].assert_not_called()
     seams["update_rows"].assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["SENT", "HELD", "Sent", "sent", "SENT ", " SENT", "Held", "held", "PENDING ", "pending",
+     "held_oversized_packet", "garbage"],
+)
+@pytest.mark.parametrize("flags", [{}, {"allow_sending_row": True}, {"allow_unapproved": True}],
+                         ids=["no-flag", "allow-sending-row", "allow-unapproved"])
+def test_a_status_the_poller_would_not_dispatch_is_refused(tmp_path, seams, status, flags):
+    """The poller sends only an EXACT PENDING / FAILED. The engine's SENT/HELD skip is also an
+    exact match, so a hand-typed 'Sent' or 'SENT ' would get past it and re-send a row that has
+    already gone. The manual path refuses every such status, and no override unlocks one."""
+    sent: list[int] = []
+    seams["get_row"].return_value = _row(status, send_now=True)
+    out = send_poll_core.manual_send(_cfg(tmp_path, sent), ROW, **flags)
+    assert out.status == "refused_status" and out.refused
+    assert repr(status) in out.detail and "dropdown" in out.detail
+    assert sent == []
+    seams["verify"].assert_not_called()
+    seams["update_rows"].assert_not_called()
+    assert not [c for c in _codes(seams["log"]) if c[0] == Severity.WARN]
+
+
+@pytest.mark.parametrize("status", ["PENDING", "FAILED", None, ""])
+def test_a_dispatchable_status_passes_the_status_check(tmp_path, seams, status):
+    """Blank reads as PENDING, exactly as the poller reads it."""
+    sent: list[int] = []
+    seams["get_row"].return_value = _row(status, send_now=True)
+    out = send_poll_core.manual_send(_cfg(tmp_path, sent), ROW)
+    assert out.status == "sent" and sent == [ROW]
 
 
 def test_an_unapproved_row_is_refused(tmp_path, seams):
@@ -301,6 +333,103 @@ def test_allow_sending_row_does_not_waive_approval(tmp_path, seams):
     assert out.status == "refused_not_approved" and sent == []
 
 
+@pytest.mark.parametrize(
+    "row, flags, verified, expected",
+    [
+        (_row("SENDING"), {"allow_sending_row": True}, True, "refused_not_approved"),
+        (_row("SENDING", send_now=True), {"allow_sending_row": True}, False, "refused_unverified"),
+        (_row("SENT"), {"allow_unapproved": True}, True, "refused_status"),
+        (_row("SENDING"), {"allow_unapproved": True}, True, "refused_sending"),
+    ],
+    ids=["sending-override-but-unapproved", "sending-override-but-unverified",
+         "approval-override-but-sent", "approval-override-but-sending"],
+)
+def test_a_refused_command_leaves_no_override_record(tmp_path, seams, row, flags, verified,
+                                                     expected):
+    """An override WARN is the audit record that a SENDING or unapproved row was sent by hand.
+    It must never exist for a command that was refused and sent nothing."""
+    sent: list[int] = []
+    seams["get_row"].return_value = row
+    seams["verify"].return_value = ApprovalVerdict(
+        verified=verified,
+        reason=VerdictReason.AUTHORIZED if verified else VerdictReason.UNAUTHORIZED_ACTOR,
+        actor="approver@example.com",
+    )
+    out = send_poll_core.manual_send(_cfg(tmp_path, sent), ROW, **flags)
+    assert out.status == expected and sent == []
+    codes = [code for _, code in _codes(seams["log"])]
+    assert not [c for c in codes if c.startswith("manual_send.") and "overrid" in c], codes
+    assert "manual_send.override_result" not in codes
+
+
+def test_an_override_is_recorded_before_the_send_and_its_result_after(tmp_path, seams):
+    """Order matters: the WARN goes on the record BEFORE the send (so a crash mid-send still
+    leaves it), and the sender's actual result follows."""
+    events: list[str] = []
+    seams["log"].side_effect = lambda sev, script, msg, **kw: events.append(kw["error_code"])
+
+    def send(row_id: int) -> SendResult:
+        events.append("SEND")
+        return SendResult(status="sent", row_id=row_id)
+
+    seams["get_row"].return_value = _row("SENDING")
+    cfg = _cfg(tmp_path, [], send_fn=send)
+    out = send_poll_core.manual_send(cfg, ROW, allow_sending_row=True, allow_unapproved=True)
+    assert out.status == "sent"
+    assert events == [
+        "manual_send.sending_overridden",
+        "manual_send.approval_overridden",
+        "manual_send.dispatched",
+        "SEND",
+        "manual_send.override_result",
+    ]
+
+
+def test_a_send_without_overrides_writes_no_warn(tmp_path, seams):
+    sent: list[int] = []
+    seams["get_row"].return_value = _row(send_now=True)
+    send_poll_core.manual_send(_cfg(tmp_path, sent), ROW)
+    assert not [c for c in _codes(seams["log"]) if c[0] == Severity.WARN]
+
+
+# ---- the lane lock, with a REAL flock -----------------------------------------
+
+
+def test_a_real_lock_held_on_the_lane_path_refuses(tmp_path, seams):
+    """No mock: another process holding flock on the lane's lock file blocks the send."""
+    sent: list[int] = []
+    cfg = _cfg(tmp_path, sent)
+    cfg.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with cfg.lock_path.open("w") as other:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        seams["get_row"].return_value = _row(send_now=True)
+        out = send_poll_core.manual_send(cfg, ROW)
+        fcntl.flock(other, fcntl.LOCK_UN)
+    assert out.status == "refused_locked" and sent == []
+    seams["get_row"].assert_not_called()
+
+
+def test_the_lane_lock_is_held_while_the_sender_runs(tmp_path, seams):
+    """The lock must cover the send itself, not just the checks — otherwise a poll cycle could
+    start between the approval check and the send."""
+    held: list[bool] = []
+
+    def send(row_id: int) -> SendResult:
+        with cfg.lock_path.open("w") as probe:
+            try:
+                fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                held.append(False)
+                fcntl.flock(probe, fcntl.LOCK_UN)
+            except BlockingIOError:
+                held.append(True)
+        return SendResult(status="sent", row_id=row_id)
+
+    cfg = _cfg(tmp_path, [], send_fn=send)
+    seams["get_row"].return_value = _row(send_now=True)
+    assert send_poll_core.manual_send(cfg, ROW).status == "sent"
+    assert held == [True]
+
+
 def test_allow_sending_row_with_approval_sends_and_records_a_warn(tmp_path, seams):
     sent: list[int] = []
     seams["get_row"].return_value = _row("SENDING", send_now=True)
@@ -321,13 +450,17 @@ def test_every_lane_marks_sending_the_same_way():
 
 @pytest.fixture
 def no_real_lock(mocker):
-    """The real lane configs lock under ~/its/state, which unit tests must not touch."""
+    """The real lane configs lock under ~/its/state, which unit tests must not touch. Records
+    which path each lane asked to lock, so the lane-path test below can check it."""
+    paths: list[Path] = []
 
     @contextmanager
-    def free(_path: Path) -> Iterator[bool]:
+    def free(path: Path) -> Iterator[bool]:
+        paths.append(path)
         yield True
 
     mocker.patch("safety_reports.send_poll_core._file_lock", free)
+    return paths
 
 
 @pytest.mark.parametrize("lane", LANES, ids=LANE_IDS)
@@ -381,6 +514,8 @@ def test_each_lane_sends_a_verified_row_end_to_end(mocker, seams, no_real_lock, 
     engine.assert_called_once()
     assert engine.call_args.args[0] == ROW
     assert seams["verify"].call_args.args[2] == poll_mod.CONFIG.col_send_now
+    # the lane's OWN lock, so a hand send and that lane's poll cycle exclude each other
+    assert no_real_lock == [poll_mod.CONFIG.lock_path]
 
 
 # ---- the CLI front end ----------------------------------------------------------
