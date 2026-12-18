@@ -210,6 +210,13 @@ _REVIEW_SHEETS: list[tuple[str, int, str, str, str]] = [
 ]
 TRACKED_JOBS: list[str] = [
     "safety_weekly_generate",
+    # The FIVE SEND pollers (safety / progress / po / rfq / subcontract) share
+    # send_poll_core.poll_once, which writes the marker on EVERY run — including a run that
+    # stops at a `polling_enabled=false` gate (2026-12-18). A gated-off send poller is an
+    # operator choice (2026-12-17: nothing sends automatically), not a fault, so it reads
+    # FRESH here; only a poller whose launchd job has stopped running goes stale. (Before
+    # that change the gated-off path wrote nothing and all five read "stale" every hour.)
+    # The comments on the three procurement send entries below describe the same rule.
     "safety_weekly_send_poll",
     "safety_picklist_audit",
     # safety_intake removed 2026-06-05: the safety email-intake poller is RETIRED
@@ -253,11 +260,10 @@ TRACKED_JOBS: list[str] = [
     # NO marker (an intentional dark state, not a fault). Register + activate together.
     "po_poll",
     # Purchase-Order SEND poll daemon (po_materials.po_send_poll, PO S5b). Writes a
-    # po_send_poll.last_run marker each cycle once ACTIVE. Like po_poll it WARNs until the
-    # operator both LOADS the plist (`install.sh load org.solutionsmith.its.po-send`) AND
-    # flips po_materials.po_send.polling_enabled true — a loaded daemon with polling off is
-    # a pre-lock no-op and writes NO marker (intentional dark state). Register + activate
-    # together.
+    # po_send_poll.last_run marker on every run once its plist is LOADED
+    # (`install.sh load org.solutionsmith.its.po-send`) — gated off included: a loaded
+    # daemon with po_materials.po_send.polling_enabled false stops at the gate, touches the
+    # marker, and sends nothing (send_poll_core.poll_once). It WARNs only if not loaded.
     "po_send_poll",
     # Subcontract pull daemon (subcontracts.subcontract_poll, SC-S3c). Writes a
     # subcontract_poll.last_run marker each cycle once ACTIVE. Like po_poll it WARNs until the
@@ -267,11 +273,10 @@ TRACKED_JOBS: list[str] = [
     # activate together.
     "subcontract_poll",
     # Subcontract SEND poll daemon (subcontracts.subcontract_send_poll, SC-S4). Writes a
-    # subcontract_send_poll.last_run marker each cycle once ACTIVE. Like po_send_poll it WARNs
-    # until the operator both LOADS the plist (`install.sh load org.solutionsmith.its.subcontract-send`)
-    # AND flips subcontracts.subcontract_send.polling_enabled true — a loaded daemon with the
-    # send gate off is a pre-lock no-op and writes NO marker (intentional dark state, the
-    # External Send Gate). Register + activate together at SC-S4 go-live.
+    # subcontract_send_poll.last_run marker on every run once its plist is LOADED
+    # (`install.sh load org.solutionsmith.its.subcontract-send`) — gated off included: with
+    # subcontracts.subcontract_send.polling_enabled false it stops at the gate, touches the
+    # marker, and sends nothing (send_poll_core.poll_once). It WARNs only if not loaded.
     "subcontract_send_poll",
     # Vendor-estimate pull daemon (po_materials.estimate_poll, ADR-0004 Lane 1 PR-A).
     # Writes an estimate_poll.last_run marker each cycle once ACTIVE. Like po_poll /
@@ -306,12 +311,11 @@ TRACKED_JOBS: list[str] = [
     # lane ships dark). Register + activate together.
     "rfq_poll",
     # RFQ SEND poll daemon (po_materials.rfq_send_poll, ADR-0004 R3). Writes an
-    # rfq_send_poll.last_run marker each cycle once ACTIVE. Like po_send_poll it WARNs
-    # until the operator both LOADS the plist (`install.sh load
-    # org.solutionsmith.its.rfq-send`) AND flips po_materials.rfq_send.polling_enabled
-    # true — a loaded daemon with the send gate off is a pre-lock no-op and writes NO
-    # marker (intentional dark state, the External Send Gate). Register + activate
-    # together at R3 go-live (a FIXED high-class operator action).
+    # rfq_send_poll.last_run marker on every run once its plist is LOADED (`install.sh load
+    # org.solutionsmith.its.rfq-send`) — gated off included: with
+    # po_materials.rfq_send.polling_enabled false it stops at the gate, touches the marker,
+    # and sends nothing (send_poll_core.poll_once). It WARNs only if not loaded. Switching
+    # the gate on is a FIXED high-class operator action.
     "rfq_send_poll",
     # §50 privileged config actuator (po_materials.config_actuator). Writes a
     # config_actuator.last_run marker at the end of each cycle that actually reached the

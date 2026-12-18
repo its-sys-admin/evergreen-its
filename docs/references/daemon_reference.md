@@ -347,7 +347,7 @@ the running plist holds the interval.
 | **Interval** | `StartInterval`, default **900s** (15 min) (`po_materials.rfq_send.poll_interval_seconds`) — an approval poller, mirrors `po-send` / `subcontract-send` / `weekly-send`. |
 | **Source of work** | `RFQ_Pending_Review` Smartsheet sheet (id `3555996805844868`) |
 | **Config gates** | `po_materials.rfq_send.polling_enabled` (**ships false** — dark; seeded by `scripts/migrations/seed_rfq_send_config.py`); `po_materials.rfq_send.poll_interval_seconds`; `po_materials.rfq_send.scheduled_send_local` (default `MON 07:00`); `po_materials.rfq_send.from_mailbox` (default `procurement@evergreenmirror.com`) |
-| **Heartbeat row** | `po_materials.rfq_send_poll` — marker slug `rfq_send_poll` (window 30 min). WARNs until loaded AND the gate flipped (a loaded-but-dark send daemon writes no marker by design). |
+| **Heartbeat row** | `po_materials.rfq_send_poll` — marker slug `rfq_send_poll` (window 30 min). A loaded daemon writes the marker every run, gated off included (it stops at the gate and sends nothing), so it WARNs only when not running. |
 | **Log** | `~/its/logs/launchd/rfq_send.out.log` / `.err.log` (note: `rfq_send`, not `rfq_send_poll`) |
 | **Known failure modes** | F22 fail-closed (a circuit-open / auth error aborts the cycle with zero sends; an empty approver set = `EMPTY_ALLOWLIST` blocks all — the §46 share list of ITS — Purchase Orders must include the approvers). Per-row fence. The `po_materials_rfq` **contamination guard** HARD-HELDs (`held_workstream_mismatch` + CRITICAL) any row not tagged for this lane, before the write-ahead `SENDING` marker — cross-lane dispatch by `po-send`/`subcontract-send` is structurally impossible. Rows HELD on unknown Vendor Key / blank vendor email (`held_no_recipient`), missing compiled RFQ PDF (`held_missing_pdf`), or a numberless row (`held_missing_envelope`). A transient Box failure fetching the quote form degrades the send to PDF-only (WARN), never HELD. `polling_enabled=false` short-circuits (the dark default — a send gate never fails open). §43 tree: `docs/runbooks/rfq_send.md`. |
 | **Restart** | Dashboard **kickstart**; shell `install.sh load org.solutionsmith.its.rfq-send`. **Go-live is a FIXED high-capability-class External-Send-Gate action** (flip the gate true + load the plist) — escalate to Seth, never a Tier-2 repair. |
@@ -381,7 +381,7 @@ the running plist holds the interval.
 | **Interval** | `StartInterval`, default **900s** (15 min) (`subcontracts.subcontract_send.poll_interval_seconds`) — an approval poller, mirrors `po-send` / `weekly-send`. |
 | **Source of work** | `Subcontract_Pending_Review` Smartsheet sheet |
 | **Config gates** | `subcontracts.subcontract_send.polling_enabled` (**default False** — dark-ship / CO-1 fail-safe); `subcontracts.subcontract_send.poll_interval_seconds` |
-| **Heartbeat row** | `subcontracts.subcontract_send_poll` — marker slug `subcontract_send_poll` (window 30 min). WARNs until loaded AND the gate flipped (a loaded-but-dark daemon writes no marker). |
+| **Heartbeat row** | `subcontracts.subcontract_send_poll` — marker slug `subcontract_send_poll` (window 30 min). A loaded daemon writes the marker every run, gated off included (it stops at the gate and sends nothing), so it WARNs only when not running. |
 | **Log** | `~/its/logs/launchd/subcontract_send.out.log` / `.err.log` |
 | **Known failure modes** | F22 fail-closed (empty approver set blocks all sends). Per-row fence. `polling_enabled=false` short-circuits (the dark default). §43 tree: `docs/runbooks/subcontract_send.md`. |
 | **Restart** | Dashboard **kickstart**; shell `install.sh load org.solutionsmith.its.subcontract-send` |
@@ -577,16 +577,24 @@ the gate is flipped.
 
 ## Edge cases & limitations
 
-<!-- src: scripts/launchd/install.sh:10-20 (interval baked at install); scripts/watchdog.py:190-231 (dark-daemon WARN semantics) | verified 2026-07-14 -->
+<!-- src: scripts/launchd/install.sh:10-20 (interval baked at install); scripts/watchdog.py:211-330 (TRACKED_JOBS dark-daemon WARN semantics); safety_reports/send_poll_core.py poll_once (send pollers touch the marker when gated off) | verified 2026-12-18 -->
 - **Interval changes need a re-install.** The StartInterval is baked into the installed
   plist at `install.sh load` time. Editing the `poll_interval_seconds` ITS_Config row
   alone does nothing to a running daemon; re-load (or use the dashboard interval edit).
-- **A loaded dark daemon writes no Check-C marker.** `po-poll`, `po-send`,
-  `estimate-poll`, `rfq-poll`, `rfq-send`, `subcontract-poll`, `subcontract-send`,
-  `progress-*`, and `compile-now-poll` will legitimately WARN in
-  Check C until the operator BOTH loads the plist AND flips at least one runtime gate.
-  Register + activate together; an all-gates-false loaded daemon is an intentional dark
-  no-op, not a fault.
+- **A loaded dark INTAKE/generation daemon writes no Check-C marker.** `po-poll`,
+  `estimate-poll`, `rfq-poll`, `subcontract-poll`, and `compile-now-poll` will
+  legitimately WARN in Check C until the operator BOTH loads the plist AND flips at least
+  one runtime gate. (`progress-generate` has no runtime gate: once loaded it writes its
+  marker every Friday run, and a stale one means a missed run — Check I.) Register + activate together; an
+  all-gates-false loaded daemon is an intentional dark no-op, not a fault.
+- **The five SEND pollers are the exception (2026-12-18).** `weekly-send`, `progress-send`,
+  `po-send`, `rfq-send` and `subcontract-send` write their marker on every run, gated off
+  included — they stop at the `polling_enabled=false` gate, touch the marker, and send
+  nothing (`send_poll_core.poll_once`). A deliberately-off send lane therefore reads fresh,
+  and Check C WARNs only for one that is not running. (Before, all five read "stale" every
+  hour while the operator's no-automatic-send decision was in force.) A send daemon that is
+  NOT loaded is a deliberate dark posture (e.g. after a `--posture dark` stand-up); loading
+  one is a FIXED External Send Gate decision for Seth, never a Tier-2 repair.
 - **The two §50 actuators and the dashboard are absent from Check C.** `publish-daemon`
   and `config-actuator` report via ITS_Daemon_Health heartbeat only; the dashboard
   relies on `KeepAlive`. None of the three has a marker-staleness alert.

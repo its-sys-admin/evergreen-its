@@ -98,8 +98,11 @@ never by forcing the send.
   `subcontracts.subcontract_send.from_mailbox`, and `subcontracts.subcontract_send.poll_interval_seconds`
   (read at install time, baked into the plist — not hot; re-load after changing).
 - **Staleness monitoring:** the marker slug `subcontract_send_poll` **is** in
-  `watchdog.TRACKED_JOBS` (Check C, ~30-minute window). It WARNs until the daemon is loaded
-  **and** the gate is flipped — expected pre-go-live, not a fault.
+  `watchdog.TRACKED_JOBS` (Check C, ~30-minute window). A loaded daemon whose gate is `false`
+  still writes the marker each run (it stops at the gate and sends nothing), so it reads fresh;
+  Check C WARNs only if the daemon is not running — check whether it is loaded. If it is not loaded, that is a deliberate dark posture (for example after a
+  `--posture dark` stand-up): loading a send daemon is a FIXED External Send Gate
+  decision — escalate to Seth, never load it as a Tier-2 repair.
 - Env prereqs: `python scripts/smoke_test_subcontract_send.py` (kill switch, subcontract config
   binding, Graph creds, Subcontract_Pending_Review schema, F22 approver set, ITS_Daemon_Health).
 - **Sending a row by hand:** `python -m subcontracts.subcontract_send <row_id>` sends one approved row on demand. It makes the same checks as the poller (refuses a row that is not approved, is `SENDING`, or has any Send Status other than `PENDING`/`FAILED`) but ignores the send gate. It is an external send — Seth only. What each refusal means: `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand".

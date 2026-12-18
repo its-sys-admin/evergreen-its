@@ -1315,9 +1315,11 @@ The shared infrastructure every workstream rides on: launchd, heartbeats + marke
 
 **Checks (in order):**
 - Dashboard Daemon status → which marker is stale? Is the daemon dark by design (a loaded-all-dark daemon writes no marker) or genuinely dead?
+- Exception, the five SEND pollers (safety_weekly_send_poll, progress_send_poll, po_send_poll, rfq_send_poll, subcontract_send_poll): they write their marker on every run even with their send gate off, so a stale marker on one is never 'dark by design'. It means the daemon is not running, or the kill switch is paused. Check whether its plist is loaded (scripts/launchd/install.sh status org.solutionsmith.its.<lane>-send).
 
 **Resolutions (in order):**
 - Re-run / kickstart the daemon if it is genuinely dead (documented, low-class); if it is dark by design, no action.
+- A send poller that is LOADED but stale is genuinely dead: kickstart it (it sends nothing while its gate is false). A send poller that is NOT loaded was left unloaded on purpose (for example after a dark-posture stand-up). Loading a send daemon is a FIXED External Send Gate decision, so escalate to Seth and do not load it yourself.
 
 **See also:** watchdog `_check_scheduled_jobs`
 
