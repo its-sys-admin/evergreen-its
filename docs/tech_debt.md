@@ -16,6 +16,98 @@ entry names no action a person could take, it does not belong in this file.
 
 **Cutover triage:** every open entry below is **post-delivery** unless its header is prefixed **`[CUTOVER-BLOCKING]`** (must resolve before the Aug-7 production cutover). The authoritative cutover gate is `docs/operations/cutover_checklist.md` (CL-01…CL-39) + `scripts/verify_cutover.py`, not these tags — the tags are prioritization only.
 
+## Material Incidents ledger has not mirrored since 2026-11-17 — the incidents route returns HTTP 500 on every `fieldops_sync` cycle, and nothing escalates [OPEN 2026-12-18, high]
+
+Found 2026-12-18 by a read-only log survey on the production Mac. Every `field_ops.fieldops_sync`
+cycle (launchd interval 90 s) logs ERROR `fieldops_incidents_fetch_failed`:
+`GET /api/internal/fieldops/material-incidents unexpected status 500: '{"error":"internal_error"}'`.
+On 2026-12-17 it was **573 of 573 cycles**. The daily count is 365–576 on every day from
+2026-11-17 (first line 09:03:14Z) to 2026-12-17, and 2026-12-18 was still accruing. Before that there were three isolated single
+hits (2026-08-18 02:12Z, 2026-09-28, 2026-10-07) and none otherwise. The cycle itself still
+completes (572 "completed" lines on 2026-12-17), and every ERROR the daemon logged that day was
+this one. So the incident ledger alone is dark: no incident the route would return has reached
+Smartsheet since 2026-11-17.
+
+**Why nobody saw it for a month:** the pass logs ERROR, not CRITICAL. `fieldops_sync` does use
+the `shared/sustained_failure` ladder, but only for its pending-jobs fetch.
+`_mirror_material_incidents_pass` returns early on `PortalTransportError` with no counter. This is
+the exact class that module exists for: the 2026-07-20 forensic's every-cycle ERROR storm,
+invisible on every CRITICAL-keyed surface.
+
+**Not diagnosed.** The route (`safety_portal/worker/index.ts`,
+`app.get("/api/internal/fieldops/material-incidents", …)`) is one SELECT with nine `json_extract`
+calls over `submissions.payload_json`: eight in the select list, one in the LEFT JOIN to
+`job_expected_materials`. and the 500 is the Worker's generic error body.
+Unverified hypothesis: a `material-incident%` submission whose `payload_json` is not well-formed
+JSON (SQLite's `json_extract` raises on malformed JSON rather than returning NULL) was filed
+around 2026-11-17. Check it first with `wrangler tail` during one cycle, or by running the SELECT
+read-only against remote D1.
+
+**Fix shape:** (1) find and fix the cause; (2) enroll the incidents fetch in the
+`sustained_failure` re-notify ladder, so the next every-cycle failure reaches CRITICAL instead of
+sitting at ERROR; (3) no backfill should be needed, because the ledger re-projects every filed
+incident for an ACTIVE job on each cycle. One exception: incidents on a job that went inactive
+during the gap will not mirror while that job stays inactive, because the route JOINs
+`jobs.status='active'` only. List those by hand once the route answers. Worker + Python code change → Seth.
+
+**Trigger to revisit:** now.
+
+## Production launchd calendar jobs fire on Eastern time — the host clock moved to Pacific but launchd did not [OPEN 2026-12-18, medium]
+
+Found 2026-12-18, read-only, on the production Mac. `/etc/localtime` is
+`America/Los_Angeles` and `date` reads PST. The host last booted 2026-07-31, at the Florida
+siting, when it ran `America/New_York`. Its three `StartCalendarInterval` jobs fire as if the
+clock were still Eastern:
+
+| Job | Installed plist | Observed start | In Pacific |
+|---|---|---|---|
+| `weekly-generate` (safety compile) | Fri 14:00 | 19:00Z on 2026-12-04, 12-11 and 12-18 | 11:00 |
+| `progress-generate` | Fri 14:30 | not checked; same mechanism | 11:30 expected |
+| `picklist-audit` | Sun 15:00 | 20:00Z on 2026-11-29, 12-06 and 12-13 | 12:00 |
+
+Likely cause (unverified): launchd evaluates calendar intervals against the zone it loaded at boot
+or login, and the zone changed during the move without a restart. The `StartInterval` pollers are
+unaffected, and Python code reads the correct local time.
+
+**Effect:** the Friday compiles run three hours earlier than their plists say in Pacific terms.
+Anything filed between the run and 14:00 Pacific is not in that run. Whether a later pass picks it
+up (Compile Now, Check I catch-up, the following Friday) was not checked.
+
+**Decide before fixing:** a reboot, or a log-out and log-in of the GUI user, would probably move the
+jobs to Pacific, but that silently shifts both Friday compiles three hours later. Which Friday
+14:00 is intended was set when the host ran Eastern ("chosen so the Friday 14:00 compile stayed
+put", 2026-07-26), so confirm the intended local time first. Then restart and watch the next
+Friday's `weekly_generate` "started" line. Host restart and the schedule choice → Seth.
+
+**Trigger to revisit:** before the next Friday compile, or at the next planned restart of the
+production Mac, whichever comes first.
+
+## Weekly picklist audit reports the same `ITS_Errors` drift every week — the live `Workstream` picklist lacks `field_ops` [OPEN 2026-12-18, low]
+
+`scripts/audit_picklist_drift.py` (weekly launchd job; the plist says Sunday 15:00 local, but it fires
+at 20:00Z on production; see the launchd-timezone entry above) exits 1 on every run
+with one finding: sheet `6486805548322692` (`ITS_Errors`) column `Workstream`, "in registry only:
+['field_ops']". The current `logs/launchd/audit_picklist_drift.out.log` on the production Mac
+holds 18 consecutive weekly findings, from its first entry (2026-08-16) to the latest
+(2026-12-13). The older rotated log was not checked.
+
+**Cause:** `ITS_Errors` and `ITS_Review_Queue` share one value set in
+`shared/picklist_validation.py` (`_WORKSTREAM_VALUES_GLOBAL`). `field_ops` was added to that set on
+2026-08-11 so the manifest lane could raise Review-Queue tickets, and `ITS_Review_Queue`'s live
+column was given the option (the audit reports no drift there). `ITS_Errors`'s live column was not.
+
+**Harmless to writes, not to the audit.** The module's own comment records that `error_log` writes
+no `Workstream` cell to `ITS_Errors`, so no write is refused. The cost is the signal: a check that
+has been red for four months is ignored. A genuinely new drift would hide behind this one, and
+launchd shows the job's last exit as 1, so it reads as a failing job on every health glance.
+
+**Fix (pick one):** add `field_ops` to the live `ITS_Errors` `Workstream` options, a Smartsheet
+column edit with no code, which keeps the two sheets in lockstep as the shared set intends. Or
+give `SHEET_ERRORS` its own value set without `field_ops`, in a PR. Re-run the audit afterwards
+and confirm exit 0.
+
+**Trigger to revisit:** now. It is one option-list edit.
+
 ## Manager cross-job WRITE asymmetry (0079 dated exception) — extend `requireJobScope` over the materials CRUD + manifest routes [OPEN 2026-08-27, medium]
 
 Migration 0079 (applied to remote D1 on 2026-08-27, operator sign-off recorded in the
