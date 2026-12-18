@@ -40,8 +40,9 @@ VC-01  keychain        all required Keychain secrets present (22 = ``NON_BOX_SEC
 VC-02  launchd         every shipped ``org.solutionsmith.its.*`` plist loaded EXCEPT any
                        label in ``DARK_UNLOADED_LABELS``, which must NOT be loaded (no
                        missing, no orphans, no dark send daemon running). That set is
-                       EMPTY as of 2026-08-10 — every send lane has been activated; see
-                       the constant for the rationale
+                       EMPTY: the send daemons stay LOADED and their ITS_Config send
+                       gates decide whether they send; see the constant for the
+                       rationale
 VC-03  config          load-bearing ITS_Config rows present + non-default
                        (worker_base_url, from_mailbox rows, scheduled_send_local,
                        the polling/sync/intake gates, ``system.operator_email``,
@@ -76,6 +77,16 @@ not apply. Its structural twins ``subcontracts.subcontract_send.polling_enabled`
 ``po_materials.rfq_send.polling_enabled`` were already enrolled that way, so its absence was an
 oversight rather than policy — surfaced by the boolean-gate parity test.
 ``scheduled_send_local`` remains unenrolled.
+
+Send gates are NEVER asserted ``"true"`` (2026-12-18). ``safety_reports.weekly_send`` and
+``progress_reports.progress_send`` ``polling_enabled`` were enrolled ``"true"`` from the first
+cutover, so VC-03 — and watchdog Check Y, which runs it daily — reported the operator's
+2026-12-17 decision to send nothing automatically as a FAIL / "paused" WARN, i.e. it pushed
+someone to switch automatic sending back on. All five send gates now enroll ``non_empty``: the
+row must exist (a missing or blank gate is an invisible off-switch, still caught), and the
+VALUE is the operator's. Switching a send gate on is a FIXED high-capability-class External
+Send Gate decision (Seth), which a cutover check must never demand.
+``test_no_send_gate_is_forced_true`` pins it.
 
 Dark-daemon-bearer + dashboard-PIN enrollment (WS2 / config editor / subcontracts,
 operator directive 2026-07-12): three more Keychain secrets are now cutover-required
@@ -184,14 +195,16 @@ LABEL_PREFIX = "org.solutionsmith.its."
 # FIXED high-class External-Send-Gate event (Seth).
 # First-enabling a send path = remove its label here + load its plist.
 #
-# CURRENTLY EMPTY, and that is a STATEMENT, not an oversight. Every send lane has now
-# been deliberately activated by the operator — po-send, rfq-send and subcontract-send
-# all read `polling_enabled = true` in ITS_Config AND are loaded in launchd. po-send and
-# rfq-send sat in this set until 2026-08-10 while both halves of their activation had
-# already happened, so VC-02 reported a "send-gate violation" describing a state the
-# operator had chosen months earlier. A check that cries wolf about a deliberate decision
-# is how a check stops being read — the same failure that let the Track 6 archive sit
-# inert behind an unrun VC-03.
+# CURRENTLY EMPTY, and that is a STATEMENT, not an oversight. Every send daemon is meant
+# to be LOADED; whether it SENDS is its ITS_Config `polling_enabled` gate (read ITS_Config
+# for live state — operator decision 2026-12-17: nothing sends automatically, so those
+# gates are kept 'false'). A loaded daemon whose gate is false sends nothing and still
+# proves it is alive (send_poll_core writes its Check C marker on the gated-off path).
+# po-send and rfq-send sat in this set until 2026-08-10 while both halves of their
+# activation had already happened, so VC-02 reported a "send-gate violation" describing
+# a state the operator had chosen months earlier. A check that cries wolf about a
+# deliberate decision is how a check stops being read — the same failure that let the
+# Track 6 archive sit inert behind an unrun VC-03.
 #
 # The MECHANISM is retained in full: the moment a send daemon is meant to be dark again
 # (a new lane shipping pre-go-live, or one deliberately re-darkened), add its label back
@@ -414,8 +427,12 @@ CONFIG_ROWS: tuple[ConfigRow, ...] = (
     ConfigRow("safety_reports.weekly_send.scheduled_send_local", "safety_reports", "non_empty"),
     ConfigRow("progress_reports.progress_send.scheduled_send_local", "progress_reports", "non_empty"),
     ConfigRow("safety_reports.portal_poll.polling_enabled", "safety_reports", "true"),
-    ConfigRow("safety_reports.weekly_send.polling_enabled", "safety_reports", "true"),
-    ConfigRow("progress_reports.progress_send.polling_enabled", "progress_reports", "true"),
+    # The safety + progress SEND gates: `non_empty`, NEVER 'true' (2026-12-18). Demanding
+    # 'true' made VC-03 / Check Y report the operator's no-automatic-send decision
+    # (2026-12-17) as a fault. Present-and-non-blank is the cutover fact; the value is a
+    # FIXED high-class External Send Gate decision (Seth). See the module docstring.
+    ConfigRow("safety_reports.weekly_send.polling_enabled", "safety_reports", "non_empty"),
+    ConfigRow("progress_reports.progress_send.polling_enabled", "progress_reports", "non_empty"),
     ConfigRow("progress_reports.intake_enabled", "safety_reports", "true"),
     ConfigRow("field_ops.fieldops_sync.sync_enabled", "field_ops", "true"),
     # The five per-stream sub-gates the master gate fans out to. Only the master was

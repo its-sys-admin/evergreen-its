@@ -131,23 +131,22 @@ how it was created and escalate to Seth** (a non-compile writer on the send shee
   Confirm it is loaded: `scripts/launchd/install.sh status org.solutionsmith.its.progress-send`.
 - Runtime gate: ITS_Config `progress_reports.progress_send.polling_enabled` — read that row
   for its live value; this runbook never states it. A `false` value short-circuits the cycle
-  (an operator pause, not an error).
-  > **⚠ This gate FAILS OPEN — it is the exception, not the pattern.**
-  > `progress_send_poll.py` sets `DEFAULT_POLLING_ENABLED = True`, so a **missing or
-  > unreadable** row is treated as **enabled** and the lane dispatches. Every other send
-  > lane (`po_send`, `rfq_send`, `subcontract_send`) defaults `False` and fails safe.
-  > `safety_reports/weekly_send_poll.py` shares this fail-open default.
-  > Consequence: for this lane the loaded/unloaded state of
-  > `org.solutionsmith.its.progress-send` may be the ONLY thing preventing external send —
-  > a deleted or never-seeded config row will not stop it. Verify the row exists and reads
-  > `false` before assuming the lane is quiet.
+  (an operator choice, not an error): nothing is sent automatically, and approved rows wait.
+  The gate **fails safe**, like every send gate: `progress_send_poll.DEFAULT_POLLING_ENABLED`
+  is `False`, so a missing, blank or unreadable row also means "send nothing". (An earlier
+  version of this runbook said the gate failed OPEN; that stopped being true when the default
+  became `False`.) Keep the row present with the literal value `false` rather than deleting or
+  blanking it — a missing or blank gate row raises a watchdog Check Y CRITICAL. Switching it to
+  `true` turns automatic sending on: a FIXED high-class External Send Gate decision for Seth.
+  The seeder (`scripts/migrations/seed_daemon_gate_config.py`) seeds it `false`.
 - Env prereqs: `python scripts/smoke_test_progress_send.py` (kill switch, Graph creds, WPR
   schema, F22 approvers, ITS_Daemon_Health).
 - **Staleness monitoring:** the marker slug `progress_send_poll` **is** in `watchdog.TRACKED_JOBS`
   (Check-C staleness, 30-min window) as of the P5 watchdog slice (PR #381) — so a stale/stopped
-  daemon surfaces. Note Check-C correctly WARNs about it **until the operator loads the
-  `progress-send` plist** at cutover (register + load together); that WARN is expected pre-cutover,
-  not a fault. The HELD-row backstop (Check T) + approver-drift (Check U) also landed in #381.
+  daemon surfaces. A loaded daemon whose gate is `false` still writes the marker each run (it
+  stops at the gate and sends nothing), so it reads fresh; Check C WARNs only if the daemon is not
+  running — check the `progress-send` plist is loaded. The HELD-row backstop (Check T) +
+  approver-drift (Check U) also landed in #381.
 - The daemon must NOT be reloaded from a feature-branch worktree. Reload only against `~/its` on
   `main` (the live tree), per `docs/operations/worktree_discipline.md`.
 

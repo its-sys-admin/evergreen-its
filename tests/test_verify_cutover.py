@@ -163,9 +163,9 @@ def test_launchd_dark_unloaded_labels_are_excluded_from_expected(monkeypatch):
     """Whatever is in DARK_UNLOADED_LABELS is excluded from the must-be-loaded set.
 
     Asserted as a PROPERTY of the mechanism rather than against a specific label. The set
-    is empty today (every send lane is deliberately activated — see the constant's
-    comment), and a membership assertion would have to be rewritten every time the
-    operator activates or re-darkens a lane. This phrasing survives that and still fails
+    is empty today (every send daemon stays LOADED and its ITS_Config gate decides whether
+    it sends — see the constant's comment), and a membership assertion would have to be
+    rewritten every time a lane's posture changes. This phrasing survives that and still fails
     if `_expected_labels` stops subtracting the set.
     """
     synthetic = "org.solutionsmith.its.dark-example"
@@ -177,8 +177,9 @@ def test_launchd_dark_send_daemon_loaded_is_send_gate_violation(monkeypatch, tmp
     """A dark-unloaded send daemon that IS loaded fails VC-02 as a send-gate violation,
     distinctly from a plain orphan.
 
-    Driven off a SYNTHETIC label rather than po-send: po-send is now legitimately loaded,
-    so using it here would assert a violation against a state the operator chose. The
+    Driven off a SYNTHETIC label rather than po-send: po-send is legitimately loaded (its
+    gate, not launchd, decides whether it sends), so using it here would assert a violation
+    against a state the operator chose. The
     control's teeth are what matter, and they are proven by construction — a shipped plist
     that is in DARK_UNLOADED_LABELS and loaded must still be reported as a violation.
     """
@@ -194,11 +195,13 @@ def test_launchd_dark_send_daemon_loaded_is_send_gate_violation(monkeypatch, tmp
 
 
 def test_launchd_dark_unloaded_set_is_empty_and_send_lanes_are_expected_loaded():
-    """Every send lane is currently activated, so none is dark-unloaded and all three are
-    REQUIRED loaded. This is the assertion that would have caught the stale constant: it
-    fails the moment the set and the shipped plists disagree about the send posture.
+    """Every send daemon is kept LOADED — whether it sends is its ITS_Config gate — so
+    none is dark-unloaded and all three procurement send plists are REQUIRED loaded. This
+    is the assertion that would have caught the stale constant: it fails the moment the
+    set and the shipped plists disagree about the send posture.
 
-    Re-darkening a lane is a deliberate change to both this test and the constant.
+    Unloading a send daemon on purpose is a deliberate change to both this test and the
+    constant.
     """
     assert vc.DARK_UNLOADED_LABELS == frozenset()
     expected = vc._expected_labels()
@@ -399,10 +402,10 @@ def test_rfq_send_rows_enrolled_after_r3():
     NOT forced 'true' — flipping the RFQ send gate is a FIXED high-class External-Send-Gate
     decision, never demanded 'true' by VC-03).
 
-    The dark-unloaded half of this test was removed 2026-08-10: rfq-send has since been
-    activated by the operator (gate true + plist loaded), so asserting it is dark asserted
-    a state that no longer holds. The row enrollment — the durable half — is unchanged, and
-    `non_empty` is exactly why activation did not require touching VC-03.
+    The dark-unloaded half of this test was removed 2026-08-10: rfq-send's plist is
+    loaded (its gate decides whether it sends), so asserting it is unloaded asserted a
+    state that no longer holds. The row enrollment — the durable half — is unchanged, and
+    `non_empty` is exactly why a gate flip in either direction never touches VC-03.
     """
     by_key = {r.key: r for r in vc.CONFIG_ROWS}
     assert "po_materials.rfq_send.from_mailbox" in by_key
@@ -787,15 +790,15 @@ def test_every_declared_boolean_gate_is_enrolled_in_config_rows():
 def test_no_new_enrolled_gate_row_is_forced_true():
     """The dark-ship reflex, mechanically. A row asserted `requirement='true'` forces the
     capability ON at cutover — an operator decision, and on a send gate a FIXED high-class
-    one. The five legacy `true` rows predate this rule and are pinned so the set cannot
-    quietly grow."""
+    one. The three legacy `true` rows (all intake / mirror gates, none a send gate) predate
+    this rule and are pinned so the set cannot quietly grow. The two send gates that used
+    to be in this set were moved to `non_empty` on 2026-12-18 — see
+    `test_no_send_gate_is_forced_true`."""
     forced_true = {
         (row.key, row.workstream) for row in vc.CONFIG_ROWS if row.requirement == "true"
     }
     assert forced_true == {
         ("safety_reports.portal_poll.polling_enabled", "safety_reports"),
-        ("safety_reports.weekly_send.polling_enabled", "safety_reports"),
-        ("progress_reports.progress_send.polling_enabled", "progress_reports"),
         ("progress_reports.intake_enabled", "safety_reports"),
         ("field_ops.fieldops_sync.sync_enabled", "field_ops"),
     }, (

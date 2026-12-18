@@ -98,8 +98,9 @@ never by forcing the send.
   `subcontracts.subcontract_send.from_mailbox`, and `subcontracts.subcontract_send.poll_interval_seconds`
   (read at install time, baked into the plist — not hot; re-load after changing).
 - **Staleness monitoring:** the marker slug `subcontract_send_poll` **is** in
-  `watchdog.TRACKED_JOBS` (Check C, ~30-minute window). It WARNs until the daemon is loaded
-  **and** the gate is flipped — expected pre-go-live, not a fault.
+  `watchdog.TRACKED_JOBS` (Check C, ~30-minute window). A loaded daemon whose gate is `false`
+  still writes the marker each run (it stops at the gate and sends nothing), so it reads fresh;
+  Check C WARNs only if the daemon is not running — check it is loaded.
 - Env prereqs: `python scripts/smoke_test_subcontract_send.py` (kill switch, subcontract config
   binding, Graph creds, Subcontract_Pending_Review schema, F22 approver set, ITS_Daemon_Health).
 - **Reload discipline:** reload only against `~/its` on `main` (the live tree), never a

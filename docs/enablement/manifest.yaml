@@ -98,7 +98,7 @@ docs:
     title: "ITS_Config Data Dictionary"
     version: v1
     source: docs/references/its_config_dictionary.md
-    sha256: e6611cb4e79410dc8f5ec58ca3dd8fc3d234cfbe4f231b9c9d4a4d522a294112
+    sha256: 26b5f929b9fb929db208c0e2981cfca3d3a895a05ca8cc30b9bcce62445954a6
 
   # ── Delivery-critical guides added 2026-07-13: the operator dashboard (WS2 D1-x)
   #    and the subcontracts generator (ADR-0003). Both blockers cleared — the dashboard
@@ -132,7 +132,7 @@ docs:
     title: "ITS Daemon Reference"
     version: v1
     source: docs/references/daemon_reference.md
-    sha256: ab330d192fd0b8a69d8c62f38ede59af8b1cd8ecebd706d7b02a910f533aa263
+    sha256: e7c0fa825a7d6e0ebfe157bdf753c77d970c009013ce36436539cbf506934de4
     audience: operator
 
   - key: data_model_reference

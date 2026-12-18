@@ -461,6 +461,16 @@ def poll_once(
             "polling disabled via ITS_Config; exiting cycle",
             error_code="polling_disabled",
         )
+        # A gated-off send poller is an operator CHOICE (2026-12-17: nothing sends
+        # automatically), not a fault — but the process still ran, so say so to watchdog
+        # Check C. Before 2026-12-18 this path wrote no marker, and Check C reported all five
+        # deliberately-off send pollers as "stale" every hour: noise that read like five
+        # dead daemons and pushed toward switching sending back on. Touching the marker
+        # here keeps Check C's real job — a poller whose launchd job has DIED still goes
+        # stale — without crying wolf about the gate. Local file only: no Smartsheet read,
+        # no heartbeat-row write, and nothing past this line runs (no lock, no sheet read,
+        # no approval check, no send).
+        write_watchdog_marker()
         return PollStats(skipped_disabled=True)
 
     with _file_lock(config.lock_path) as acquired:

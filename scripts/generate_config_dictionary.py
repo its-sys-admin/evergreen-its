@@ -482,12 +482,12 @@ def render_markdown(keys: list[MergedKey]) -> str:
     lines.append(
         "- **\"Resolves to the default\" is not the same as \"fails open.\"** The direction depends "
         "entirely on what the default *is*, and for the send gates it is deliberately the **safe** "
-        "one: `po_materials.po_send.polling_enabled`, `po_materials.rfq_send.polling_enabled` and "
-        "`subcontracts.subcontract_send.polling_enabled` all default **false**, so a missing or "
-        "unreadable row leaves that send daemon **disabled** — it never falls open into "
-        "transmitting. (`safety_reports.weekly_send.polling_enabled` and "
-        "`progress_reports.progress_send.polling_enabled` default **true**.) Read each row's own "
-        "Default column; do not assume one direction across the board."
+        "one: all five — `safety_reports.weekly_send.polling_enabled`, "
+        "`progress_reports.progress_send.polling_enabled`, `po_materials.po_send.polling_enabled`, "
+        "`po_materials.rfq_send.polling_enabled` and `subcontracts.subcontract_send.polling_enabled` "
+        "— default **false**, so a missing or unreadable row leaves that send daemon **disabled** — "
+        "it never falls open into transmitting. Other gates differ: read each row's own Default "
+        "column; do not assume one direction across the board."
     )
     lines.append(
         "- **Read by** names the daemon(s) that resolve the key at runtime — where to look when a "
