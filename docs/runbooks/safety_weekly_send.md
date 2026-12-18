@@ -14,6 +14,7 @@ tags: [runbook, successor-remediation, weekly_send, external-send-gate, workstre
 >   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “An approved packet is not sent; Send Status shows a HELD reason.”
 >   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “A packet is held for size or a workstream-tag mismatch.”
 >   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “A row is stuck in the SENDING state (write-ahead marker set, no terminal status).”
+>   - Safety report — portal submission to sent weekly packet → Human approves a WSR row; weekly-send transmits it (send half) → “A hand-run send command (python -m <lane>_send <row_id>) printed a refused_ status and sent nothing.”
 > Daemon(s): `weekly-send` — see the [daemon reference](../references/daemon_reference.md).
 <!-- END TREE-XREF -->
 
@@ -90,6 +91,71 @@ row for that Job ID, fill/fix the **Safety Reports Contact Email** cell, then cl
 the WSR row (set `Send Status` back to `PENDING` and re-check the approval checkbox) so the next
 poll cycle re-dispatches, and resolve the Review-Queue row. If the Job ID is *unknown* on
 `ITS_Active_Jobs` (no such row) → that is a routing/sync question, **escalate to Seth**.
+
+## Sending a row by hand — `python -m <lane>_send <row_id>` (all five send lanes)
+
+**What it is.** Each send lane has a command that sends ONE review row straight away. Run it on the
+production Mac from the live tree: `cd ~/its && .venv/bin/python -m <command> <row_id>`.
+
+| Lane | Command | Review sheet |
+|---|---|---|
+| Safety weekly report | `safety_reports.weekly_send` | WSR_human_review |
+| Progress weekly report | `progress_reports.progress_send` | WPR_human_review |
+| Purchase order | `po_materials.po_send` | PO_Pending_Review |
+| RFQ | `po_materials.rfq_send` | RFQ_Pending_Review |
+| Subcontract | `subcontracts.subcontract_send` | Subcontract_Pending_Review |
+
+**Who runs it.** It emails a customer, vendor or subcontractor — the External Send Gate, a FIXED
+high-capability class. Run it only as Seth or with Seth.
+
+**It does not read the lane's send gate.** `<lane>.polling_enabled` switches AUTOMATIC sending (the
+15-minute poller). This command is the manual path, so it works whatever that gate says. Since the
+operator decided on 2026-12-17 that ITS sends nothing automatically, this command is how an approved
+row gets sent.
+
+**Before it sends, it makes the same checks the automatic poller makes** — the lane lock, the row's
+Send Status, a ticked approval box and its F22 verification. If any check fails it sends nothing and
+changes nothing on the row, prints one JSON line with a `refused_…` status and a `detail` that says
+why, and exits with code 2:
+
+| Printed status | What it means | What to do |
+|---|---|---|
+| `refused_not_configured` | This lane's review sheet id is not set on this host. | Escalate to Seth (a configuration fault, not a row problem). |
+| `refused_locked` | A poll cycle or another hand-run send on the same lane is running. | Wait a minute and run it again. |
+| `refused_row_not_found` | No row with that id on this lane's review sheet. | Check the row id, and that you ran the right lane's command. |
+| `refused_sending` | Send Status is `SENDING`: the row may **already have reached the recipient**. | **Do not re-send.** See "A row stuck in SENDING" below. |
+| `refused_status` | Send Status is not exactly `PENDING` or `FAILED` (the only two the automatic poller sends). `SENT` means it went already; `HELD` means the sender stopped it; a value typed by hand (`Sent`, `SENT ` with a space) is not one of the dropdown values. | A `SENT` row: nothing to do. A `HELD` row: fix the cause in this lane's runbook, then pick `PENDING`. A hand-typed value: re-pick the right value from the Send Status dropdown — never type it. |
+| `refused_not_approved` | Neither `Send Now` nor `Approve for Scheduled Send` is ticked. | An approver must tick one, then run it again. Either box counts — there is no Monday window for a hand-run send. |
+| `refused_unverified` | A box is ticked, but the approval did not verify (F22): whoever ticked it is not in the lane's approver workspace, or its cell history could not be read. The `detail` gives the reason. | Have an authorized approver untick and re-tick the box, then run again. `history_read_failed` is usually a passing Smartsheet blip — try again in a few minutes. An unauthorized tick also raises the same `approval_unverified` CRITICAL the poller would. |
+
+If the checks pass, it stamps the verified approver (`Approved By` / `Approved At`) and hands the row
+to the lane's normal sender, which keeps its own guards: a row already `SENT` or `HELD` is skipped
+(`skipped_already_sent` / `skipped_held`), and a row it cannot send is HELD (for example
+`held_no_recipient`). Exit code 0 means `sent`; 1 means anything else — read the printed status; 3
+means the kill switch is PAUSED or MAINTENANCE and nothing ran.
+
+**A `FAILED` row.** The command will send an approved `FAILED` row, including one whose automatic
+retries ran out. Check Sent Items first: a FAILED row is usually one that did not go, but a send whose
+reply was lost in transit can end up FAILED even though it was delivered.
+
+**A row stuck in SENDING** (watchdog Check N, or a `refused_sending`). The engine marks a row
+`SENDING` just before it emails, then `SENT` just after; a row left in `SENDING` either went and was
+not recorded, or the send died. Check the sending mailbox's Sent Items. **If it went:** pick `SENT`
+from the Send Status dropdown — nothing else. **If it did not go:** Seth re-sends it with
+`--allow-sending-row`. Never set the row back to `PENDING` to get it re-sent: that would skip the
+override, and the record it leaves, that exists for exactly this case.
+
+**Overrides — Seth only.** Two flags: `--allow-unapproved` (send without any approval check —
+`manual_send.approval_overridden`) and `--allow-sending-row` (send a `SENDING` row, only once Sent
+Items shows it did NOT go — `manual_send.sending_overridden`). Neither implies the other, and neither
+lets through a `SENT`, `HELD` or hand-typed status. An override is written to ITS_Errors as a WARN
+with the Mac user name only once every other check has passed, just before the send, and the
+sender's result follows as `manual_send.override_result` — a refused command leaves no override
+record.
+
+**Escalate to Seth:** any `refused_sending`, any refusal the steps above do not clear, and before
+either override. Code: `safety_reports/send_poll_core.py` `manual_send` (the §42 block above it
+explains why each check is there).
 
 ## Why the guard is shaped this way (pointer to §42)
 

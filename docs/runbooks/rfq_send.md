@@ -38,11 +38,16 @@ Key, never the display columns.
 
 **This lane's send gate is `po_materials.rfq_send.polling_enabled` (Workstream
 `po_materials`), seeded `false` at merge — read ITS_Config, never this runbook, for the
-CURRENT value.** While the row reads `false` and the plist is unloaded the lane is inert;
+CURRENT value.** While the row reads `false` the poller sends nothing automatically;
 the code default is also `False` (`rfq_send_poll.py`), so a missing row fails safe.
-Go-live — flipping that gate true AND
-`install.sh load org.solutionsmith.its.rfq-send` — is a **FIXED high-capability-class
+Turning automatic sending on — flipping that gate true with
+`org.solutionsmith.its.rfq-send` loaded — is a **FIXED high-capability-class
 External-Send-Gate decision → Seth**, never a Successor-Operator action.
+
+**Sending a row by hand:** `python -m po_materials.rfq_send <row_id>` sends one approved row on
+demand whatever the gate says. It makes the same checks as the poller (refuses a row that is not
+approved — F22-verified — is `SENDING`, or has any Send Status other than `PENDING`/`FAILED`). It is an external send, so Seth only. What each refusal
+means: `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand".
 
 > **The both-rule (FM v11 / Op Stds §44).** A fault is Tier-2-eligible (the Successor-Operator
 > may self-repair) only if it is **documented here AND low-capability-class**. Anything

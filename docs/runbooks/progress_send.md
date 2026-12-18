@@ -149,6 +149,7 @@ how it was created and escalate to Seth** (a non-compile writer on the send shee
   `--posture dark` stand-up): loading a send daemon is a FIXED External Send Gate
   decision — escalate to Seth, never load it as a Tier-2 repair. The
   HELD-row backstop (Check T) + approver-drift (Check U) also landed in #381.
+- **Sending a row by hand:** `python -m progress_reports.progress_send <row_id>` sends one approved row on demand. It makes the same checks as the poller (refuses a row that is not approved, is `SENDING`, or has any Send Status other than `PENDING`/`FAILED`) but ignores the send gate. It is an external send — Seth only. What each refusal means: `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand".
 - The daemon must NOT be reloaded from a feature-branch worktree. Reload only against `~/its` on
   `main` (the live tree), per `docs/operations/worktree_discipline.md`.
 

@@ -185,5 +185,5 @@ docs:
     title: "ITS Troubleshooting Guide"
     version: v1
     source: docs/troubleshooting/troubleshooting_guide.md
-    sha256: 47d5c06b5460092fc84e43934bf3b23b5ca66dbdeabad68af90294f310903764
+    sha256: 691ca03af7b5fd4bbce62b24c86394f942a448ceaa89e2aa124faf9e9d5dec6e
     audience: operator

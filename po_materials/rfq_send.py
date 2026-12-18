@@ -79,7 +79,6 @@ Consumers
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -222,35 +221,48 @@ def send_one_row(row_id: int) -> SendResult:
 
 
 # ---- main + CLI ----------------------------------------------------------
+#
+# The operator-run send of ONE row. It goes through `send_poll_core.manual_send` with this
+# lane's POLLER config, so it enforces the poller's gate (lane lock, no SENDING re-send, an
+# F22-verified approval) — everything except `polling_enabled`, which governs AUTOMATIC
+# sending only. Until 2026-12-18 this called `send_one_row` directly with no approval check
+# at all; see the §42 block above `manual_send`.
 
 
 @its_error_log(SCRIPT_NAME)
 @require_active
-def main(row_id_override: int | None = None) -> dict[str, Any]:
-    """Manual rerun of one approved RFQ_Pending_Review row via CLI (operator debugging)."""
+def main(
+    row_id_override: int | None = None,
+    *,
+    allow_unapproved: bool = False,
+    allow_sending_row: bool = False,
+) -> dict[str, Any]:
+    """Send one approved RFQ_Pending_Review row on an operator's command (`python -m po_materials.rfq_send <row_id>`)."""
     # #336 startup observability (after @require_active, fail-open). Additive (§14).
     resolve_and_log(SCRIPT_NAME, REQUIRED_CONFIG)
 
     if row_id_override is None:
         raise SystemExit("usage: python -m po_materials.rfq_send <row_id>")
-    result = send_one_row(row_id_override)
-    return {
-        "row_id": result.row_id, "status": result.status,
-        "project_name": result.project_name, "error": result.error,
-        "retry_count": result.retry_count,
-    }
+    # Lazy: the poller imports THIS module (its send_fn binds send_one_row) — a module-scope
+    # import would be circular.
+    from po_materials import rfq_send_poll  # noqa: PLC0415
+    from safety_reports import send_poll_core  # noqa: PLC0415
+
+    outcome = send_poll_core.manual_send(
+        rfq_send_poll.CONFIG,
+        row_id_override,
+        allow_unapproved=allow_unapproved,
+        allow_sending_row=allow_sending_row,
+    )
+    return outcome.as_dict()
 
 
 def _cli(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="po_materials.rfq_send",
-        description="Manually send (or HELD) one approved RFQ_Pending_Review row. "
-        "Production sends fire via rfq_send_poll.",
+    from safety_reports import send_poll_core  # noqa: PLC0415 — see main()
+
+    return send_poll_core.manual_send_cli(
+        argv, prog="po_materials.rfq_send", sheet_name="RFQ_Pending_Review", main=main,
     )
-    parser.add_argument("row_id", type=int, help="RFQ_Pending_Review row ID.")
-    args = parser.parse_args(argv)
-    main(row_id_override=args.row_id)
-    return 0
 
 
 if __name__ == "__main__":

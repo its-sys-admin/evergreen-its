@@ -337,6 +337,7 @@ A field submission enters at the send-free portal, is pulled + filed on the Mac,
 
 **Resolutions (in order):**
 - Follow the send runbook to clear the stuck marker safely; do not blindly re-send (double-send risk).
+- Check the sending mailbox's Sent Items. If it went, pick SENT from the Send Status dropdown. If it did not, Seth re-sends it with --allow-sending-row. Never set the row back to PENDING to get it re-sent (runbook: "Sending a row by hand", A row stuck in SENDING).
 
 **See also:** runbook `docs/runbooks/safety_weekly_send.md` · watchdog `_check_stuck_wsr_send`
 
@@ -353,6 +354,20 @@ A field submission enters at the send-free portal, is pulled + filed on the Mac,
 - Re-share the approver(s) into the send workspace. A change to who-may-approve is auth territory — confirm with Seth.
 
 **See also:** watchdog `_check_approver_drift`
+
+#### A hand-run send command (python -m <lane>_send <row_id>) printed a refused_ status and sent nothing.
+
+**Resolution class:** Escalate to Seth (co-resolve)
+
+**Signals:** refused_not_approved, refused_unverified, refused_sending, refused_status, refused_locked, refused_row_not_found, refused_not_configured, manual_send.approval_overridden, manual_send.sending_overridden, manual_send.override_result
+
+**Checks (in order):**
+- Read the printed detail; it names the cause. refused_not_approved = no approval box ticked. refused_unverified = a box is ticked but the approval did not verify (the person who ticked it is not an authorized approver, or the cell history could not be read). refused_sending = the row may ALREADY have been sent. refused_status = Send Status is not exactly PENDING or FAILED (SENT, HELD, or a value typed by hand). refused_locked = a poll cycle or another hand-run send is running. refused_row_not_found = wrong row id or wrong lane's command. refused_not_configured = the lane's review sheet id is not set.
+
+**Resolutions (in order):**
+- Nothing was sent and the row was not changed. Approval: have an authorized approver tick Send Now (or untick and re-tick it), then run again. Locked: wait a minute and run again. SENDING: do NOT re-send; check the sending mailbox's Sent Items and bring what you find to Seth. Status: re-pick the value from the Send Status dropdown, never type it; a HELD row needs its cause fixed first. Not configured: escalate to Seth. The overrides (--allow-unapproved, --allow-sending-row) are Seth's only and each is recorded as a WARN in ITS_Errors. The command applies to all five send lanes.
+
+**See also:** runbook `docs/runbooks/safety_weekly_send.md`
 
 ## Progress report — intake, routing, compile, send
 

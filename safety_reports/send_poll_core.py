@@ -39,7 +39,10 @@ the (already capability-gated) ``weekly_send.send_one_row``.
 """
 from __future__ import annotations
 
+import argparse
 import fcntl
+import getpass
+import json
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -671,3 +674,257 @@ def poll_inside_lock(
         errors=counters["errors"],
         blocked=counters["blocked"],
     )
+
+
+# ---- Manual (operator-run) send ------------------------------------------------
+#
+# §42 — WHY this exists. Each lane ships a CLI, `python -m <lane>_send <row_id>`, that sends
+# ONE review row by hand. Until 2026-12-18 that CLI called the lane's `send_one_row`
+# directly, so it skipped EVERYTHING the poller enforces before a send: no approval check
+# at all (an un-ticked PENDING row sent), no F22 attestation, no refusal of a SENDING row
+# (a row left SENDING by a lost Graph reply or a post-send write failure — the one state
+# that may already have reached the recipient — re-sent), and no lane lock (it could race a
+# poll cycle on the same row). It was harmless while the pollers did the sending. On
+# 2026-12-17 the operator turned every send gate OFF ("we do not want automatic send"),
+# which makes this CLI the ONLY way anything is sent — so it now enforces the same gate as
+# the poller, minus the two things that are the poller's alone:
+#
+#   * NO `polling_enabled` check. That gate means "send AUTOMATICALLY"; a person running this
+#     command is the opposite of automatic. Turning the gates off must not also remove the
+#     human path.
+#   * NO scheduled window. Either approval box counts: the person running the command is
+#     choosing to send now.
+#
+# What it DOES enforce, in order (each refusal sends nothing and writes nothing to the row):
+#   1. the lane's own lock (`config.lock_path`) — a poll cycle or a second manual send on the
+#      same lane is running → refuse; retry in a minute.
+#   2. the row exists on this lane's review sheet.
+#   3. Send Status is one the POLLER would dispatch (`config.dispatch_statuses`, compared
+#      exactly as `_filter_dispatch_candidates` does — PENDING / FAILED). A SENT or HELD row,
+#      or any value typed by hand instead of picked from the dropdown ("Sent", "SENT "), is
+#      refused: the engine's own SENT/HELD skip is an exact match and would not catch it.
+#      SENDING gets its own refusal — the row may ALREADY have reached the recipient — and is
+#      the one status an override can pass: `allow_sending_row` (Sent Items was checked and
+#      shows it did NOT go; that call is Seth's — runbook safety_weekly_send.md, "Sending a
+#      row by hand").
+#   4. an approval box is ticked AND F22 verifies the person who ticked it is an authorized
+#      approver (the same `verify_approval` + `_handle_unverified` as the poller, so an
+#      unauthorized tick still raises the same CRITICAL) — unless `allow_unapproved`.
+#   5. then the lane's bound sender, which keeps its own SENT / HELD / workstream guards.
+#
+# Each override is a deliberate, separate flag (neither implies the other). It is recorded
+# as a WARN row in ITS_Errors naming the OS user — written only once EVERY other check has
+# passed, immediately before the send, and followed by a second WARN with the sender's
+# result. A refused command therefore never leaves an override record claiming a send.
+
+
+MANUAL_REFUSED_PREFIX = "refused_"
+
+
+@dataclass(frozen=True)
+class ManualSendOutcome:
+    """What one manual send did. `status` is a `refused_*` code when nothing was sent,
+    otherwise the bound sender's own `SendResult.status` ("sent", "held_*", ...)."""
+
+    row_id: int
+    status: str
+    detail: str = ""
+    result: SendResult | None = None
+
+    @property
+    def refused(self) -> bool:
+        return self.status.startswith(MANUAL_REFUSED_PREFIX)
+
+    def as_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"row_id": self.row_id, "status": self.status}
+        if self.detail:
+            out["detail"] = self.detail
+        if self.result is not None:
+            out.update(
+                project_name=self.result.project_name,
+                error=self.result.error,
+                retry_count=self.result.retry_count,
+            )
+        return out
+
+
+def _operator() -> str:
+    try:
+        return getpass.getuser()
+    except Exception:  # noqa: BLE001 — best-effort attribution only
+        return "unknown"
+
+
+def manual_send(
+    config: DaemonConfig,
+    row_id: int,
+    *,
+    allow_unapproved: bool = False,
+    allow_sending_row: bool = False,
+) -> ManualSendOutcome:
+    """Send ONE review row on an operator's command, under the poller's own gate.
+
+    See the §42 block above for what is and is not enforced. A Smartsheet failure reading
+    the row or the approver list PROPAGATES (fail-closed — the caller's `@its_error_log`
+    makes it loud); it never turns into a send.
+    """
+    who = _operator()
+    if config.poll_sheet_id <= 0:
+        return ManualSendOutcome(
+            row_id, "refused_not_configured",
+            "this lane's review sheet id is not set (placeholder 0); nothing to send from",
+        )
+
+    with _file_lock(config.lock_path) as acquired:
+        if not acquired:
+            return ManualSendOutcome(
+                row_id, "refused_locked",
+                "a poll cycle or another manual send holds this lane's lock — wait a minute "
+                "and run the command again",
+            )
+
+        try:
+            row = smartsheet_client.get_row(config.poll_sheet_id, row_id)
+        except smartsheet_client.SmartsheetNotFoundError:
+            return ManualSendOutcome(
+                row_id, "refused_row_not_found",
+                f"no row {row_id} on this lane's review sheet ({config.poll_sheet_id}) — "
+                "check the row id and that you ran the right lane's command",
+            )
+
+        # The poller's own reading: a blank status is PENDING, then an EXACT membership test.
+        status = row.get(config.col_send_status) or config.status_pending
+        overrides: list[tuple[str, str]] = []  # (error_code, what was waived) — logged pre-send
+        if str(status).strip().upper() == "SENDING":
+            if not allow_sending_row:
+                return ManualSendOutcome(
+                    row_id, "refused_sending",
+                    "Send Status is SENDING: this row may ALREADY have reached the recipient "
+                    "(a lost reply, or a send whose status write failed). Do not re-send it. "
+                    "Check the sending mailbox's Sent Items and bring what you find to Seth "
+                    "(runbook docs/runbooks/safety_weekly_send.md, \"Sending a row by hand\"). "
+                    "Only if Sent Items shows it did NOT go may Seth re-run this with "
+                    "--allow-sending-row.",
+                )
+            overrides.append((
+                "manual_send.sending_overridden",
+                f"--allow-sending-row (Send Status was {status!r}; the operator asserts Sent "
+                "Items showed it had not gone)",
+            ))
+        elif status not in config.dispatch_statuses:
+            return ManualSendOutcome(
+                row_id, "refused_status",
+                f"Send Status is {status!r}; only {sorted(config.dispatch_statuses)} can be sent, "
+                "exactly as for the automatic poller. A SENT row has gone already. A HELD row "
+                "needs its cause fixed first (see this lane's runbook). A value typed by hand "
+                "must be re-picked from the Send Status dropdown.",
+            )
+
+        send_now = bool(row.get(config.col_send_now))
+        scheduled = bool(row.get(config.col_approve_scheduled))
+        if allow_unapproved:
+            overrides.append((
+                "manual_send.approval_overridden",
+                f"--allow-unapproved (approval boxes: Send Now={send_now}, Approve for "
+                f"Scheduled Send={scheduled}; F22 was NOT checked)",
+            ))
+            approval = "overridden (--allow-unapproved)"
+        else:
+            if not (send_now or scheduled):
+                return ManualSendOutcome(
+                    row_id, "refused_not_approved",
+                    f"neither '{config.col_send_now}' nor '{config.col_approve_scheduled}' is "
+                    "ticked — an approver must tick one before this row can be sent",
+                )
+            approval_column = config.col_send_now if send_now else config.col_approve_scheduled
+            authorized_actors = _load_authorized_approvers(config)  # fail-CLOSED: propagates
+            verdict = approval_verification.verify_approval(
+                config.poll_sheet_id, row_id, approval_column,
+                authorized_actors=authorized_actors,
+            )
+            if not verdict.verified:
+                _handle_unverified(config, row_id, verdict)
+                return ManualSendOutcome(
+                    row_id, "refused_unverified",
+                    f"'{approval_column}' is ticked but the approval did not verify "
+                    f"(reason={verdict.reason.value}, actor={verdict.actor!r}): "
+                    f"{verdict.detail}",
+                )
+            _stamp_approval(config, row_id, verdict)
+            approval = f"verified ({approval_column} by {verdict.actor})"
+
+        # Every check has passed: only now is an override on the record, so a refused
+        # command never leaves a WARN claiming a send that did not happen.
+        for code, waived in overrides:
+            error_log.log(
+                Severity.WARN, config.script_name,
+                f"MANUAL SEND OVERRIDE: row_id={row_id} is being sent by hand with {waived} "
+                f"(os user {who!r}); the sender's result follows as manual_send.override_result.",
+                error_code=code,
+            )
+        error_log.log(
+            Severity.INFO, config.script_name,
+            f"manual send: dispatching row_id={row_id} (os user {who!r}; approval {approval}; "
+            f"Send Status was {status!r})",
+            error_code="manual_send.dispatched",
+        )
+        result = config.send_fn(row_id)
+        if overrides:
+            error_log.log(
+                Severity.WARN, config.script_name,
+                f"MANUAL SEND OVERRIDE RESULT: row_id={row_id} -> {result.status!r} "
+                f"(overrides: {', '.join(code for code, _ in overrides)}; os user {who!r})",
+                error_code="manual_send.override_result",
+            )
+        return ManualSendOutcome(row_id, result.status, result=result)
+
+
+def manual_send_cli(
+    argv: list[str] | None,
+    *,
+    prog: str,
+    sheet_name: str,
+    main: Callable[..., dict[str, Any] | None],
+) -> int:
+    """Shared argparse front end for the five `python -m <lane>_send <row_id>` CLIs.
+
+    Prints the outcome as one JSON line. Exit 0 = sent; 2 = refused (nothing sent);
+    3 = the kill switch is PAUSED/MAINTENANCE (nothing ran); 1 = anything else (HELD,
+    FAILED, skipped) — read the printed status.
+    """
+    parser = argparse.ArgumentParser(
+        prog=prog,
+        description=(
+            f"Send ONE approved {sheet_name} row by hand. Refuses a row that is not approved "
+            "(an approval box ticked by an authorized approver, F22-verified) or whose Send "
+            "Status is SENDING. Does NOT read the lane's polling_enabled gate: that gate "
+            "controls AUTOMATIC sending only."
+        ),
+    )
+    parser.add_argument("row_id", type=int, help=f"{sheet_name} row ID.")
+    parser.add_argument(
+        "--allow-unapproved", action="store_true",
+        help="Send even though no approval verifies. Recorded as a WARN in ITS_Errors. "
+             "Seth only.",
+    )
+    parser.add_argument(
+        "--allow-sending-row", action="store_true",
+        help="Send even though Send Status is SENDING (it may already have been sent). "
+             "Only after Sent Items shows it did NOT go. Recorded as a WARN. Seth only.",
+    )
+    args = parser.parse_args(argv)
+    out = main(
+        row_id_override=args.row_id,
+        allow_unapproved=args.allow_unapproved,
+        allow_sending_row=args.allow_sending_row,
+    )
+    if out is None:
+        print(json.dumps({"row_id": args.row_id, "status": "not_run_kill_switch"}))
+        return 3
+    print(json.dumps(out, default=str))
+    status = str(out.get("status", ""))
+    if status == "sent":
+        return 0
+    if status.startswith(MANUAL_REFUSED_PREFIX):
+        return 2
+    return 1
