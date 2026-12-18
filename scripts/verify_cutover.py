@@ -40,8 +40,9 @@ VC-01  keychain        all required Keychain secrets present (22 = ``NON_BOX_SEC
 VC-02  launchd         every shipped ``org.solutionsmith.its.*`` plist loaded EXCEPT any
                        label in ``DARK_UNLOADED_LABELS``, which must NOT be loaded (no
                        missing, no orphans, no dark send daemon running). That set is
-                       EMPTY as of 2026-08-10 — every send lane has been activated; see
-                       the constant for the rationale
+                       EMPTY: the send daemons stay LOADED and their ITS_Config send
+                       gates decide whether they send; see the constant for the
+                       rationale
 VC-03  config          load-bearing ITS_Config rows present + non-default
                        (worker_base_url, from_mailbox rows, scheduled_send_local,
                        the polling/sync/intake gates, ``system.operator_email``,
@@ -76,6 +77,16 @@ not apply. Its structural twins ``subcontracts.subcontract_send.polling_enabled`
 ``po_materials.rfq_send.polling_enabled`` were already enrolled that way, so its absence was an
 oversight rather than policy — surfaced by the boolean-gate parity test.
 ``scheduled_send_local`` remains unenrolled.
+
+Send gates are NEVER asserted ``"true"`` (2026-12-18). ``safety_reports.weekly_send`` and
+``progress_reports.progress_send`` ``polling_enabled`` were enrolled ``"true"`` from the first
+cutover, so VC-03 — and watchdog Check Y, which runs it daily — reported the operator's
+2026-12-17 decision to send nothing automatically as a FAIL / "paused" WARN, i.e. it pushed
+someone to switch automatic sending back on. All five send gates now enroll ``non_empty``: the
+row must exist (a missing or blank gate is an invisible off-switch, still caught), and the
+VALUE is the operator's. Switching a send gate on is a FIXED high-capability-class External
+Send Gate decision (Seth), which a cutover check must never demand.
+``test_no_send_gate_is_forced_true`` pins it.
 
 Dark-daemon-bearer + dashboard-PIN enrollment (WS2 / config editor / subcontracts,
 operator directive 2026-07-12): three more Keychain secrets are now cutover-required
@@ -184,14 +195,16 @@ LABEL_PREFIX = "org.solutionsmith.its."
 # FIXED high-class External-Send-Gate event (Seth).
 # First-enabling a send path = remove its label here + load its plist.
 #
-# CURRENTLY EMPTY, and that is a STATEMENT, not an oversight. Every send lane has now
-# been deliberately activated by the operator — po-send, rfq-send and subcontract-send
-# all read `polling_enabled = true` in ITS_Config AND are loaded in launchd. po-send and
-# rfq-send sat in this set until 2026-08-10 while both halves of their activation had
-# already happened, so VC-02 reported a "send-gate violation" describing a state the
-# operator had chosen months earlier. A check that cries wolf about a deliberate decision
-# is how a check stops being read — the same failure that let the Track 6 archive sit
-# inert behind an unrun VC-03.
+# CURRENTLY EMPTY, and that is a STATEMENT, not an oversight. Every send daemon is meant
+# to be LOADED; whether it SENDS is its ITS_Config `polling_enabled` gate (read ITS_Config
+# for live state — operator decision 2026-12-17: nothing sends automatically, so those
+# gates are kept 'false'). A loaded daemon whose gate is false sends nothing and still
+# proves it is alive (send_poll_core writes its Check C marker on the gated-off path).
+# po-send and rfq-send sat in this set until 2026-08-10 while both halves of their
+# activation had already happened, so VC-02 reported a "send-gate violation" describing
+# a state the operator had chosen months earlier. A check that cries wolf about a
+# deliberate decision is how a check stops being read — the same failure that let the
+# Track 6 archive sit inert behind an unrun VC-03.
 #
 # The MECHANISM is retained in full: the moment a send daemon is meant to be dark again
 # (a new lane shipping pre-go-live, or one deliberately re-darkened), add its label back
@@ -245,6 +258,25 @@ WRANGLER_TIMEOUT_SECONDS = 180
 # design intent ("feeds the stale-heartbeat threshold (2 x Interval Seconds)",
 # blueprint references/daemon-health-schema.md).
 DAEMON_HEALTH_STALE_MULTIPLIER = 2.0
+
+# The five SEND pollers' ITS_Daemon_Health row -> the send gate that switches them.
+# A gated-off send poller writes NO heartbeat row (it touches only its Check C marker,
+# send_poll_core.poll_once), so with its gate off its row ages forever. VC-04 reports
+# such a row as "gated off", not as stale: since the operator decision of 2026-12-17
+# (no automatic send) that is the expected state, and calling it a fault pushes toward
+# switching sending back on. A send poller whose gate reads true is checked like any
+# other daemon. Declared here rather than imported, so this script never imports a
+# send module; tests/test_send_gate_posture.py pins it to the pollers' own DaemonConfig.
+SEND_POLLER_GATES: dict[str, tuple[str, str]] = {
+    "safety_reports.weekly_send_poll": (
+        "safety_reports.weekly_send.polling_enabled", "safety_reports"),
+    "progress_reports.progress_send_poll": (
+        "progress_reports.progress_send.polling_enabled", "progress_reports"),
+    "po_materials.po_send_poll": ("po_materials.po_send.polling_enabled", "po_materials"),
+    "po_materials.rfq_send_poll": ("po_materials.rfq_send.polling_enabled", "po_materials"),
+    "subcontracts.subcontract_send_poll": (
+        "subcontracts.subcontract_send.polling_enabled", "subcontracts"),
+}
 
 # Keychain service names, verified against live HEAD (shared/*, safety_reports/*,
 # progress_reports/*, field_ops/fieldops_sync.py, po_materials/*, subcontracts/*,
@@ -414,8 +446,12 @@ CONFIG_ROWS: tuple[ConfigRow, ...] = (
     ConfigRow("safety_reports.weekly_send.scheduled_send_local", "safety_reports", "non_empty"),
     ConfigRow("progress_reports.progress_send.scheduled_send_local", "progress_reports", "non_empty"),
     ConfigRow("safety_reports.portal_poll.polling_enabled", "safety_reports", "true"),
-    ConfigRow("safety_reports.weekly_send.polling_enabled", "safety_reports", "true"),
-    ConfigRow("progress_reports.progress_send.polling_enabled", "progress_reports", "true"),
+    # The safety + progress SEND gates: `non_empty`, NEVER 'true' (2026-12-18). Demanding
+    # 'true' made VC-03 / Check Y report the operator's no-automatic-send decision
+    # (2026-12-17) as a fault. Present-and-non-blank is the cutover fact; the value is a
+    # FIXED high-class External Send Gate decision (Seth). See the module docstring.
+    ConfigRow("safety_reports.weekly_send.polling_enabled", "safety_reports", "non_empty"),
+    ConfigRow("progress_reports.progress_send.polling_enabled", "progress_reports", "non_empty"),
     ConfigRow("progress_reports.intake_enabled", "safety_reports", "true"),
     ConfigRow("field_ops.fieldops_sync.sync_enabled", "field_ops", "true"),
     # The five per-stream sub-gates the master gate fans out to. Only the master was
@@ -729,16 +765,25 @@ def _check_daemon_health(opts: Options) -> CheckOutcome:
     Enabled=false rows are ignored — per the schema, Enabled marks "expected
     to write heartbeats" (report-filter metadata; the runtime gate is the
     ITS_Config row, which VC-03 covers).
+
+    A SEND poller whose send gate does not read ``true`` is noted as gated off,
+    not checked for age: it writes no heartbeat row while off (SEND_POLLER_GATES).
+    A gate that cannot be read is treated as on, so the row is age-checked — the
+    check never passes BECAUSE of a read failure.
     """
     rows = smartsheet_client.get_rows(sheet_ids.SHEET_DAEMON_HEALTH)
     now = datetime.now(UTC)
     problems: list[str] = []
+    gated_off: list[str] = []
     enabled_count = 0
     for row in rows:
         if not row.get("Enabled"):
             continue
         enabled_count += 1
         name = str(row.get("Daemon Name") or f"row {row.get('_row_id')}")
+        if name in SEND_POLLER_GATES and not _send_gate_reads_on(name):
+            gated_off.append(name)
+            continue
         heartbeat = _parse_heartbeat(row.get("Last Heartbeat"))
         if heartbeat is None:
             problems.append(f"{name}: no parseable Last Heartbeat")
@@ -757,16 +802,44 @@ def _check_daemon_health(opts: Options) -> CheckOutcome:
             passed=False,
             summary="ITS_Daemon_Health has zero Enabled rows — nothing is heartbeating.",
         )
+    off_note = (
+        f" {len(gated_off)} send poller(s) gated off, not age-checked: "
+        + ", ".join(sorted(gated_off)) + "."
+        if gated_off else ""
+    )
     if problems:
         return CheckOutcome(
             passed=False,
-            summary=f"{len(problems)} of {enabled_count} enabled daemon rows stale/unparseable.",
+            summary=f"{len(problems)} of {enabled_count} enabled daemon rows stale/unparseable."
+            + off_note,
             details="; ".join(problems),
         )
     return CheckOutcome(
         passed=True,
-        summary=f"all {enabled_count} enabled daemon-health rows fresh (< 2x interval).",
+        summary=f"all {enabled_count - len(gated_off)} enabled daemon-health rows fresh "
+        f"(< 2x interval).{off_note}",
     )
+
+
+#: The values send_poll_core._read_bool_setting treats as ON — mirrored, not imported.
+_GATE_ON_VALUES = frozenset({"true", "1", "yes", "on"})
+
+
+def _send_gate_reads_on(daemon_name: str) -> bool:
+    """Whether the send poller would run its send cycle, by the poller's own rule.
+
+    A missing or blank row is OFF, as it is for the poller (VC-03 reports that row
+    separately). A gate that cannot be READ counts as on, so the row is age-checked:
+    a config outage can make VC-04 stricter, never quieter.
+    """
+    key, workstream = SEND_POLLER_GATES[daemon_name]
+    try:
+        value = smartsheet_client.get_setting(key, workstream=workstream)
+    except SmartsheetNotFoundError:
+        return False  # no row: the poller falls back to its default, False
+    except Exception:  # noqa: BLE001 — any read failure must fall to the stricter branch
+        return True
+    return isinstance(value, str) and value.strip().lower() in _GATE_ON_VALUES
 
 
 # ---- VC-05 review-queue ---------------------------------------------------

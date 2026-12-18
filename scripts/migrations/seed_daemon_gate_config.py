@@ -26,7 +26,7 @@ What it seeds (Setting / Workstream / Value) — the 2026-07-13 storm batch:
     safety_reports.photo_screen.clamav_enabled        / safety_reports   / false
     safety_reports.compile_now_poll.polling_enabled   / safety_reports   / true
     progress_reports.compile_now_poll.polling_enabled / progress_reports / true
-    progress_reports.progress_send.polling_enabled    / progress_reports / true
+    progress_reports.progress_send.polling_enabled    / progress_reports / false  (see below)
     progress_reports.progress_send.scheduled_send_local / progress_reports / MON 07:00
 
 — and the 2026-07-23 rehearsal batch (values from the pre-wipe dump; every GATE row
@@ -52,6 +52,16 @@ sandbox scan):
     field_ops.fieldops_sync.incidents_enabled         / field_ops        / false
     field_ops.fieldops_sync.receipts_enabled          / field_ops        / false
     field_ops.fieldops_sync.archive_enabled           / field_ops        / false
+
+The progress send gate seeded 'true' until 2026-12-18 — the only send-dispatch gate any
+seeder ever wrote 'true', so a tenant rebuild silently re-armed automatic progress sending
+(and the blank-value repair below turned a blanked row back ON). It now seeds 'false' like
+every other send gate: the operator decided on 2026-12-17 that ITS sends nothing
+automatically, and switching a send gate on is a FIXED high-capability-class External Send
+Gate decision for Seth (§44) — never a seeder's side effect. 'false' is also the code
+default (progress_send_poll.DEFAULT_POLLING_ENABLED), so seeding it changes no behavior.
+`tests/test_send_gate_posture.py` (`test_every_send_gate_seed_is_false`) keeps every send-gate seed
+across every seeder at 'false'.
 
 Blank-value repair: a row that EXISTS with an empty Value is a half-written
 misconfiguration (seen live: seed_config_actuator_config mirrored the po_materials
@@ -131,13 +141,15 @@ CONFIG_ROWS: list[dict[str, Any]] = [
     {
         "Setting": "progress_reports.progress_send.polling_enabled",
         "Workstream": "progress_reports",
-        "Value": "true",
+        "Value": "false",
         "Description": (
             "Runtime gate for the progress send-dispatch poller "
             "(progress_reports/progress_send_poll.py): 'true' polls WPR_human_review for "
             "approved rows (Send Now / Approve for Scheduled Send, F22-verified) and "
-            "dispatches progress_send.send_one_row; 'false' pauses dispatch (approved rows "
-            "wait, nothing sends). " + _SEEDED_NOTE
+            "dispatches progress_send.send_one_row automatically; 'false' means the poller "
+            "sends nothing (approved rows wait). Turning ON activates an automatic send "
+            "path: §44 high-class, escalate to Seth. Seeds 'false' like every send gate. "
+            + _SEEDED_NOTE
         ),
     },
     {
