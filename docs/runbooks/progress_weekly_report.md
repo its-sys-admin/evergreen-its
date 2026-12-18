@@ -67,7 +67,9 @@ report was compiled and nothing will be sent. The system cannot tell "crew demob
 
 1. **The job really was idle** (demobilized, weather shutdown, not yet mobilized) — leave the row
    HELD, or write a short note in `Email Body` and set `Send Status` back to `PENDING` if the
-   client expects a no-activity note. It will then send on the normal approval path.
+   client expects a no-activity note. Once a human approves it, it goes out on the next
+   progress-send cycle while `progress_reports.progress_send.polling_enabled` is on; with
+   automatic sending off (operator decision 2026-12-17) Seth sends it by hand.
 2. **The crew forgot to file** — get the daily reports filed, then tick **Compile Now** on the week
    sheet. A new review row appears with a real report.
 3. **The job should not be reporting at all** — set the job's `Active` to Inactive in

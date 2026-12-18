@@ -156,8 +156,10 @@ Ref: `cutover_checklist.md` + `production_rollback.md`. Gated by the Jul-31 go/n
 - [ ] CL-20 real PM accounts (`portal_admin add-user`), after CL-21 if PBKDF2 was needed.
 - [ ] **Send paths LAST (CL-24 → CL-28, safest-first order):** CL-24 daemon-health, CL-25 review-queue,
   CL-26 alerting, CL-27 Healthchecks.io heartbeat — all `verify_cutover --only <check>` PASS. Then **CL-28 fail-closed
-  send smoke**: a member-approved review row DISPATCHES, a non-member-approved row is BLOCKED +
-  `approval_unverified` lands in ITS_Errors (proves F22 against prod identities BEFORE real recipients).
+  send smoke**: a member-approved review row SENDS, a non-member-approved row is BLOCKED +
+  `approval_unverified` lands in ITS_Errors (proves F22 against prod identities BEFORE real recipients;
+  with the send gates off — operator decision 2026-12-17 — run both rows by hand with
+  `python -m <lane>_send <row_id>`, Seth-only, per `docs/runbooks/safety_weekly_send.md`).
 - [ ] **CL-29 real-recipient wiring** (Teala-coordinated) — ITS_Active_Jobs contact + CC columns carry
   production recipients; zero `evergreenmirror.com`, zero blanks on active rows.
 - [ ] **CL-30 THE GATE** — `python -m scripts.verify_cutover` (full run, NO flags) exits **0** on the
@@ -170,8 +172,9 @@ Ref: `aug7_delivery_runbook.md`. Thu Aug 6 = T-1 buffer (no build work). HARD CO
   shutdown after portal_poll quiets.
 - [ ] On-site: the **7 ordered install gates** (do not demo past a red gate) — power/placement, network
   (outbound 443), boot+login → `launchctl list | grep -c solutionsmith` matches the must-load count (the
-  shipped plist set minus `DARK_UNLOADED_LABELS`, which is EMPTY as of 2026-08-10 — every send lane is
-  activated; VC-02 derives the count, so read it from there rather than from prose), Tailscale reverse
+  shipped plist set minus `DARK_UNLOADED_LABELS`, which is EMPTY as of 2026-08-10 — every send poller
+  loads, and each dispatches only while its send gate is on (operator decision 2026-12-17:
+  automatic sending is off); VC-02 derives the count, so read it from there rather than from prose), Tailscale reverse
   access over hotspot, clear MAINTENANCE→ACTIVE, `verify_cutover` re-run on-site (exit 0, paste to log),
   fresh Check-C markers.
 - [ ] Demo (~40 min, mind the Friday-14:00 `weekly_generate` rule — narrate it live or pre-empt via

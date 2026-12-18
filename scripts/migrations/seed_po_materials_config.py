@@ -118,9 +118,12 @@ CONFIG_ROWS: list[dict[str, Any]] = [
             "Gate for the PO SEND poller (po_send_poll, S5b): dispatch approved "
             "PO_Pending_Review rows (Send Now / Approve for Scheduled Send) to the "
             "VENDOR from procurement@, after the F22 approval gate against the ITS — "
-            "Purchase Orders workspace (§46/D11). Ships FALSE (dark) — the External "
-            "Send Gate: NO vendor email fires until this is flipped. Flip to 'true' "
-            "ONLY after (a) the po_send partial live smoke passed on the mirror, (b) "
+            "Purchase Orders workspace (§46/D11). Seeds FALSE — this switches AUTOMATIC "
+            "sending only: while false the poller emails no vendor, and an approved row goes "
+            "out only when Seth sends it by hand (python -m po_materials.po_send <row_id>). "
+            "Turning it 'true' is a FIXED high-capability-class External-Send-Gate decision "
+            "for Seth (§44; operator decision 2026-12-17: no automatic sending), taken ONLY "
+            "after (a) the po_send partial live smoke passed on the mirror, (b) "
             "procurement@ exists on the tenant, and (c) the PO approvers are shared "
             "into the ITS — Purchase Orders workspace (an empty share list fails "
             "closed — all sends HELD). Independent of the po_poll gates."
@@ -132,9 +135,11 @@ CONFIG_ROWS: list[dict[str, Any]] = [
         "Value": "MON 07:00",
         "Description": (
             "The weekly scheduled-send window (local Pacific) for PO rows approved via "
-            "'Approve for Scheduled Send'. 'Send Now' dispatches immediately, out-of-band "
-            "of this window. Format 'DDD HH:MM' (e.g. 'MON 07:00'). Read at runtime by "
-            "po_send_poll."
+            "'Approve for Scheduled Send'. 'Send Now' dispatches at the next poll, out-of-band "
+            "of this window. Both apply only while po_materials.po_send.polling_enabled is "
+            "true; with it false nothing dispatches on its own and an approved row goes out "
+            "only when Seth sends it by hand (python -m po_materials.po_send <row_id>). Format "
+            "'DDD HH:MM' (e.g. 'MON 07:00'). Read at runtime by po_send_poll."
         ),
     },
     {

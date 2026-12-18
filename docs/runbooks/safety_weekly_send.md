@@ -88,8 +88,11 @@ original is still open — §3.1 record-state idempotency, not a push-dedup wind
 
 **This is a low-class, documented Tier-2 repair (a data fix):** open `ITS_Active_Jobs`, find the
 row for that Job ID, fill/fix the **Safety Reports Contact Email** cell, then clear the HELD on
-the WSR row (set `Send Status` back to `PENDING` and re-check the approval checkbox) so the next
-poll cycle re-dispatches, and resolve the Review-Queue row. If the Job ID is *unknown* on
+the WSR row (set `Send Status` back to `PENDING` and re-check the approval checkbox), and resolve
+the Review-Queue row. The next poll cycle re-dispatches the row only while
+`safety_reports.weekly_send.polling_enabled` is on (read ITS_Config); with automatic sending off
+(operator decision 2026-12-17) it waits for Seth to send it by hand — see "Sending a row by hand"
+in this runbook. If the Job ID is *unknown* on
 `ITS_Active_Jobs` (no such row) → that is a routing/sync question, **escalate to Seth**.
 
 ## Sending a row by hand — `python -m <lane>_send <row_id>` (all five send lanes)

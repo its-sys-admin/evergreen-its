@@ -81,8 +81,12 @@ key is refused.
 Re-type the exact setting name / credential key. (Class B/C only.)
 
 **"send-poller activation requires attesting the go-live preconditions are met"** — you turned a
-send-poller gate ON without checking the attestation box. Review the surfaced go-live preconditions;
-activating `po_send` (the vendor External Send Gate) is high blast radius — if unsure, **escalate to Seth**.
+send-poller gate ON without checking the attestation box. For a send-dispatch gate (any
+`*_send.polling_enabled`), **stop — do not attest and retry:** turning one on re-enables automatic
+external sending, a FIXED high-capability-class External-Send-Gate decision (operator decision
+2026-12-17: automatic sending is off) → **escalate to Seth**, never a Tier-2 action. For any other
+gated row (a generation gate such as `po_poll.*`), review the surfaced go-live preconditions; if any
+is unmet or you are unsure, **escalate to Seth**.
 
 **"Worker secret set but Keychain mirror … write failed"** — the `wrangler secret put` succeeded but the
 Keychain mirror didn't. **Tier-2/Seth:** rotate the mirror (`ITS_PORTAL_*_TOKEN`) manually to the SAME
@@ -97,6 +101,7 @@ PIN). Wait 60s. A CRITICAL `config_pin_lockout` paged → if you didn't cause it
 ## Boundary (escalate to the Developer-Operator, Seth)
 
 Provisioning/rotating the PIN itself · the **Box refresh-token quiesce flow** (interactive OAuth, §44
-high-class) · activating a **send-poller** (External Send Gate) when preconditions are uncertain ·
+high-class) · activating a **send-dispatch gate** (any `*_send.polling_enabled` — External Send Gate)
+always, or any other **send-poller** gate when preconditions are uncertain ·
 editing `system.state` to PAUSED/MAINTENANCE with wide blast radius · any code change. These are FIXED
 high-capability classes (Op Stds §44).

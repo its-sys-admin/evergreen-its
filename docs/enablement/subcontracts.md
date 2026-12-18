@@ -41,11 +41,15 @@ files, and ITS never invents contract language.
 4. **Sign & execute** — because this is a wet-signature document, the executed contract is handled
    outside ITS; when both parties have signed, the operator marks the ledger row **`executed`**.
 
-> **Sending ships dark.** ITS **generates, files, and stages** subcontract packages for review, and the
-> automated send half (SC-S4) is now built — it emails the package to the subcontractor after a human
-> approves the review row (send approval is by workspace membership, §46). The send lane **ships dark**:
-> it does nothing until the operator flips its `subcontracts.subcontract_send.polling_enabled` gate. Until
-> that gate is on, delivering the package remains a manual step.
+> **Sending is switched by its send gate.** ITS **generates, files, and stages** subcontract packages for
+> review, and the send half (SC-S4) is built: it emails the package to the subcontractor after a human
+> approves the review row (send approval is by workspace membership, §46). Whether it does so
+> automatically is set by the `subcontracts.subcontract_send.polling_enabled` gate in ITS_Config. Turning
+> that gate on is a FIXED high-class External-Send-Gate decision for Seth, not a routine go-live flip
+> (operator decision 2026-12-17: automatic sending is off; read ITS_Config for the current value). While
+> the gate is off, Seth sends an approved package by hand
+> (`python -m subcontracts.subcontract_send <row_id>`; see `docs/runbooks/safety_weekly_send.md`,
+> "Sending a row by hand").
 
 ## What ITS adds over the manual process
 

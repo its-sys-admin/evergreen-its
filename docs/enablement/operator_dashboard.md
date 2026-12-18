@@ -117,11 +117,12 @@ ceremony**: you **re-enter your PIN** *and* **type the exact name of the setting
 must match, or nothing happens. This is a deliberate anti-fat-finger step for changes that affect trust
 or identity.
 
-> **Turning a send worker ON for the first time** (a "dark → live" activation) is **not something the
-> dashboard applies for you.** A `false → true` edit on a send-poller gate is **routed to the escalate
-> path — surfaced to Seth, never applied here** — because a first activation carries go-live preconditions
-> and, for the **vendor send gate**, the permanent **External Send Gate**, a fixed high-capability action
-> that belongs to Seth. **Pausing** any worker (turning a gate off) is always a plain operator action.
+> **Turning a send worker ON**, for the first time or again after it was paused, is **not something
+> the dashboard applies for you.** Any `false → true` edit on a send-poller gate is **routed to the
+> escalate path — surfaced to Seth, never applied here** — because activation carries go-live
+> preconditions and every send gate opens an external send path. That is **External Send Gate**
+> territory, a fixed high-capability action that belongs to Seth. **Pausing** any worker (turning a
+> gate off) is always a plain operator action.
 > (One privileged non-send gate — the code-deploy actuator — instead self-applies after the elevated
 > ceremony *plus* an explicit "go-live preconditions met" attestation; the send gates never do.)
 
@@ -192,11 +193,11 @@ Every applied change, every denial, and every secret rotation writes a durable a
 | **"too many failed attempts — locked out"** | Wait 60 seconds and retry with the correct PIN. If you did **not** cause it, treat the CRITICAL as a possible attack and **escalate to Seth**. |
 | **"origin … is not allowed"** | The browser's address isn't allowlisted — set the exact Tailscale origin and restart the app (Tier-2). A stranger hitting this is the control working. |
 | **"… is not an editable key"** | The setting is intentionally read-only, or has no seeded row. Seeding a missing row is Seth's. |
-| A **send-worker activation** is blocked/escalated | By design — first dark→live activation and the send gate are Seth's. Pausing is always available to you. |
+| A **send-worker activation** is blocked/escalated | By design: turning any send gate on, whether a first activation or re-enabling a paused one, is Seth's. Pausing is always available to you. |
 | **"rejected: must be …"** | A validator caught a bad value; nothing was written. Fix the value to match the stated rule and retry (Tier-2). |
 | **"write failed …"** | Usually the Smartsheet circuit breaker is open — check the breaker panel; once it closes, retry. A persistent token error is high-class → Seth. |
 
-**Always to Seth:** provisioning or rotating the PIN, any first send-worker activation, editing a Class-B
+**Always to Seth:** provisioning or rotating the PIN, turning any send worker on (first time or again), editing a Class-B
 setting you're unsure about, seeding a missing config row, and anything touching code or secrets. These
 are the fixed "call the developer" categories (Op Stds §44).
 

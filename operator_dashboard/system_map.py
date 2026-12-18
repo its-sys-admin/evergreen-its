@@ -219,9 +219,10 @@ NODES: tuple[MapNode, ...] = (
     ),
     MapNode(
         id="weekly_send", label="weekly send", kind="daemon", lane="send", band="safety",
-        blurb="The send half for safety: a 15-min poll dispatches each APPROVED row through the "
-              "shared send engine — recipients resolved at send time, approver verified against "
-              "the workspace share list (F22). This process contains zero AI.",
+        blurb="The send half for safety: while its send gate is on, a 15-min poll dispatches each "
+              "APPROVED row through the shared send engine — recipients resolved at send time, "
+              "approver verified against the workspace share list (F22); with it off, the "
+              "developer sends approved rows by hand. This process contains zero AI.",
         error_scripts=("safety_reports.weekly_send_poll", "safety_reports.weekly_send"),
         launchd_label="org.solutionsmith.its.weekly-send", heartbeat_stem="weekly_send",
         config_gate="safety_reports.weekly_send.polling_enabled",

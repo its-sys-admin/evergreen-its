@@ -89,7 +89,9 @@ COLUMN_SCHEMA: list[dict[str, Any]] = [
                     "F22 gate verifies that actor is on the ITS — Purchase Orders share list (§46) "
                     "before dispatch."},
     {"title": "Send Now", "type": "CHECKBOX",
-     "description": "Approve + dispatch immediately (out-of-band of the scheduled send window)."},
+     "description": "Approve + dispatch at the next poll (out-of-band of the scheduled send "
+                    "window) — only while po_materials.rfq_send.polling_enabled is on; with it "
+                    "off, the row goes out only when sent by hand."},
     {"title": "Approved By", "type": "CONTACT_LIST",
      "description": "Auto-stamped approver identity (the send daemon records the cell-history actor "
                     "of the approve flip)."},

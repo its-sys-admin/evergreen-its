@@ -425,14 +425,18 @@ transient Graph/Box error.
 > **NOT live-verified.** Transport stays on Graph (the Resend-vs-Graph decision is
 > separate). Scheduled cadence (`Approve for Scheduled Send`) is the
 > `safety_reports.weekly_send.scheduled_send_local` ITS_Config window (default
-> `MON 07:00`, Pacific, DST-aware). `Send Now` fires on the next poll cycle.
+> `MON 07:00`, Pacific, DST-aware). `Send Now` fires on the next poll cycle **only while
+> `safety_reports.weekly_send.polling_enabled` is on**. With it off (operator decision 2026-12-17:
+> automatic sending is off), an approved row is sent only by hand with
+> `python -m safety_reports.weekly_send <row_id>` (see `docs/runbooks/safety_weekly_send.md`,
+> "Sending a row by hand").
 
 ### §43 Successor-Operator remediation runbook
 
 | Symptom | Likely cause | Low-class repair |
 |---|---|---|
-| A WSR row stays PENDING after approval | `Approve for Scheduled Send` is checked but it's not yet the Monday-07:00 window | Expected — it sends at the next Monday ≥07:00 Pacific cycle. For immediate send, check `Send Now` instead. |
-| WSR row went **HELD** | No Compiled PDF, or the job's safety-reports contact (TO) is empty/unknown | The Notes cell carries the reason. Missing PDF → check `Compile Now` on the week sheet's Rollup row to recompile. Empty TO → set the Safety Reports Contact on the job in `ITS_Active_Jobs`, then re-check `Send Now`. |
+| A WSR row stays PENDING after approval | Either the send gate `safety_reports.weekly_send.polling_enabled` is off (then no approved row is sent automatically; operator decision 2026-12-17: automatic sending is off), or `Approve for Scheduled Send` is checked and it's not yet the Monday-07:00 window | Read the gate in ITS_Config first. Gate off → expected: the row is sent only by hand (`python -m safety_reports.weekly_send <row_id>`, Seth; see `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand"). Never turn the gate on yourself (External Send Gate = Seth). Gate on → it sends at the next Monday ≥07:00 Pacific cycle; for immediate send, check `Send Now` instead. |
+| WSR row went **HELD** | No Compiled PDF, or the job's safety-reports contact (TO) is empty/unknown | The Notes cell carries the reason. Missing PDF → check `Compile Now` on the week sheet's Rollup row to recompile. Empty TO → set the Safety Reports Contact on the job in `ITS_Active_Jobs`, then set `Send Status` back to `PENDING` and re-check `Send Now` (see `docs/runbooks/safety_weekly_send.md`). The row re-dispatches on the next cycle only while the send gate is on; with it off, Seth sends it by hand. |
 | `approval_unverified` CRITICAL/WARN | The approve checkbox was flipped by an actor who is NOT a member of the ITS — Safety Portal workspace (CRITICAL), the workspace has no individual members (CRITICAL), or a benign un-approve race (WARN) | UNAUTHORIZED/EMPTY → **escalate to Seth** (send-gate = high-class; authorizing == being shared on the workspace, an owner access decision — do NOT change workspace sharing yourself). Benign race → no action. |
 | `weekly_send.graph_auth_failed` CRITICAL | Graph send credentials rejected | **Escalate to Seth** (secrets/auth = high-class). |
 | `weekly_send.retries_exhausted` CRITICAL | A row hit MAX_SEND_RETRIES on transient Graph errors | Investigate the `[LAST_SEND_ERROR: …]` Notes tag; if transient is resolved, clear the `[SEND_RETRY_COUNT: N]` tag (low-class) to re-arm, else **escalate to Seth**. |

@@ -18,7 +18,8 @@ successor-operator runbooks in [`../runbooks/`](../runbooks/) (the fix-it side).
 
 A field PM **submits** a safety report in the portal → ITS **files** it as a PDF in Box → every
 Friday ITS **compiles** each job's week into one packet and stages it for you → you **review and
-approve** → ITS **emails** the approved packet to the customer. Nothing is emailed until you
+approve** → the approved packet is **emailed** to the customer: automatically while the safety
+send gate is on, otherwise when Seth sends it by hand (see Step 5). Nothing is emailed until you
 approve it.
 
 ## Step 1 — The field submits a report
@@ -68,15 +69,21 @@ inbox. Open the **`WSR_human_review`** sheet and, for each PENDING row:
 1. **Read the packet** (the attached PDF) and the **Email Body**. Edit the body if you want — what
    you leave there is exactly what the customer receives.
 2. **Approve it** by checking one of:
-   - **Send Now** — send on the next cycle (within ~15 minutes), or
-   - **Approve for Scheduled Send** — hold and send in the Monday-morning window.
+   - **Send Now** — send on the next cycle (within ~15 minutes) while automatic sending is on
+     (see Step 5), or
+   - **Approve for Scheduled Send** — hold and send in the Monday-morning window (same condition).
 3. ITS records **who** approved and **when**.
 
 If a row shouldn't go out, just leave it unchecked — it stays PENDING and nothing happens.
 
 ## Step 5 — ITS sends the approved packet
 
-The **safety send** worker (a *separate* program with no AI in it) picks up each approved row and:
+The **safety send** program (a *separate* program with no AI in it) handles each approved row.
+Whether it does so on its own is set by the lane's **send gate**,
+`safety_reports.weekly_send.polling_enabled` in ITS_Config: with the gate on, the send worker
+picks the row up on its next cycle; with it off, the approved row waits until Seth sends it by
+hand (`docs/runbooks/safety_weekly_send.md`, "Sending a row by hand"). Operator decision
+2026-12-17: automatic sending is off; read ITS_Config for the current value. Either way, the send:
 
 - **looks up the recipients fresh** from the job's row in `ITS_Active_Jobs` — the email goes
   **TO** the job's Safety Reports contact and **CC** its listed CCs (the recipients are read at
@@ -112,9 +119,10 @@ for you to fix) rather than sent to the wrong place or sent blank. A temporary e
 ## If something looks stuck
 
 - **A packet is PENDING and you didn't approve it** — that's correct; it's waiting for you.
-- **You approved it but Send Status is HELD** — the recipient or the PDF is missing; fix the job's
-  contact in `ITS_Active_Jobs` (or check the packet) and it will send on the next cycle. The
-  runbook `docs/runbooks/safety_weekly_send.md` has the step-by-step.
+- **You approved it but Send Status is HELD** — the recipient or the PDF is missing. Fix the job's
+  contact in `ITS_Active_Jobs` (or check the packet), then re-arm the row as the runbook
+  `docs/runbooks/safety_weekly_send.md` describes. It then goes out on the next cycle if automatic
+  sending is on, or when Seth sends it by hand if it is off.
 - **A photo was refused** — look in `ITS_Review_Queue` for the flagged item; the runbook
   `docs/runbooks/safety_photo_path.md` covers it.
 - **Anything you're unsure about** goes to Seth — sending, credentials, and policy are always his.

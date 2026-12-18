@@ -79,8 +79,11 @@ LIVE from `ITS_Vendors` at each dispatch — the display columns are never used.
    - **Row exists but Contact Email blank** → fill the **Contact Email** cell with the correct
      vendor address.
 3. Re-send by clearing the hold: set the row's **Send Status** back to `PENDING` and re-check
-   the driving approval checkbox. The next poll cycle re-dispatches (the poller skips HELD
-   rows, so the hold must be cleared).
+   the driving approval checkbox. The next poll cycle re-dispatches it only while
+   `po_materials.rfq_send.polling_enabled` is on (the poller skips HELD rows, so the hold must be
+   cleared either way); with automatic sending off (operator decision 2026-12-17) the re-approved
+   row waits for Seth to send it by hand — see
+   [`safety_weekly_send.md` → "Sending a row by hand"](safety_weekly_send.md).
 4. Confirm the send: the row flips to `SENT` with a `Sent At` stamp.
 
 ## Symptom B — an RFQ row stuck HELD `held_missing_envelope` (numberless RFQ)
@@ -100,7 +103,8 @@ the sender HELDs rather than mail a numberless RFQ.
    `rfq_id=<n>` prefix + the `vendor_key=` tag). The reviewer normally never edits Notes —
    this is a targeted repair of a machine tag, not the approval columns. *Alternative:* cancel
    the RFQ in the portal and re-generate it (a fresh generate re-seeds Notes).
-3. Re-send: Send Status → `PENDING`, re-check the approval checkbox.
+3. Re-arm the row: Send Status → `PENDING`, re-check the approval checkbox — it then goes out as in
+   Symptom A step 3 (next poll cycle only while the send gate is on; otherwise Seth sends it by hand).
 
 ### Escalate-to-Seth condition
 
@@ -142,7 +146,8 @@ is blocked. This is correct, not a bug.
 
 1. In the Smartsheet UI, share each intended procurement approver **individually** into the
    **`ITS — Purchase Orders`** workspace (the same share list that authorizes PO sends).
-2. Sends dispatch on the next cycle.
+2. Approved rows then dispatch on the next cycle while the send gate is on; with automatic sending
+   off (operator decision 2026-12-17) Seth sends them by hand.
 
 If you lack workspace-share rights, or are unsure who the approvers should be → **escalate to
 Seth** (who-may-approve is a Send-Gate posture question).
@@ -160,7 +165,8 @@ creates the review row. A blank "Compiled PDF" cell → nothing to attach → HE
 2. If the Box link is simply missing from the row, restore it in the "Compiled PDF" cell from
    the Box file URL; if the PDF itself was never filed, re-generate the RFQ in the portal (a
    fresh generate re-files the PDF + re-seeds the link).
-3. Re-send: Send Status → `PENDING`, re-check the approval checkbox.
+3. Re-arm the row: Send Status → `PENDING`, re-check the approval checkbox — it then goes out as in
+   Symptom A step 3 (next poll cycle only while the send gate is on; otherwise Seth sends it by hand).
 
 ## Note — the RFQ arrived to the vendor WITHOUT the quote form (PDF-only)
 

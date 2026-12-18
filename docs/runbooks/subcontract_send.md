@@ -43,10 +43,12 @@ external recipient), never the display columns. The email attaches ONE combined
 
 > **The External Send Gate boundary — non-negotiable.** The Successor-Operator **NEVER**
 > bypasses the F22 gate, **NEVER** edits the approval columns (`Send Now` / `Approve for
-> Scheduled Send` / `Approved By` / `Approved At`), and **NEVER** enables a send path without the
-> fail-closed smoke (`smoke_test_subcontract_send.py`) + the live e2e. To re-send a HELD row the
-> operator fixes the *underlying data* (a subcontractor email, a Notes tag) and re-approves the
-> row through the normal checkbox flow — the operator never marks a row SENT or forces a send.
+> Scheduled Send` / `Approved By` / `Approved At`), and **NEVER** enables a send path —
+> turning the send gate on is a FIXED high-class decision for Seth alone, who requires the
+> fail-closed smoke (`smoke_test_subcontract_send.py`) + the live e2e first. To re-send a HELD row
+> the operator fixes the *underlying data* (a subcontractor email, a Notes tag) and re-approves
+> the row through the normal checkbox flow; the poller dispatches it only while the send gate is
+> on, otherwise Seth sends it by hand — the operator never marks a row SENT or forces a send.
 
 ## A subcontract row is HELD
 
@@ -56,8 +58,11 @@ never by forcing the send.
 
 - **`held_no_recipient`** — the Sub Key (the review row's "Job ID" slot) is unknown in
   `ITS_Subcontractors`, or that subcontractor's `Contact Email` is blank. **Tier-2:** open
-  `ITS_Subcontractors`, find the Sub Key, fill/fix the `Contact Email`, then re-check the
-  approval box. The recipient resolves LIVE at the next dispatch. If the Sub Key itself is wrong
+  `ITS_Subcontractors`, find the Sub Key, fill/fix the `Contact Email`, then set `Send Status`
+  back to `PENDING` and re-check the approval box. The recipient resolves LIVE at the next
+  dispatch — the next poll cycle while `subcontracts.subcontract_send.polling_enabled` is on,
+  otherwise when Seth sends the row by hand (operator decision 2026-12-17: automatic sending is
+  off). If the Sub Key itself is wrong
   on the review row → **escalate to Seth** (the row's Notes/protocol slot is a generation-side
   defect, not a data typo).
 - **`held_missing_envelope`** — the review row's Notes lost its `sc_number=` tag, so the sender
@@ -81,8 +86,11 @@ never by forcing the send.
   `scripts/launchd/install.sh status org.solutionsmith.its.subcontract-send`.
 - **The send gate is `subcontracts.subcontract_send.polling_enabled` (Workstream
   `subcontracts`), seeded `false` at merge — read ITS_Config, never this runbook, for the
-  CURRENT value.** While the row reads `false` no subcontractor email can fire; while it
-  reads `true` a human-approved review row dispatches on the next 15-minute cycle. A missing
+  CURRENT value.** While the row reads `false` the poller dispatches nothing — an approved row
+  goes out only when Seth sends it by hand (`python -m subcontracts.subcontract_send <row_id>`;
+  see [`safety_weekly_send.md` → "Sending a row by hand"](safety_weekly_send.md)); while it
+  reads `true` a human-approved review row dispatches on the next 15-minute cycle. Operator
+  decision 2026-12-17: automatic sending is off. A missing
   or malformed row fails SAFE — `subcontract_send_poll.py` `DEFAULT_POLLING_ENABLED` is
   `False`. Flipping it either way is a **FIXED high-capability-class External-Send-Gate
   decision → escalate to Seth**. **Read the gate row's ITS_Config Description before any flip**

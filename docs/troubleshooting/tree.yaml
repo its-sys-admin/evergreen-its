@@ -212,7 +212,7 @@ workflows:
           sheets: [WSR_human_review, ITS_Active_Jobs]
           config_gates: [safety_reports.weekly_send.polling_enabled]
         healthy_signals:
-          - An approved row (Send Now / Approve for Scheduled Send) is sent; Sent At + Send Status are stamped.
+          - An approved row (Send Now / Approve for Scheduled Send) is sent — by weekly-send while safety_reports.weekly_send.polling_enabled is on, otherwise by Seth by hand (`python -m safety_reports.weekly_send <row_id>`) — and Sent At + Send Status are stamped. Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
         failure_modes:
           - id: send_held_no_recipient
             symptom: An approved packet is not sent; Send Status shows a HELD reason.
@@ -221,7 +221,7 @@ workflows:
               - Dashboard / the WSR row → read the Send Status. Recipients resolve at send time from ITS_Active_Jobs.
               - held_no_recipient → the job's safety-reports contact is empty; held_missing_pdf → the compiled packet is absent; held_missing_envelope → addressing metadata is missing.
             resolutions:
-              - Fix the job's contact in ITS_Active_Jobs (held_no_recipient), re-compile the week (held_missing_pdf), or supply the missing envelope field, then re-approve. HELD is an operator-actionable stop, never a silent drop.
+              - Fix the job's contact in ITS_Active_Jobs (held_no_recipient), re-compile the week (held_missing_pdf), or supply the missing envelope field, then set Send Status back to PENDING and re-approve. weekly-send re-sends the row only while its send gate is on; otherwise it waits for Seth to send it by hand (operator decision 2026-12-17 — automatic sending is off). HELD is an operator-actionable stop, never a silent drop.
             class: daniel_solo
             runbook: docs/runbooks/safety_weekly_send.md
             watchdog_check: _check_stale_held_rows
@@ -331,7 +331,7 @@ workflows:
           sheets: [WPR_human_review, ITS_Active_Jobs_Progress]
           config_gates: [progress_reports.progress_send.polling_enabled]
         healthy_signals:
-          - An approved WPR row is sent; recipients resolve only from ITS_Active_Jobs_Progress (never safety's set).
+          - An approved WPR row is sent — by progress-send while progress_reports.progress_send.polling_enabled is on, otherwise by Seth by hand — and recipients resolve only from ITS_Active_Jobs_Progress (never safety's set). Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
         failure_modes:
           - id: progress_send_blocked
             symptom: An approved progress packet is not sent (HELD or blocked).
@@ -762,7 +762,7 @@ workflows:
           sheets: [PO_Pending_Review, ITS_Vendors]
           config_gates: [po_materials.po_send.polling_enabled]
         healthy_signals:
-          - An approved PO_Pending_Review row is sent from procurement@; recipients resolve from ITS_Vendors.
+          - An approved PO_Pending_Review row is sent from procurement@ — by po-send while po_materials.po_send.polling_enabled is on, otherwise by Seth by hand; recipients resolve from ITS_Vendors. Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
         failure_modes:
           - id: po_send_blocked
             symptom: An approved PO is not sent.
@@ -771,7 +771,7 @@ workflows:
               - Is po-send loaded and its gate on? (The gate defaults false so a missing row fails safe.)
               - Is the ITS — Purchase Orders workspace share list (the §46 approver set) non-empty?
             resolutions:
-              - Load/flip the gate if sending is intended; re-share approvers. Auth changes → confirm with Seth.
+              - Gate off is not a fault — operator decision 2026-12-17 turned automatic sending off, so an approved row waits for Seth to send it by hand. Turning the gate on (and loading po-send if it is unloaded) is a FIXED External-Send-Gate decision for Seth only. Re-share approvers if the share list is empty; auth changes → confirm with Seth.
             class: seth_coresolve
             runbook: docs/runbooks/po_send.md
       - id: rfq_send
@@ -781,7 +781,7 @@ workflows:
           sheets: [RFQ_Pending_Review, ITS_Vendors]
           config_gates: [po_materials.rfq_send.polling_enabled]
         healthy_signals:
-          - An approved RFQ_Pending_Review row is sent from procurement@ with TWO attachments — the price-free RFQ PDF + the fillable xlsx quote form; the recipient resolves from ITS_Vendors by Vendor Key. Tagged po_materials_rfq so po-send / subcontract-send can never dispatch it.
+          - An approved RFQ_Pending_Review row is sent from procurement@ (by rfq-send while po_materials.rfq_send.polling_enabled is on, otherwise by Seth by hand) with TWO attachments — the price-free RFQ PDF + the fillable xlsx quote form; the recipient resolves from ITS_Vendors by Vendor Key. Tagged po_materials_rfq so po-send / subcontract-send can never dispatch it. Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
         failure_modes:
           - id: rfq_send_blocked
             symptom: An approved RFQ is not sent.
@@ -848,7 +848,7 @@ workflows:
           sheets: [Subcontract_Pending_Review]
           config_gates: [subcontracts.subcontract_send.polling_enabled]
         healthy_signals:
-          - An approved subcontract package is sent through the shared send lane; recipients resolve from ITS_Subcontractors.
+          - An approved subcontract package is sent through the shared send lane (by subcontract-send while subcontracts.subcontract_send.polling_enabled is on, otherwise by Seth by hand); recipients resolve from ITS_Subcontractors. Operator decision 2026-12-17 — automatic sending is off, so an approved package waiting for a hand send is not a fault.
         failure_modes:
           - id: sub_send_blocked
             symptom: An approved subcontract package is not sent.
@@ -856,7 +856,7 @@ workflows:
             checks:
               - Is subcontract-send loaded and its gate on? Is the subcontracts send-workspace approver share non-empty (§46)?
             resolutions:
-              - Load/flip if intended; re-share approvers. Auth/send-gate territory → confirm with Seth.
+              - Gate off is not a fault — operator decision 2026-12-17 turned automatic sending off, so an approved package waits for Seth to send it by hand. Turning the gate on (and loading subcontract-send if it is unloaded) is a FIXED External-Send-Gate decision for Seth only. Re-share approvers if the share list is empty; auth changes → confirm with Seth.
             class: seth_coresolve
             runbook: docs/runbooks/subcontract_send.md
 

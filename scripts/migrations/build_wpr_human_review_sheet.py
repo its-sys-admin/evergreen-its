@@ -58,8 +58,8 @@ COLUMN_SCHEMA: list[dict[str, Any]] = [
     {"title": "Recipient TO", "type": "TEXT_NUMBER", "description": "Display of the resolved progress-reports contact (TO). Authoritative source is active_jobs_progress at send time."},
     {"title": "CC", "type": "TEXT_NUMBER", "description": "Display of the resolved CC 1–5 list. Authoritative source is active_jobs_progress at send time."},
     {"title": "Approve for Scheduled Send", "type": "CHECKBOX",
-     "description": "Human approval gate. A person flips this; MODIFIED_BY auto-captures who; §46 workspace-membership verifies that actor is authorized before the Monday send."},
-    {"title": "Send Now", "type": "CHECKBOX", "description": "Approve + dispatch immediately (out-of-band of the scheduled Monday send)."},
+     "description": "Human approval gate. A person flips this; MODIFIED_BY auto-captures who; §46 workspace-membership verifies that actor is authorized before dispatch."},
+    {"title": "Send Now", "type": "CHECKBOX", "description": "Approve + dispatch at the next poll, out-of-band of the scheduled Monday window — only while progress_reports.progress_send.polling_enabled is on; with it off, the row goes out only when sent by hand."},
     {"title": "Approved By", "type": "CONTACT_LIST", "description": "Auto-stamped approver identity (the send daemon records the cell-history actor of the approve flip)."},
     # DATE (not ABSTRACT_DATETIME): matches the LIVE WSR_human_review schema (verified
     # 2026-06-29 — WSR's Approved At/Sent At are type=DATE). ABSTRACT_DATETIME is NOT

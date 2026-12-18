@@ -54,8 +54,10 @@ CONFIG_ROWS: list[dict[str, Any]] = [
             "to the SUBCONTRACTOR from procurement@, after the F22 approval gate against the "
             "ITS — Subcontracts workspace (§46 membership = approval authority). The email "
             "attaches the combined Subcontract Package.zip (body + Exhibit A + Annex C SoV). "
-            "Ships FALSE (dark) — the External Send Gate: NO subcontractor email fires until "
-            "this is flipped. Flip to 'true' ONLY after (a) the subcontract_send partial live "
+            "Seeds FALSE — this switches AUTOMATIC sending only: while false the poller emails "
+            "no subcontractor, and an approved row goes out only when Seth sends it by hand "
+            "(python -m subcontracts.subcontract_send <row_id>). Flip to 'true' ONLY after (a) "
+            "the subcontract_send partial live "
             "smoke passed on the mirror, (b) procurement@ exists on the tenant + is in the "
             "app's Application Access Policy scope (or Graph 403s the send), and (c) the "
             "subcontract approvers are shared into the ITS — Subcontracts workspace (an empty "
@@ -83,9 +85,11 @@ CONFIG_ROWS: list[dict[str, Any]] = [
         "Value": "MON 07:00",
         "Description": (
             "The weekly scheduled-send window (local Pacific) for subcontract rows approved "
-            "via 'Approve for Scheduled Send'. 'Send Now' dispatches immediately, out-of-band "
-            "of this window. Format 'DDD HH:MM' (e.g. 'MON 07:00'). Read at runtime by "
-            "subcontract_send_poll."
+            "via 'Approve for Scheduled Send'. 'Send Now' dispatches at the next poll, out-of-band "
+            "of this window. Both apply only while subcontracts.subcontract_send.polling_enabled "
+            "is true; with it false nothing dispatches on its own and an approved row goes out "
+            "only when Seth sends it by hand (python -m subcontracts.subcontract_send <row_id>). "
+            "Format 'DDD HH:MM' (e.g. 'MON 07:00'). Read at runtime by subcontract_send_poll."
         ),
     },
     {

@@ -295,7 +295,7 @@ A field submission enters at the send-free portal, is pulled + filed on the Mac,
 | Config gates | `safety_reports.weekly_send.polling_enabled` |
 
 **Healthy signals:**
-- An approved row (Send Now / Approve for Scheduled Send) is sent; Sent At + Send Status are stamped.
+- An approved row (Send Now / Approve for Scheduled Send) is sent — by weekly-send while safety_reports.weekly_send.polling_enabled is on, otherwise by Seth by hand (`python -m safety_reports.weekly_send <row_id>`) — and Sent At + Send Status are stamped. Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
 
 #### An approved packet is not sent; Send Status shows a HELD reason.
 
@@ -308,7 +308,7 @@ A field submission enters at the send-free portal, is pulled + filed on the Mac,
 - held_no_recipient → the job's safety-reports contact is empty; held_missing_pdf → the compiled packet is absent; held_missing_envelope → addressing metadata is missing.
 
 **Resolutions (in order):**
-- Fix the job's contact in ITS_Active_Jobs (held_no_recipient), re-compile the week (held_missing_pdf), or supply the missing envelope field, then re-approve. HELD is an operator-actionable stop, never a silent drop.
+- Fix the job's contact in ITS_Active_Jobs (held_no_recipient), re-compile the week (held_missing_pdf), or supply the missing envelope field, then set Send Status back to PENDING and re-approve. weekly-send re-sends the row only while its send gate is on; otherwise it waits for Seth to send it by hand (operator decision 2026-12-17 — automatic sending is off). HELD is an operator-actionable stop, never a silent drop.
 
 **See also:** runbook `docs/runbooks/safety_weekly_send.md` · watchdog `_check_stale_held_rows`
 
@@ -459,7 +459,7 @@ The Safety-Reports twin for weekly progress packets, on its own Active-Jobs shee
 | Config gates | `progress_reports.progress_send.polling_enabled` |
 
 **Healthy signals:**
-- An approved WPR row is sent; recipients resolve only from ITS_Active_Jobs_Progress (never safety's set).
+- An approved WPR row is sent — by progress-send while progress_reports.progress_send.polling_enabled is on, otherwise by Seth by hand — and recipients resolve only from ITS_Active_Jobs_Progress (never safety's set). Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
 
 #### An approved progress packet is not sent (HELD or blocked).
 
@@ -1030,7 +1030,7 @@ The deterministic PO pipeline (no AI). Every stage is independently gated by its
 | Config gates | `po_materials.po_send.polling_enabled` |
 
 **Healthy signals:**
-- An approved PO_Pending_Review row is sent from procurement@; recipients resolve from ITS_Vendors.
+- An approved PO_Pending_Review row is sent from procurement@ — by po-send while po_materials.po_send.polling_enabled is on, otherwise by Seth by hand; recipients resolve from ITS_Vendors. Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
 
 #### An approved PO is not sent.
 
@@ -1043,7 +1043,7 @@ The deterministic PO pipeline (no AI). Every stage is independently gated by its
 - Is the ITS — Purchase Orders workspace share list (the §46 approver set) non-empty?
 
 **Resolutions (in order):**
-- Load/flip the gate if sending is intended; re-share approvers. Auth changes → confirm with Seth.
+- Gate off is not a fault — operator decision 2026-12-17 turned automatic sending off, so an approved row waits for Seth to send it by hand. Turning the gate on (and loading po-send if it is unloaded) is a FIXED External-Send-Gate decision for Seth only. Re-share approvers if the share list is empty; auth changes → confirm with Seth.
 
 **See also:** runbook `docs/runbooks/po_send.md`
 
@@ -1056,7 +1056,7 @@ The deterministic PO pipeline (no AI). Every stage is independently gated by its
 | Config gates | `po_materials.rfq_send.polling_enabled` |
 
 **Healthy signals:**
-- An approved RFQ_Pending_Review row is sent from procurement@ with TWO attachments — the price-free RFQ PDF + the fillable xlsx quote form; the recipient resolves from ITS_Vendors by Vendor Key. Tagged po_materials_rfq so po-send / subcontract-send can never dispatch it.
+- An approved RFQ_Pending_Review row is sent from procurement@ (by rfq-send while po_materials.rfq_send.polling_enabled is on, otherwise by Seth by hand) with TWO attachments — the price-free RFQ PDF + the fillable xlsx quote form; the recipient resolves from ITS_Vendors by Vendor Key. Tagged po_materials_rfq so po-send / subcontract-send can never dispatch it. Operator decision 2026-12-17 — automatic sending is off, so an approved row waiting for a hand send is not a fault.
 
 #### An approved RFQ is not sent.
 
@@ -1135,7 +1135,7 @@ The deterministic subcontract-package pipeline (no AI), PO-mirror. Every stage i
 | Config gates | `subcontracts.subcontract_send.polling_enabled` |
 
 **Healthy signals:**
-- An approved subcontract package is sent through the shared send lane; recipients resolve from ITS_Subcontractors.
+- An approved subcontract package is sent through the shared send lane (by subcontract-send while subcontracts.subcontract_send.polling_enabled is on, otherwise by Seth by hand); recipients resolve from ITS_Subcontractors. Operator decision 2026-12-17 — automatic sending is off, so an approved package waiting for a hand send is not a fault.
 
 #### An approved subcontract package is not sent.
 
@@ -1147,7 +1147,7 @@ The deterministic subcontract-package pipeline (no AI), PO-mirror. Every stage i
 - Is subcontract-send loaded and its gate on? Is the subcontracts send-workspace approver share non-empty (§46)?
 
 **Resolutions (in order):**
-- Load/flip if intended; re-share approvers. Auth/send-gate territory → confirm with Seth.
+- Gate off is not a fault — operator decision 2026-12-17 turned automatic sending off, so an approved package waits for Seth to send it by hand. Turning the gate on (and loading subcontract-send if it is unloaded) is a FIXED External-Send-Gate decision for Seth only. Re-share approvers if the share list is empty; auth changes → confirm with Seth.
 
 **See also:** runbook `docs/runbooks/subcontract_send.md`
 

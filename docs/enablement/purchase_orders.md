@@ -40,12 +40,16 @@ vendor without a person approving it (the permanent **External Send Gate**).
    PDF, files it to **Box** (the job's folder under the `ITS Purchase Orders` root), appends the **`PO_Log`**
    ledger, and creates a **`PO_Pending_Review`** row for approval.
 3. **Review & approve** — an authorised approver opens the `PO_Pending_Review` row, reads the
-   attached PDF, edits the **Email Body** if desired, and checks **Send Now** (send this
-   cycle) or **Approve for Scheduled Send** (Monday 07:00 Pacific batch). ITS verifies the
+   attached PDF, edits the **Email Body** if desired, and checks **Send Now** (immediate) or
+   **Approve for Scheduled Send** (the Monday 07:00 Pacific batch). ITS verifies the
    approver is authorised (the F22 gate) before anything sends.
-4. **Send** — the send daemon (`po_send`) emails the PO PDF to the **vendor's contact email**
+4. **Send** — the PO send half (`po_send`) emails the PO PDF to the **vendor's contact email**
    (read live from the vendor record) from `procurement@`, CC'ing the internal invoice-routing
-   list. The row stamps `SENT`.
+   list. The row stamps `SENT`. The send daemon does this on its own only while the PO **send
+   gate** (`po_materials.po_send.polling_enabled` in ITS_Config) is on; with it off, an approved
+   PO waits until Seth sends it by hand (`python -m po_materials.po_send <row_id>`; see
+   `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand"). Operator decision
+   2026-12-17: automatic sending is off; read ITS_Config for the current value.
 
 ## Who can do what (permissions & approval authority)
 
@@ -182,7 +186,8 @@ means "fix the underlying data and re-approve through the normal flow."
 ## Go-live activation sequence
 
 Purchase Orders **ship dark** — the generation and send gates all seed to `false`, so nothing
-runs until the operator turns it on. The go-live sequence (full detail in the
+runs until it is turned on; turning on the **send** gate is a FIXED high-class
+External-Send-Gate decision for Seth. The go-live sequence (full detail in the
 [`po_poll`](../runbooks/po_poll.md) runbook's deploy-activation checklist):
 
 1. Deploy the Worker with the PO routes + its bearer token; seed the Keychain tokens (Seth).
@@ -194,8 +199,11 @@ runs until the operator turns it on. The go-live sequence (full detail in the
    runbook).
 4. Provision the `procurement@` mailbox and its Application Access Policy scope; **share the
    PO approvers** into the `ITS — Purchase Orders` workspace.
-5. Flip the gates (reading each row's Description first): generation first (filing only), then
-   the **send** gate last — after the two fail-closed smokes pass.
+5. Flip the generation gates (reading each row's Description first). That turns on filing only.
+   The **send** gate is not a routine go-live step: turning it on is a FIXED high-class
+   External-Send-Gate decision for Seth, taken only after the two fail-closed smokes pass
+   (operator decision 2026-12-17: automatic sending is off). With it off, an approved PO is sent
+   by hand; see `docs/runbooks/safety_weekly_send.md`, "Sending a row by hand".
 
 ## What's NOT in the first release (fast-follows)
 
