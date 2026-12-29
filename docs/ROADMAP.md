@@ -291,6 +291,23 @@ entry. Working notes: `~/.claude/plans/zany-brewing-ritchie.md` (scratch — thi
   archived, six resolved sub-bullets swept, the index reconciled and re-counted (110 → 91), and the surviving
   `/api/recent` authorization gap re-filed under its own honest title.
 
+### Track 8 — Connected agents: a person's own AI assistant on the portal *(built 2026-12-28; waiting on the owner's decisions)*
+The owner asked for this. A person connects the AI assistant they already use, and it acts as them: it looks
+things up and, if they allow it, prepares drafts and changes tasks. It cannot generate, approve or send. The code,
+the tests and migration `0081` are written; as of 2026-12-28 nothing is merged or deployed. **ADR-0007 is
+PROPOSED.** Next, in order:
+1. **The owner decides, and ADR-0007 records it:** who may connect (admins only as built) · how long a connection
+   lasts (30 minutes per access token, 30 days in all) beside the website's 30-minute idle sign-out for admins ·
+   which data may go to the AI companies people choose (payments and vendor estimates are left out as built) · that
+   there is no Generate · a written rule that assistants never tick approval boxes in Smartsheet by other means ·
+   automatic app registration or registering each app by hand.
+2. **The Developer-Operator installs the new packages (`npm ci`), applies `0081`, then deploys the Worker.** Merging
+   without doing this stops form publishing and config edits.
+3. **Only then the switch,** `AGENT_ACCESS_ENABLED` in `safety_portal/wrangler.jsonc`.
+
+Detail: `docs/adr/0007-agent-access.md` · `docs/runbooks/agent_access.md` · `safety_portal/README.md` "Connected agents" ·
+three follow-ups in `docs/tech_debt.md`.
+
 ---
 
 ## Backlog — parked with unblock conditions (not on the near path)

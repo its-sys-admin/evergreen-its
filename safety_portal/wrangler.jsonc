@@ -61,9 +61,16 @@
   // `progress_logging_disabled` (never-silent) and the SPA hides the "Sign & log" action, so the
   // feature is fully inert. (Routing the synthesized submission on to the progress week-sheet +
   // progress@ mailbox ALSO needs the separate ITS_Config progress_reports.intake_enabled flip.)
+  //
+  // AGENT_ACCESS_ENABLED (ADR-0007): "true" lets a person who holds cap.agents.connect connect their
+  // own AI assistant (/mcp, the sign-in endpoints, /api/agents/*, and the Connected agents page).
+  // Apply migration 0081 BEFORE deploying the code that reads it. Anything but "true" keeps every one
+  // of those paths behaving as if the feature did not exist, and turning it back off cuts off every
+  // connected assistant on the next request.
   "vars": {
     "RECURRING_CHECKLISTS_ENABLED": "false",
-    "CHECKLIST_PROGRESS_LOGGING_ENABLED": "false"
+    "CHECKLIST_PROGRESS_LOGGING_ENABLED": "false",
+    "AGENT_ACCESS_ENABLED": "false"
   },
 
   // ── Custom domain (PR-J). The portal serves on safety.evergreenmirror.com.

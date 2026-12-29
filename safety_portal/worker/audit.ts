@@ -13,6 +13,14 @@ export function isUniqueViolation(e: unknown): boolean {
   return /UNIQUE constraint failed/i.test(msg);
 }
 
+/** `detail` as stored. A change made through a connected assistant also names its connection
+ *  (agent_dispatch.ts sets the value for that one in-process call; no request can carry it). */
+function detailJson(c: Context<{ Bindings: Env; Variables: Vars }>, detail: Record<string, unknown> | null): string | null {
+  const via = c.env.AGENT_CONNECTION_ID;
+  if (via) return JSON.stringify({ ...detail, via_agent: via });
+  return detail === null ? null : JSON.stringify(detail);
+}
+
 /** Build (not execute) the audit_log INSERT — included in the mutation's batch so the record
  *  is atomic with the change it describes (W4). `detail` is JSON-encoded. */
 export function auditStmt(
@@ -24,7 +32,7 @@ export function auditStmt(
 ) {
   return c.env.DB
     .prepare("INSERT INTO audit_log (actor_username, action, target_username, detail) VALUES (?,?,?,?)")
-    .bind(actor, action, target, detail === null ? null : JSON.stringify(detail));
+    .bind(actor, action, target, detailJson(c, detail));
 }
 
 /** The changes()=1 CONDITIONAL twin of auditStmt: the INSERT lands ONLY when the immediately
@@ -42,7 +50,7 @@ export function auditStmtIfChanged(
 ) {
   return c.env.DB
     .prepare("INSERT INTO audit_log (actor_username, action, target_username, detail) SELECT ?1,?2,?3,?4 WHERE changes()=1")
-    .bind(actor, action, target, detail === null ? null : JSON.stringify(detail));
+    .bind(actor, action, target, detailJson(c, detail));
 }
 
 /** DB-handle twin of auditStmtIfChanged for the scheduled()/cron context, where there is no Hono

@@ -66,6 +66,7 @@ its migration fail-closes `resolveCapabilities` → the universal-lockout class 
 | `0078_weekly_report_material_curation` | WPR curated material lists: `deliveries_json`/`incidents_json` on `job_weekly_report_inputs` (three-state curation snapshots, never carried forward) | #185 | ✅ 2026-08-20 (per that day's session log) |
 | `0079_manager_materials_manage` | `cap.materials.manage` → `manager` (managers author the materials list; cross-job WRITE without cross-job READ — read the migration header's decision block) | #188 | ✅ 2026-08-27 (per that day's session log) |
 | `0080_receipt_event_void` | VOID a delivery mark: `voided_at`/`voided_by`/`void_reason`/`supersedes_id`/`sort_id` on `material_receipt_events` + a partial UNIQUE index on `supersedes_id`. Apply BEFORE the Worker that reads them deploys — the materials list read, the mark route, the Receipts mirror route and the WPR builder all bind these columns, so a Worker deployed first 500s every materials surface. No clean reverse (see the migration header) | (receipt void) | ☐ pending |
+| `0081_agent_access` | Connected agents (ADR-0007): `agent_oauth_kv` + `agent_connections` + `agent_calls` + `agent_rate`, and `cap.agents.connect` → admin only. Adds tables only; no existing row changes. Apply BEFORE the Worker that carries `worker/agent_access.ts` deploys: the daily prune uses these tables whatever the switch says — [section](#connected-agents--a-persons-own-ai-assistant-adr-0007--0081) | (ADR-0007) | ☐ pending |
 
 > ⚠️ **This table is behind the migrations directory: `0053`–`0058`, `0060`, and `0063`–`0072`
 > shipped but were never listed here.** Pre-existing drift, not introduced by `0059`/`0061`/`0073`.
@@ -1260,3 +1261,76 @@ make-current submit 500s if the Worker deploys ahead of the migration):
 2. No new secret. Smoke (live): admin → PO Configuration → **"Make a version current"** lists the
    terms versions with their `legal_review`; the confirm checkbox gates "Make it live"; submitting
    queues an `op:set_current` config request (track it in the status monitor).
+
+### Connected agents — a person's own AI assistant (ADR-0007) — 0081
+
+**What ships:** the **Connected agents** page, and a second way into the portal for the AI assistant a
+person already uses. The assistant acts as that person. It can look things up and, if the person allowed
+it, prepare drafts and change tasks. A person still generates, approves and sends every document.
+Decision record: [ADR-0007](../docs/adr/0007-agent-access.md) (PROPOSED: the owner's decisions listed there are
+still open). Runbook: [`docs/runbooks/agent_access.md`](../docs/runbooks/agent_access.md).
+
+| Piece | Where |
+|---|---|
+| `/mcp`, the sign-in routes, the consent page's API, and which apps may connect (`redirectAllowed()`) | `worker/agent_access.ts` |
+| `AGENT_ROUTES`: the complete list of portal routes an assistant can reach | `worker/agent_dispatch.ts` |
+| 17 look-up tools | `worker/agent_read_tools.ts` |
+| 5 tools that save something: `save_purchase_order_draft`, `save_rfq_draft`, `save_subcontract_draft`, `create_task`, `update_task` | `worker/agent_draft_tools.ts` |
+| Running one tool: the call log, the repeat check, the hourly limit | `worker/agent_server.ts` |
+| Connections, call log, counters, clean-up | `worker/agent_store.ts` |
+| Pages | `src/pages/AgentsPage.tsx`, `src/pages/AgentConnectPage.tsx` |
+| Tests | `test/agent-access.test.ts`, `test/agent-tools.test.ts` |
+
+**How a tool reaches data:** it never runs SQL. It calls the same route the website calls, in process, as
+the connected person, so the permission check, ownership rules, input checks and audit row are the
+website's own. A route that is not in `AGENT_ROUTES` cannot be reached. Left out on purpose: generate,
+approve, send, cancel, sign, submit, vendor and contact edits, payments, vendor estimates, accounts,
+configuration, publishing and every internal route. To add one, add a reviewed entry to that list; the
+test beside it fails on the kinds named here.
+
+**What leaves the portal:** the Worker still makes no outbound request (Invariant 1; the tests fail if it
+tries). But whatever an assistant looks up goes back to the company that runs that assistant.
+
+**Connecting** starts on the person's own Connected agents page. A yes on the consent page is refused
+(`agent_not_started_here`) unless they pressed **Connect an assistant** there in the last 15 minutes, so a
+link that somebody else sent cannot connect somebody else's assistant.
+
+**A connection** is one person, one app, and one choice: look things up, or look things up and prepare
+drafts. It lasts 30 days and cannot be extended; the access token inside it lasts 30 minutes. The
+`agent_connections` row and the person's account are read again on every request, so a connection stops at
+the next request after any of these: it is disconnected, the same app connects again, the password
+changes, the account is disabled or removed, or the permission is taken away. Signing out of the website
+does not end it.
+
+**Limits:** 60 changes an hour and 120 requests a minute per connection; 256 KB and one message per
+request. An answer over 60,000 characters is not cut short: a look-up is told to ask for less, and a
+change that was saved says so and points to the website.
+
+**Clean-up:** the daily prune stage `agent_access` removes expired sign-in records and old counters,
+look-ups older than `READ_LOG_RETENTION_DAYS`, and other history older than `AGENT_HISTORY_RETENTION_DAYS`
+(`worker/agent_store.ts`). It runs whatever the switch
+says. When it fails it is named in `failed_stages`, which watchdog Check V reports.
+
+**The switch:** `AGENT_ACCESS_ENABLED` in `wrangler.jsonc`. `"true"` turns the feature on. Any other value
+makes every one of these paths behave as if the feature did not exist, and refuses connections made
+earlier. Read the file for its value. There is no new secret.
+
+#### Activation (operator — trust + deploy boundary; escalates to the Developer-Operator)
+The full checklist, with the live checks, is in the
+[runbook](../docs/runbooks/agent_access.md#activation-checklist-for-the-developer-operator). In short, and in
+this order:
+1. The owner's answers to the open decisions are recorded in ADR-0007.
+2. Merge with the switch off. Then straight away, on the host that deploys: pull `main`, run `npm ci` in
+   `safety_portal/`, apply the migration, and `npm run deploy`.
+   - **The migration.** Until `0081` is applied, the form publisher and the config editor refuse to deploy,
+     so form publishing and config edits stop.
+   - **`npm ci`.** This change adds packages the Worker is built from. The form publisher and the config
+     editor run the deploy but do not install packages, so without this step their next deploy fails.
+3. Set `AGENT_ACCESS_ENABLED` to `"true"` in `wrangler.jsonc` in its own PR, merge it, and deploy. The
+   form publisher and the config editor deploy whatever is on `main`, so a merged change to this value
+   reaches the live portal at the next publish or config edit even if nobody deploys by hand.
+
+**To turn it off:** set the value to anything else and deploy. Every connection is refused from its next
+request. The connections are not ended, so any that have not reached 30 days work again if the switch is
+turned back on. Disconnect them on the page first if they should not. The runbook has a faster way that
+needs no deploy.

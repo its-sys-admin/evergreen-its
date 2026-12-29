@@ -136,6 +136,16 @@ export interface Env {
    * /api/session as checklist_progress_logging_enabled.
    */
   CHECKLIST_PROGRESS_LOGGING_ENABLED: string;
+  /**
+   * Feature flag (a plain Worker `var`, NOT a secret) gating "connect your own AI assistant"
+   * (ADR-0007). "true" opens /mcp, the sign-in endpoints and /api/agents/*; anything else (incl.
+   * absent) keeps the feature DARK — every one of those paths behaves as it did before the feature
+   * existed. Declared in wrangler.jsonc `vars` (default "false"). Exposed to the SPA via /api/login +
+   * /api/session as agent_access_enabled.
+   */
+  AGENT_ACCESS_ENABLED: string;
+  /** Never a binding: portalCaller sets it on the env copy of ONE in-process call. */
+  AGENT_CONNECTION_ID?: string;
 }
 
 /** A portal user's authorization role. 'submitter' is the default for every field

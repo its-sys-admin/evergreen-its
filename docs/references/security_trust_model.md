@@ -581,6 +581,58 @@ entirely.
 
 ---
 
+## 7 — Connected agents (a person's own AI assistant)
+
+<!-- src: safety_portal/worker/agent_access.ts (header); safety_portal/worker/agent_dispatch.ts (header); docs/adr/0007-agent-access.md | verified 2026-12-28 -->
+**Connected agents** (ADR-0007) is a second way into the portal, beside the website. A person who holds
+`cap.agents.connect` can connect an AI assistant they already use. The assistant then acts **as that
+person**: it can look things up and, if they allowed it, prepare drafts and change tasks. It never has
+more reach than the person, and it has less than they do on the website. ITS runs no model here. The
+assistant belongs to the person and to the company that makes it.
+
+The switch is the Worker var `AGENT_ACCESS_ENABLED` in `safety_portal/wrangler.jsonc`. `"true"` turns the
+feature on; any other value behaves as if it did not exist and refuses connections made earlier. Read
+the file for its value. Turning it on is a Developer-Operator decision.
+
+### What stops it
+
+<!-- src: safety_portal/worker/agent_dispatch.ts (AGENT_ROUTES); agent_access.ts (redirectAllowed, the consent and start routes); agent_store.ts (checkConnection, beginChange, dropOldestUnapprovedApps); agent_server.ts | verified 2026-12-28 -->
+| What could go wrong | What stops it |
+|---------------------|---------------|
+| The assistant reaches something it should not | `AGENT_ROUTES` is the complete list of routes it can use, and a tool names an entry on it, never an address. Generating, approving, sending, cancelling, signing, submitting, vendor and contact edits, payments, vendor estimates, accounts, configuration, publishing and internal routes are not on it. `test/agent-tools.test.ts` fails if one is added. |
+| It does more than the person may | Every call goes through the website's own route as that person, so the permission check, ownership rules, input checks and audit row all run. |
+| A stranger's app poses as a known one | An app can register under any name, so the name proves nothing. What is checked is where the sign-in answer goes: `redirectAllowed()` accepts a short list of published addresses and the person's own computer. The consent page shows that address. |
+| A stranger sends an admin a link that connects the stranger's own assistant | The published addresses are shared by every user of that product, so the address does not say whose assistant it is. A yes counts only if the person pressed **Connect an assistant** on their own Connected agents page in the last 15 minutes, and once for each press. |
+| Another server passes a person on to the portal to collect a key | A request must name this portal as the server it is for. The consent page also shows the portal's own address and says to go on only if that is the one the person gave their assistant. |
+| A stranger floods the sign-in addresses | Limits for each network address, small requests only, expired records removed as new ones arrive, and only the newest 500 unapproved apps kept. |
+| Someone uses a browser left signed in | Connecting needs the person's password typed again, on the portal's own page, with five tries in each 15 minutes. |
+| A connection is stolen or forgotten | A token only names a connection. The connection and the account are read again on every request, so it stops at the next request after a disconnect, a password change, a disabled or removed account, or a lost permission. It lasts 30 days at most; each access token lasts 30 minutes. |
+| The assistant runs away | 60 changes an hour and 120 requests a minute per connection. A second identical draft or new task within ten minutes is refused unless the assistant says it is wanted. |
+| Text in a record tries to instruct it (Invariant 2) | Answers are labelled as information, not instructions. That is advice to a model ITS does not control, **not a barrier**. The barrier is the route list: all it can change in the portal is a draft or a task. What it has already looked up is not covered; see below. |
+
+<!-- src: tests/test_worker_send_free.py; safety_portal/test/agent-access.test.ts (outbound mock); agent_draft_tools.ts (header, requireOwnDraft) | verified 2026-12-28 -->
+**The External Send Gate is unchanged.** The Worker still makes no outbound request; one test reads the
+source for it and another fails if one happens. A draft an assistant saved is an ordinary draft. A
+person opens it, checks it and generates it on the website, and it is approved and sent the same way as
+any other. An assistant can change only drafts its own person started. A task change takes effect at once.
+
+### What it does not protect against
+
+<!-- src: docs/adr/0007-agent-access.md (open decisions 3 and 5); shared/approval_verification.py (F22 matches the actor's email) | verified 2026-12-28 -->
+- **What is looked up leaves the portal.** The answer goes to the company that runs the assistant. Which
+  data may go there is one of the open decisions in ADR-0007.
+- **The portal cannot see the assistant's other connections.** If a person also connects it to Smartsheet
+  under their own login, a box it ticks there looks like that person's approval, and F22 would accept it.
+  A written rule that assistants never tick approval boxes is another open decision in ADR-0007.
+- **Signing out of the website does not end a connection.** Disconnect it on the **Connected agents** page.
+  An admin can disconnect anyone's.
+
+**Healthy signal.** Each connection on the **Connected agents** page, and each change listed there, is one
+that the person named on it recognises. Disconnect one that nobody recognises, then escalate. The repair
+steps are in `docs/runbooks/agent_access.md`.
+
+---
+
 ## Edge cases & limitations (operator-facing)
 
 <!-- src: shared/approval_verification.py:37-44 | verified 2026-07-14 -->
@@ -588,6 +640,10 @@ entirely.
   workspace must be re-shared with the real reviewers, or every send fail-closes with
   `EMPTY_ALLOWLIST` / `UNAUTHORIZED_ACTOR`. This is expected behavior, not a bug — it
   is the gate refusing to trust an unshared identity.
+- <!-- src: safety_reports/weekly_send.py (Stage 3); po_materials/po_send.py _VendorRecipientLookup | verified 2026-12-28 -->
+  **An approval covers the row, not the address.** Recipients are looked up when a document is sent, and
+  are not compared with the ones shown when it was approved. A contact edited in between changes who
+  receives it. Tracked in `docs/tech_debt.md`.
 - <!-- src: po_materials/po_attach_screen.py:126-160 | verified 2026-07-14 -->
   **The PDF scanner is best-effort, by design.** Active-content markers hidden in
   compressed object streams (`/ObjStm`) are invisible to it (ATT-5); DDE field codes in

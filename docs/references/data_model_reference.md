@@ -253,7 +253,7 @@ ITS_Errors / ITS_Review_Queue row-count zones
 <!-- src: safety_portal/migrations/0003_create_portal_tables.sql; CLAUDE.md safety_portal row | verified 2026-07-14 -->
 D1 is the Safety Portal Worker's SQLite database (`its-safety-portal-db`). It is the **live portal
 store** — the send-free submission queue plus all field-ops working data. Schema is defined by the
-numbered migrations in `safety_portal/migrations/` (0001–0053). SQLite has no native datetime type,
+numbered migrations in `safety_portal/migrations/` (0001–0081). SQLite has no native datetime type,
 so every timestamp is `INTEGER` **unix epoch seconds** (default `(unixepoch())`).
 
 <!-- src: safety_portal/migrations/0003_...:1-9; 0010_...:25-28 | verified 2026-07-14 -->
@@ -271,8 +271,8 @@ Worker expects the new tables (the lockout class, forensic #2).
 | `users` | id, username (UNIQUE), password_hash (bcrypt cost 10), disabled, role (FK → roles), session_epoch | Portal accounts; `requireSession` reads role+disabled per request (fail-closed) |
 <!-- src: safety_portal/migrations/0013_add_roles_capabilities.sql; 0023_manager_role.sql:36-37 (manager seed) | verified 2026-07-15 -->
 | `roles` | key (PK), label, is_system | Role vocabulary — three seeded: `submitter` (field PM), `manager` (crew-lead mid-tier, added 0023), `admin` (office) |
-<!-- src: distinct `cap.*` keys across safety_portal/migrations/*.sql (grep-verified) | verified 2026-07-15 -->
-| `capabilities` | key (PK), label, description | The `cap.*` vocabulary — **26 distinct capability keys** across the applied migrations (18 seeded at `0013`, the rest added by `0016`/`0019`/`0023`/`0025`/`0026`/`0027`/`0030`/`0031`/`0039`/`0044`/`0051`) |
+<!-- src: every safety_portal/migrations/*.sql applied in order to a scratch SQLite file, counting `capabilities` after each | verified 2026-12-28 -->
+| `capabilities` | key (PK), label, description | The `cap.*` vocabulary — **27 distinct capability keys** once every migration is applied (18 seeded at `0013`, then one each from `0016`/`0023`/`0027`/`0044`/`0051`/`0058`/`0072`/`0073`/`0081`) |
 | `role_capabilities` | (role_key, capability_key) | Grant junction; unknown/empty role → **no** capabilities (fail-safe) |
 | `audit_log` | actor_username, action, target_username, detail | Append-only admin security event stream; never transmitted (Invariant 1) |
 
@@ -400,6 +400,24 @@ mirrors it; for `subcontracts`, **D1 is authoritative** and Subcontract_Log mirr
 | `subcontractor_counter` | id=1, last_value | Portal-minted `SUB-` allocator |
 | `subcontracts` | id (PK), sc_uuid (UNIQUE), sc_number (UNIQUE), job_no, owner_entity (SPV), prime_contractor, site_*, **governing_law_state** (parameterized, default VA), sub_key, trade, exhibit_a_* , price_basis (fixed / not_to_exceed), contract_price_cents, retainage_bp (default 1000 = 10%), subtotal_cents (MUST == contract_price_cents), status (adds `executed` terminal), hmac (`sub:v1`), box_file_id, accepted_at/by (0076 — WHO recorded the countersign), change_order_of + co_seq (0077, STORE-ONLY, outside sub:v1 — a CO clones a sent/executed parent; sc_number mints `{parent}-CO{n}`, parent stays in force) | **Authoritative** D1 subcontract store |
 | `sov_lines` | id, subcontract_id, position, item_number, description, qty, unit, unit_price_cents, extended_cents (server-computed) | Schedule-of-Values lines; Σ must equal the contract price |
+
+### Connected agents (ADR-0007)
+
+<!-- src: 0081_agent_access.sql; safety_portal/worker/agent_store.ts (checkConnection, beginChange, pruneAgentAccess) | verified 2026-12-28 -->
+These record **who connected which AI assistant, and what it did**. They hold no portal data and grant no
+new reach over it. The live `agent_connections` row, not the assistant's token, decides whether a
+connection still works, and it is read again on every request.
+
+| Table | Key columns | Purpose |
+|-------|-------------|---------|
+| `agent_connections` | id (PK, uuid), user_id, client_id, client_name (what the app calls itself; never verified), redirect_host (where the sign-in answer went; checked), access (read / read_write), credential_tag (breaks when the password changes), created_at, expires_at (30 days, never moved), last_used_at, ended_at/by/reason | One row per "yes" a person gave on the consent page |
+| `agent_calls` | id (PK), connection_id, user_id, tool, changes_data, args_hash, outcome (started / ok / refused / failed), result_ref (e.g. `purchase_order:41`), created_at | The call log. Changes are written ahead as `started`, so a crash part-way is visible. Arguments are stored only as a hash, because they can hold prices and contact details. The route's own `audit_log` row still names the person, and carries this connection's id as `via_agent`, which tells an assistant's change from a click |
+| `agent_oauth_kv` | key (PK), value, metadata, expires_at | The sign-in library's records. Tokens and codes are held as hashes. Kept in D1 rather than Workers KV so that a disconnect takes effect at once |
+| `agent_rate` | (bucket, window_start) PK, hits | Counters for the limits. A caller's network address is hashed before it is used as a bucket |
+
+The daily prune's `agent_access` stage removes expired `agent_oauth_kv` rows, counters older than two
+days, look-ups older than `READ_LOG_RETENTION_DAYS` (30), and changes and ended or expired connections
+older than `AGENT_HISTORY_RETENTION_DAYS` (365).
 
 ### Operational
 

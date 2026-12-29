@@ -20,6 +20,7 @@ docs — the convention has no separate `runbook` type).
 <!-- BEGIN AUTO-INDEX -->
 | Date | Type | Status | Workstream | Title | PRs |
 |------|------|--------|------------|-------|-----|
+| 2026-12-28 | operations | active | safety_portal | [Runbook — Connected agents (a person's AI assistant can't connect / stopped / made an unexpected draft / must be cut off) (Successor-Remediation, Op Stds §43)](agent_access.md) | _–_ |
 | 2026-08-17 | operations | active | infrastructure | [Runbook — the dead-man's switch (Successor-Remediation, Op Stds §43)](watchdog_heartbeat.md) | _–_ |
 | 2026-08-11 | operations | active | progress_reports | [Runbook — the client-facing Weekly Production Report (Successor-Remediation, Op Stds §43)](progress_weekly_report.md) | _–_ |
 | 2026-08-11 | operations | active | field_ops | [Runbook — Job-schedule importer (`schedule_poll`) (an uploaded schedule PDF stuck / refused / dark) (Successor-Remediation, Op Stds §43)](schedule_import_path.md) | _–_ |

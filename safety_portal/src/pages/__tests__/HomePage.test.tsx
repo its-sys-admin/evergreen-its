@@ -162,6 +162,22 @@ describe("HomePage — R7 sections", () => {
     }
   });
 
+  it("Connected agents needs BOTH the capability and the Worker's switch (ADR-0007)", () => {
+    const seen = (caps: string[], on?: boolean) => {
+      const auth = authWith(caps);
+      vi.mocked(useAuth).mockReturnValue({ ...auth, user: { ...auth.user, agent_access_enabled: on } });
+      const { container, unmount } = render(<HomePage onNavigate={() => {}} />);
+      const there = cardTitles(container).includes("Connected agents");
+      unmount();
+      return there;
+    };
+    const caps = [...ALL_CAPS, "cap.agents.connect"];
+    expect(seen(caps, true)).toBe(true);
+    expect(seen(caps, false)).toBe(false);
+    expect(seen(caps)).toBe(false); // a session from before the switch existed
+    expect(seen(ALL_CAPS, true)).toBe(false);
+  });
+
   it("named copy edits: My Tasks names the Daily report (D2); the admin card is 'Checklists' (renamed)", () => {
     vi.mocked(useAuth).mockReturnValue(authWith(ALL_CAPS));
     const { container } = render(<HomePage onNavigate={() => {}} />);

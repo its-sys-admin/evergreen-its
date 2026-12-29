@@ -39,6 +39,9 @@ export interface SessionUser {
    *  (consumers read it as `?? false`): login / fetchSession always populate it, but test fixtures +
    *  a pre-flag Worker session may omit it. */
   checklist_progress_logging_enabled?: boolean;
+  /** (ADR-0007) The same kind of flag: whether people may connect their own AI assistant. Hides the
+   *  home card when off; the Worker re-checks it on every request. */
+  agent_access_enabled?: boolean;
 }
 
 async function postJson(path: string, body?: unknown): Promise<Response> {
@@ -61,12 +64,14 @@ export async function login(username: string, password: string): Promise<Session
     user: { username: string; role: Role; capabilities?: string[] };
     recurring_checklists_enabled?: boolean;
     checklist_progress_logging_enabled?: boolean;
+    agent_access_enabled?: boolean;
   };
   return {
     ...data.user,
     capabilities: data.user.capabilities ?? [],
     recurring_checklists_enabled: data.recurring_checklists_enabled ?? false,
     checklist_progress_logging_enabled: data.checklist_progress_logging_enabled ?? false,
+    agent_access_enabled: data.agent_access_enabled ?? false,
   };
 }
 
@@ -77,12 +82,14 @@ export async function fetchSession(): Promise<SessionUser | null> {
     user: { username: string; role: Role; capabilities?: string[] };
     recurring_checklists_enabled?: boolean;
     checklist_progress_logging_enabled?: boolean;
+    agent_access_enabled?: boolean;
   };
   return {
     ...data.user,
     capabilities: data.user.capabilities ?? [],
     recurring_checklists_enabled: data.recurring_checklists_enabled ?? false,
     checklist_progress_logging_enabled: data.checklist_progress_logging_enabled ?? false,
+    agent_access_enabled: data.agent_access_enabled ?? false,
   };
 }
 

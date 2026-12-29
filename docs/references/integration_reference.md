@@ -674,6 +674,51 @@ oldest-first, `box_verified=0`), files each via intake, then POSTs
 routes cover sync (`/api/internal/sync`), rejected receipts, filed-PDF download cache,
 photo pools, publish/config claim-stamp, field-ops mirror, and prune status.
 
+### Connected agents — the MCP endpoint and its sign-in routes
+
+<!-- src: safety_portal/worker/agent_access.ts (openDoors, serveMcp, registerAgentAccess); safety_portal/package.json; docs/adr/0007-agent-access.md | verified 2026-12-28 -->
+A person's own AI assistant can connect to the portal over **MCP** (Model Context Protocol) and act as
+that person (ADR-0007; see `security_trust_model.md` §7). ITS is the server and calls no one: the
+assistant calls in. Two libraries run inside the Worker, `@cloudflare/workers-oauth-provider` for
+sign-in and `@modelcontextprotocol/server` for MCP.
+
+| Route | Caller | What it does |
+|-------|--------|--------------|
+| `POST /mcp` | the assistant, with its access token | One MCP message per request: list the tools, or run one |
+| `GET /.well-known/oauth-protected-resource/mcp` | the assistant | Says where to sign in |
+| `GET /.well-known/oauth-authorization-server` | the assistant | Lists the sign-in addresses |
+| `POST /oauth/register` | the assistant, before anyone signs in | Registers the app, if `redirectAllowed()` accepts every address it gives. 20 an hour per network address (an IPv6 one counts by its /64), 8 KB each, and only the newest 500 that nobody has approved are kept (plus any whose approval page is open) |
+| `GET /oauth/authorize` | the person's browser | Checks the app, its address and that it names this portal as its `resource`, then opens the portal's consent page (`/agents/connect`) |
+| `POST /oauth/token` | the assistant | Swaps a sign-in code or refresh token for a 30-minute access token |
+| `POST /api/agents/start` | the **Connected agents** page | The person says they are about to connect one. Counts for 15 minutes and one connection |
+| `GET` and `POST /api/agents/consent` | the consent page | Shows who is asking; records yes (password needed) or no. `409 agent_not_started_here` until the person has pressed start |
+| `GET /api/agents/connections`, `POST /api/agents/connections/:id/disconnect` | the **Connected agents** page | Lists connections and recent changes; ends one |
+
+<!-- src: safety_portal/wrangler.jsonc (vars); safety_portal/worker/agent_dispatch.ts (portalCaller); safety_portal/worker/agent_store.ts (D1KeyValue, addressGroup) | verified 2026-12-28 -->
+**Config and secrets.** The switch is the Worker var `AGENT_ACCESS_ENABLED` in `wrangler.jsonc`: `"true"`
+opens these routes, any other value behaves as if they did not exist. There is no new secret and no
+`ITS_Config` row. The one-request session cookie that carries each call is signed with
+`SESSION_SIGNING_SECRET` and never leaves the Worker. Sign-in records live in D1 (`agent_oauth_kv`), not
+Workers KV, so a disconnect takes effect at once.
+
+<!-- src: safety_portal/worker/agent_access.ts (constants, serveMcp); safety_portal/worker/agent_server.ts (runTool) | verified 2026-12-28 -->
+**Limits.** 120 requests a minute and 60 changes an hour per connection; 256 KB per request. An answer over
+60,000 characters is not cut short: the assistant is told to ask for less, or, after a change, that it was
+saved.
+
+| Signature | Meaning |
+|-----------|---------|
+| `401` on `/mcp` | Not connected, or the connection has ended or expired. Connect again. |
+| `400` `invalid_redirect_uri` on `/oauth/register` | The app gave an address `redirectAllowed()` does not accept. Adding one is a code change. |
+| `400` `invalid_client_metadata` on `/oauth/register` | The registration is over 8 KB. |
+| `403` on `/mcp` | A web page that is not on the allowed list called it. |
+| `413` | The request is over 256 KB. |
+| `429` | A request limit was reached; try again later. The hourly limit on changes is different: the tool answers in words, not with a status. |
+| `404` on `/oauth/token` or `/api/agents/*` | The switch is not `"true"`, or the Worker is older than the feature. |
+
+There is no watchdog check of its own. The clean-up stage `agent_access` is part of the daily prune, so a
+failure there reaches **Check V**. Repairs: `docs/runbooks/agent_access.md`.
+
 ### D1 database
 
 <!-- src: safety_portal/wrangler.jsonc:72-91 | verified 2026-07-14 -->

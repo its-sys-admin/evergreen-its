@@ -1255,6 +1255,106 @@ workflows:
             runbook: docs/runbooks/portal_prune_health.md
             watchdog_check: _check_portal_prune_health
 
+  # ── 11. Connected agents ─────────────────────────────────────────────────────────────────
+  - id: connected_agents
+    title: Connected agents — a person's own AI assistant in the portal
+    summary: >-
+      A person connects their own AI assistant to the portal (ADR-0007). It works as that person:
+      it looks things up and, if allowed, saves drafts and tasks. It cannot generate, approve or
+      send. The whole feature sits behind the Worker var AGENT_ACCESS_ENABLED in
+      safety_portal/wrangler.jsonc; read its value there before treating a missing page as a fault.
+    steps:
+      - id: agent_connect
+        title: A person connects their assistant
+        what_happens:
+          worker_route: GET /oauth/authorize
+          config_gates: []
+        healthy_signals:
+          - The assistant opens the portal page "Connect an assistant"; after the person says yes, the connection is listed under "Connected now" on the Connected agents page.
+        failure_modes:
+          - id: agent_cannot_connect
+            symptom: A person's AI assistant says it can't connect to the portal.
+            signals: ["The portal isn't expecting an assistant from your account right now", "The portal doesn't accept connections from that app", "That request has expired or was already answered", "Too many wrong passwords", "no Connected agents card on the home page"]
+            checks:
+              - Ask what the screen says and match it to the table in the runbook.
+              - Is the person's account an admin account (Accounts page)? Only admin accounts have the permission, unless the owner has widened it.
+              - Is the Connected agents page missing for every admin? Then it is the switch, not the person.
+            resolutions:
+              - Press "Connect an assistant" on the Connected agents page, copy the address fresh, and start again from the assistant.
+              - If somebody else sent the person the link, close it and tell the Developer-Operator.
+              - An app the portal does not accept, a missing page, or a question about the switch goes to the Developer-Operator. Do not make somebody an admin only to connect an assistant.
+            class: daniel_solo
+            runbook: docs/runbooks/agent_access.md#symptom-1-the-assistant-says-it-cant-connect
+      - id: agent_use
+        title: The assistant looks things up and saves drafts or tasks
+        what_happens:
+          worker_route: POST /mcp
+          config_gates: []
+        healthy_signals:
+          - Each connection and each entry under "What they changed" is one that the person named on it recognises.
+        failure_modes:
+          - id: agent_stopped_working
+            symptom: A connected assistant worked before and has stopped.
+            signals: ["Ended after 30 days", "Ended: password changed", "Replaced by a newer connection", "Ended: account turned off", "Stopped: this account may no longer connect assistants"]
+            checks:
+              - Connected agents page → the "Ended" list gives the reason.
+              - If it says the account may no longer connect assistants, did the person's role change?
+            resolutions:
+              - Most reasons are normal (30 days is the limit, and a new password ends every connection). The person connects again.
+              - If a fresh connection is refused too, escalate.
+            class: daniel_solo
+            runbook: docs/runbooks/agent_access.md#symptom-2-it-worked-before-and-has-stopped
+          - id: agent_limit_reached
+            symptom: An assistant says "too many requests" or that it reached a limit.
+            signals: ["Too many requests. Wait a minute.", "60 changes in the last hour", "That is too much to return at once"]
+            checks:
+              - Which limit does the message name?
+              - For the limit of 60 changes, ask the person what they were doing.
+            resolutions:
+              - Wait, or ask the assistant for less at a time. The limits are there on purpose.
+              - If the person was not doing anything, disconnect it and treat it as an unexpected draft.
+            class: daniel_solo
+            runbook: docs/runbooks/agent_access.md#symptom-3-it-says-too-many-requests-or-that-it-reached-a-limit
+          - id: agent_unexpected_draft
+            symptom: Somebody reports a draft or task that nobody remembers making.
+            signals: ["entry under What they changed that the person does not recognise", "no result recorded, so check it"]
+            checks:
+              - Connected agents page → "What they changed". The number in the entry is the draft number.
+              - Did the person named there ask their assistant for it?
+            resolutions:
+              - Do not press Generate on it. A draft cannot send itself.
+              - If the person did not ask for it, disconnect the assistant, set a new password for the person, leave the draft in place, and escalate.
+            class: seth_coresolve
+            runbook: docs/runbooks/agent_access.md#symptom-4-an-unexpected-draft-or-task
+          - id: agent_cut_off_everyone
+            symptom: Every connected assistant has to be stopped at once.
+            signals: ["a disconnected assistant still works", "several unexplained drafts", "an AI company reports a breach"]
+            checks:
+              - Connected agents page → how many rows are under "Connected now"?
+            resolutions:
+              - An admin disconnects each row. That is permanent and can start straight away.
+              - Stopping the whole feature needs a permission change in the live database or a deploy. Call the Developer-Operator first.
+            class: seth_coresolve
+            runbook: docs/runbooks/agent_access.md#how-to-cut-off-everyone
+      - id: agent_cleanup
+        title: The daily clean-up removes old connection history
+        what_happens:
+          config_gates: []
+        healthy_signals:
+          - Watchdog Check V reports no failed clean-up stage.
+        failure_modes:
+          - id: agent_cleanup_failing
+            symptom: The daily clean-up reports that the agent_access stage failed.
+            signals: ["D1 prune ran with FAILED stage(s): agent_access"]
+            checks:
+              - Which stages does the Check V alert name?
+              - Is migration 0081_agent_access applied to the live database? (The Developer-Operator checks this.)
+            resolutions:
+              - Escalate with the exact stage names. Expired connections are refused whether or not they are cleaned up, so nothing is unsafe in the meantime.
+            class: seth_coresolve
+            runbook: docs/runbooks/agent_access.md#symptom-5-the-daily-clean-up-stage-is-failing
+            watchdog_check: _check_portal_prune_health
+
 # ── Runbooks intentionally NOT linked by a failure node (enablement / setup how-tos, not
 #    failure-troubleshooting). Referenced in the Tier-2 enablement corpus + config runbooks. ──
 runbook_exemptions:

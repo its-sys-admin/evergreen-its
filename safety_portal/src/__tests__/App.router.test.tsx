@@ -64,6 +64,12 @@ vi.mock("../pages/FormFillPage", () => ({
     </div>
   ),
 }));
+vi.mock("../pages/AgentsPage", () => ({
+  AgentsPage: () => <div>agents-page</div>,
+}));
+vi.mock("../pages/AgentConnectPage", () => ({
+  AgentConnectPage: () => <div>agent-connect-page</div>,
+}));
 vi.mock("../pages/FieldOpsEquipment", () => ({
   FieldOpsEquipment: () => <div>equipment-page</div>,
 }));
@@ -78,9 +84,9 @@ const ALL_CAPS = [
   "cap.form.submit",
 ];
 
-function authAs(caps: string[] | null) {
+function authAs(caps: string[] | null, agentAccess = false) {
   vi.mocked(useAuth).mockReturnValue({
-    user: caps ? { username: "sam", role: "submitter", capabilities: caps } : null,
+    user: caps ? { username: "sam", role: "submitter", capabilities: caps, agent_access_enabled: agentAccess } : null,
     loading: false,
     login: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
@@ -143,6 +149,24 @@ describe("App router — cold-load deep links (authed)", () => {
     await waitFor(() => expect(getByText("home-page")).toBeTruthy());
     expect(queryByText("equipment-page")).toBeNull();
     await waitFor(() => expect(currentUrl()).toBe("/"));
+  });
+
+  it.each([
+    ["/agents", "agents-page"],
+    ["/agents/connect?request=abc", "agent-connect-page"],
+  ])("%s exists only while connecting assistants is switched on", async (url, page) => {
+    authAs([...ALL_CAPS, "cap.agents.connect"], true);
+    const on = coldLoad(url);
+    await waitFor(() => expect(on.getByText(page)).toBeTruthy());
+    cleanup();
+    for (const caps of [[...ALL_CAPS, "cap.agents.connect"], ALL_CAPS]) {
+      authAs(caps);
+      const off = coldLoad(url);
+      await waitFor(() => expect(off.getByText("home-page")).toBeTruthy());
+      expect(off.queryByText(page)).toBeNull();
+      await waitFor(() => expect(currentUrl()).toBe("/"));
+      cleanup();
+    }
   });
 
   it("/login while signed in normalizes home", async () => {

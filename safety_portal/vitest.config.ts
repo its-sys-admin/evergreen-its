@@ -31,6 +31,9 @@ export default defineConfig(async () => {
             PORTAL_SCHEDULE_API_TOKEN: "test-schedule-token",
             PORTAL_CONFIG_API_TOKEN: "test-config-token",
             PORTAL_SUB_API_TOKEN: "test-sub-token",
+            // Ships "false" in wrangler.jsonc; on here so the feature can be tested. The OFF state is
+            // tested by calling the Worker with this one value changed (agent-access.test.ts).
+            AGENT_ACCESS_ENABLED: "true",
           },
         },
       }),
