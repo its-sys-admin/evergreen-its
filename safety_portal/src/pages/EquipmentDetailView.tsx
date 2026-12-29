@@ -207,77 +207,95 @@ export function EquipmentDetailView({
     <PageShell onHome={onHome}>
       {back}
 
-      <div className="dash-detail__head">
-        <h2 className="page__heading">{eq.name}</h2>
-        <span className={equipStatusPillClass(eq.status)}>{equipStatusLabel(eq.status)}</span>
-      </div>
-      <p className="dash-card__sub muted">
-        {eq.kind ?? "Equipment"} · {eq.identifier ?? `#${eq.id}`}
-      </p>
-      {eq.status_note && <p className="muted">{eq.status_note}</p>}
-      {eq.status_actor && (
-        <p className="dash-card__sub">
-          Set by {eq.status_actor}
-          {eq.status_changed_at ? ` · ${fmtDateTime(eq.status_changed_at)}` : ""}
+      <div className="equip-detail__head">
+        <div className="dash-detail__head">
+          <h2 className="page__heading">{eq.name}</h2>
+          <span className={equipStatusPillClass(eq.status)}>{equipStatusLabel(eq.status)}</span>
+        </div>
+        <p className="dash-card__sub muted">
+          {eq.kind ?? "Equipment"} · {eq.identifier ?? `#${eq.id}`}
         </p>
-      )}
+        {(eq.status_note || eq.status_actor) && (
+          <div className="equip-detail__status">
+            {eq.status_note && <p className="equip-detail__note">{eq.status_note}</p>}
+            {eq.status_actor && (
+              <p className="dash-card__sub">
+                Set by {eq.status_actor}
+                {eq.status_changed_at ? ` · ${fmtDateTime(eq.status_changed_at)}` : ""}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
       {error && <div className="banner banner--err">{error}</div>}
 
       {/* ── Field actions (cap.equipment.field) ── */}
       {canField && (
-        <section className="card dash-section equip-detail__actions">
+        <section className="card dash-section">
           <h3 className="dash-detail__h2">Field actions</h3>
           {actionMsg && (
             <div className={`banner ${actionMsg.ok ? "banner--ok" : "banner--err"}`}>{actionMsg.text}</div>
           )}
-          <form onSubmit={submitStatus} className="dash-row" aria-label="Update readiness status">
-            <label className="dash-card__label">
-              Readiness:{" "}
-              <select value={statusVal} onChange={(e) => setStatusVal(e.target.value as api.EquipStatus)}>
+          <form onSubmit={submitStatus} className="equip-action" aria-label="Update readiness status">
+            <label className="field">
+              <span className="field__label">Readiness<span className="u-sr-only">:</span></span>{" "}
+              <select className="field__input" value={statusVal} onChange={(e) => setStatusVal(e.target.value as api.EquipStatus)}>
                 <option value="fmc">Full Mission Capable</option>
                 <option value="degraded">Degraded</option>
                 <option value="down">Down</option>
               </select>
             </label>{" "}
-            <input
-              value={statusNote}
-              onChange={(e) => setStatusNote(e.target.value)}
-              placeholder="Status note (optional)"
-              maxLength={512}
-            />{" "}
+            <label className="field equip-action__grow">
+              <span className="field__label">Status note (optional)</span>
+              <input
+                className="field__input"
+                value={statusNote}
+                onChange={(e) => setStatusNote(e.target.value)}
+                placeholder="Status note (optional)"
+                maxLength={512}
+              />
+            </label>{" "}
             <button type="submit" disabled={actionBusy} className="btn--primary">
               Update status
             </button>
           </form>
-          <form onSubmit={submitMaint} className="dash-row" aria-label="Add machine log">
-            <label className="dash-card__label">
-              Log:{" "}
-              <select value={maintType} onChange={(e) => setMaintType(e.target.value as api.LogType)}>
+          <form onSubmit={submitMaint} className="equip-action" aria-label="Add machine log">
+            <label className="field">
+              <span className="field__label">Log<span className="u-sr-only">:</span></span>{" "}
+              <select className="field__input" value={maintType} onChange={(e) => setMaintType(e.target.value as api.LogType)}>
                 <option value="maintenance">Maintenance</option>
                 <option value="fuel">Fuel</option>
                 <option value="hours">Hours</option>
               </select>
             </label>{" "}
-            <input
-              value={maintValue}
-              onChange={(e) => setMaintValue(e.target.value)}
-              placeholder="Value (optional)"
-              inputMode="decimal"
-            />{" "}
-            <input
-              value={maintDetail}
-              onChange={(e) => setMaintDetail(e.target.value)}
-              placeholder="Detail (optional)"
-              maxLength={2000}
-            />{" "}
+            <label className="field">
+              <span className="field__label">Value (optional)</span>
+              <input
+                className="field__input"
+                value={maintValue}
+                onChange={(e) => setMaintValue(e.target.value)}
+                placeholder="Value (optional)"
+                inputMode="decimal"
+              />
+            </label>{" "}
+            <label className="field">
+              <span className="field__label">Detail (optional)</span>
+              <input
+                className="field__input"
+                value={maintDetail}
+                onChange={(e) => setMaintDetail(e.target.value)}
+                placeholder="Detail (optional)"
+                maxLength={2000}
+              />
+            </label>{" "}
             <button type="submit" disabled={actionBusy} className="btn--secondary">
               Add log
             </button>
           </form>
-          <form onSubmit={submitMove} className="dash-row" aria-label="Move equipment to a job">
-            <label className="dash-card__label">
-              Move to job:{" "}
-              <select value={moveJob} onChange={(e) => setMoveJob(e.target.value)}>
+          <form onSubmit={submitMove} className="equip-action" aria-label="Move equipment to a job">
+            <label className="field equip-action__grow">
+              <span className="field__label">Move to job<span className="u-sr-only">:</span></span>{" "}
+              <select className="field__input" value={moveJob} onChange={(e) => setMoveJob(e.target.value)}>
                 <option value="">Select a job…</option>
                 {jobOptions.map((j) => (
                   <option key={j.job_id} value={j.job_id}>
@@ -286,12 +304,16 @@ export function EquipmentDetailView({
                 ))}
               </select>
             </label>{" "}
-            <input
-              value={moveLabel}
-              onChange={(e) => setMoveLabel(e.target.value)}
-              placeholder="Site label (optional)"
-              maxLength={256}
-            />{" "}
+            <label className="field">
+              <span className="field__label">Site label (optional)</span>
+              <input
+                className="field__input"
+                value={moveLabel}
+                onChange={(e) => setMoveLabel(e.target.value)}
+                placeholder="Site label (optional)"
+                maxLength={256}
+              />
+            </label>{" "}
             <button type="submit" disabled={actionBusy || !moveJob} className="btn--secondary">
               Record location
             </button>
@@ -306,22 +328,22 @@ export function EquipmentDetailView({
           <div className="dash-empty">No location records for this unit.</div>
         ) : (
           <>
-            <table className="dash-table">
+            <table className="dash-table equip-table">
               <thead>
                 <tr>
                   <th>Recorded</th>
                   <th>Label / Job</th>
-                  <th>Lat</th>
-                  <th>Lon</th>
+                  <th className="equip-table__num">Lat</th>
+                  <th className="equip-table__num">Lon</th>
                 </tr>
               </thead>
               <tbody>
                 {unit.locations.map((loc) => (
                   <tr key={loc.recorded_at + ":" + loc.id} className="dash-row">
-                    <td>{fmtDateTime(loc.recorded_at)}</td>
-                    <td>{loc.label ?? (loc.job_id ? `Job ${loc.job_id}` : "—")}</td>
-                    <td>{loc.lat != null ? fmtNumber(loc.lat, 4) : "—"}</td>
-                    <td>{loc.lon != null ? fmtNumber(loc.lon, 4) : "—"}</td>
+                    <td className="equip-table__when">{fmtDateTime(loc.recorded_at)}</td>
+                    <td className="equip-table__what">{loc.label ?? (loc.job_id ? `Job ${loc.job_id}` : "—")}</td>
+                    <td className="equip-table__num" data-cell="Lat">{loc.lat != null ? fmtNumber(loc.lat, 4) : "—"}</td>
+                    <td className="equip-table__num" data-cell="Lon">{loc.lon != null ? fmtNumber(loc.lon, 4) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -344,7 +366,7 @@ export function EquipmentDetailView({
           <div className="dash-empty">No inspections recorded.</div>
         ) : (
           <>
-            <table className="dash-table">
+            <table className="dash-table equip-table">
               <thead>
                 <tr>
                   <th>Form</th>
@@ -355,9 +377,9 @@ export function EquipmentDetailView({
               <tbody>
                 {unit.inspections.map((insp) => (
                   <tr key={insp.uuid} className="dash-row">
-                    <td>{insp.form_code}</td>
-                    <td>v{insp.version}</td>
-                    <td>{fmtDateTime(insp.performed_at)}</td>
+                    <td className="equip-table__what">{insp.form_code}</td>
+                    <td data-cell="Version">v{insp.version}</td>
+                    <td className="equip-table__when">{fmtDateTime(insp.performed_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -382,10 +404,18 @@ export function EquipmentDetailView({
           <>
             <ul className="dash-loglist">
               {unit.logs.map((log) => (
-                <li key={log.uuid}>
-                  <strong>{log.log_type}</strong>:{" "}
-                  {log.detail ?? (log.value_num != null ? `${fmtNumber(log.value_num)} ${log.status_value ?? ""}` : "—")}
-                  {log.performed_at && <span className="muted"> • {fmtDateTime(log.performed_at)}</span>}
+                <li key={log.uuid} className="equip-log">
+                  <strong className="equip-line__type">{log.log_type}</strong>
+                  <span className="equip-log__detail">
+                    <span className="u-sr-only">: </span>
+                    {log.detail ?? (log.value_num != null ? `${fmtNumber(log.value_num)} ${log.status_value ?? ""}` : "—")}
+                  </span>
+                  {log.performed_at && (
+                    <span className="dash-card__sub equip-line__when">
+                      <span className="u-sr-only"> • </span>
+                      {fmtDateTime(log.performed_at)}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

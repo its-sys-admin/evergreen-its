@@ -40,7 +40,7 @@ export function JobPaymentsCard(props: { jobId: string; onOpenSchedule?: () => v
       <header className="job-sec__head">
         <h2 className="job-sec__title">Payments</h2>
         {data && data.overdue_count > 0 && (
-          <span className="dash-pill dash-pill--warn">
+          <span className="dash-pill dash-pill--danger">
             {data.overdue_count} overdue{data.worst_state && STATE_COPY[data.worst_state] ? ` — ${STATE_COPY[data.worst_state]}` : ""}
           </span>
         )}

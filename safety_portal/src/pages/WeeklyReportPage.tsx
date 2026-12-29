@@ -244,8 +244,10 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
-  // Shared scroll-spy; the report starts highlighted on its first section.
-  const active = useScrollSpy(SECTIONS.map((s) => s.id)) ?? SECTIONS[0].id;
+  // Shared scroll-spy; the report starts highlighted on its first section. The sections only
+  // exist once a week has loaded, so the spy looks again each time they come and go — without
+  // this it attached to the loading skeleton, found nothing, and the rail said "Header" forever.
+  const active = useScrollSpy(SECTIONS.map((s) => s.id), { observeKey: draft === null }) ?? SECTIONS[0].id;
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async (ws: string) => {
@@ -303,10 +305,13 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
     return (
       <PageShell onHome={onHome} wide>
         {backBar}
-        <p className="login__error" role="alert">{err}</p>
-        <button type="button" className="btn btn--secondary" onClick={() => void load(weekStart)}>
-          Retry
-        </button>
+        <p className="page__heading--eyebrow">Weekly production report</p>
+        <div className="card wpr-failed">
+          <p className="banner banner--err" role="alert">{err}</p>
+          <button type="button" className="btn btn--secondary" onClick={() => void load(weekStart)}>
+            Retry
+          </button>
+        </div>
       </PageShell>
     );
   }
@@ -314,10 +319,31 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
     return (
       <PageShell onHome={onHome} wide>
         {backBar}
+        {/* Shaped like the page it stands in for, so moving between weeks does not jump. */}
         <div aria-busy="true" aria-label="Loading the weekly report">
-          <div className="sched-skel" />
-          <div className="sched-skel" />
-          <div className="sched-skel" />
+          <div className="wpr-head">
+            <div className="wpr-head__name">
+              <p className="page__heading--eyebrow">Weekly production report</p>
+              <div className="sched-skel wpr-skel--title" />
+            </div>
+            <div className="wpr-week">
+              <div className="sched-skel wpr-skel--step" />
+              <div className="sched-skel wpr-skel--date" />
+            </div>
+          </div>
+          <div className="wpr">
+            <div className="wpr-skel__rail" />
+            <div className="wpr__body">
+              {[4, 6].map((fields) => (
+                <div key={fields} className="wpr-sec">
+                  <div className="sched-skel wpr-skel--head" />
+                  <div className="wpr-grid">
+                    {Array.from({ length: fields }, (_, i) => <div key={i} className="sched-skel wpr-skel--field" />)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </PageShell>
     );
@@ -440,40 +466,46 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
     <PageShell onHome={onHome} wide>
       {backBar}
 
-      <p className="page__heading--eyebrow">Weekly production report</p>
-      <h1 className="page__heading">{data.job?.project_name ?? jobId}</h1>
+      <div className="wpr-head">
+        <div className="wpr-head__name">
+          <p className="page__heading--eyebrow">Weekly production report</p>
+          <h1 className="page__heading">{data.job?.project_name ?? jobId}</h1>
+        </div>
 
-      <div className="wpr-week">
-        <button
-          type="button"
-          className="wpr-week__nav"
-          aria-label="Previous week"
-          onClick={() => setWeekStart((w) => shiftWeek(w, -1))}
-        >
-          ←
-        </button>
-        <span className="wpr-week__range">
-          {weekStart} → {weekEndFor(weekStart)}
-        </span>
-        <button
-          type="button"
-          className="wpr-week__nav"
-          aria-label="Next week"
-          onClick={() => setWeekStart((w) => shiftWeek(w, 1))}
-        >
-          →
-        </button>
-        <label className="wpr-field__label" style={{ marginBottom: 0 }}>
-          Week starting (Saturday)
-          <input
-            type="date"
-            className="wpr-week__input"
-            value={weekStart}
-            onChange={(e) =>
-              e.target.value && setWeekStart(weekStartFor(new Date(`${e.target.value}T12:00:00`)))
-            }
-          />
-        </label>
+        <div className="wpr-week">
+          <div className="wpr-week__step">
+            <button
+              type="button"
+              className="wpr-week__nav"
+              aria-label="Previous week"
+              onClick={() => setWeekStart((w) => shiftWeek(w, -1))}
+            >
+              ←
+            </button>
+            <span className="wpr-week__range">
+              {weekStart} → {weekEndFor(weekStart)}
+            </span>
+            <button
+              type="button"
+              className="wpr-week__nav"
+              aria-label="Next week"
+              onClick={() => setWeekStart((w) => shiftWeek(w, 1))}
+            >
+              →
+            </button>
+          </div>
+          <label className="wpr-week__jump">
+            Week starting (Saturday)
+            <input
+              type="date"
+              className="wpr-week__input"
+              value={weekStart}
+              onChange={(e) =>
+                e.target.value && setWeekStart(weekStartFor(new Date(`${e.target.value}T12:00:00`)))
+              }
+            />
+          </label>
+        </div>
       </div>
 
       {carried && (
@@ -547,21 +579,25 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               Incident reports do not carry an OSHA case classification, so these counts cannot be
               derived — they are the office&apos;s record.
             </p>
-            <table className="wpr-table">
+            <table className="wpr-table wpr-table--counts">
               <thead>
-                <tr><th>Site safety record</th><th>This month</th><th>Project to date</th></tr>
+                <tr>
+                  <th>Site safety record</th>
+                  <th className="wpr-table__num">This month</th>
+                  <th className="wpr-table__num">Project to date</th>
+                </tr>
               </thead>
               <tbody>
                 {SAFETY_ROWS.map(({ key, label }) => (
                   <tr key={key}>
                     <td><strong>{label}</strong></td>
-                    <td data-cell="This month">
+                    <td className="wpr-table__num" data-cell="This month">
                       <input type="number" min={0} inputMode="numeric" className="wpr-num"
                              aria-label={`${label} this month`}
                              value={draft.safety[key].month}
                              onChange={(e) => set("safety", { ...draft.safety, [key]: { ...draft.safety[key], month: e.target.value } })} />
                     </td>
-                    <td data-cell="Project to date">
+                    <td className="wpr-table__num" data-cell="Project to date">
                       <input type="number" min={0} inputMode="numeric" className="wpr-num"
                              aria-label={`${label} project to date`}
                              value={draft.safety[key].to_date}
@@ -589,19 +625,19 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               Conditions and temperature come from the daily reports. A <strong>weather day</strong> is
               a delay claim, so it is yours to mark — never inferred from the conditions text.
             </p>
-            <table className="wpr-table">
+            <table className="wpr-table wpr-table--weather">
               <thead>
-                <tr><th>Date</th><th>Conditions</th><th>Avg temp</th><th>Weather day</th></tr>
+                <tr><th>Date</th><th>Conditions</th><th className="wpr-table__num">Avg temp</th><th>Weather day</th></tr>
               </thead>
               <tbody>
                 {data.weather.days.length === 0 && (
-                  <tr><td colSpan={4}>No daily reports filed this week.</td></tr>
+                  <tr><td className="wpr-empty" colSpan={4}>No daily reports filed this week.</td></tr>
                 )}
                 {data.weather.days.map((d) => (
                   <tr key={d.work_date}>
                     <td data-cell="Date"><strong>{d.work_date}</strong></td>
                     <td data-cell="Conditions">{d.conditions || "—"}</td>
-                    <td data-cell="Avg temp">{d.avg_temp || "—"}</td>
+                    <td className="wpr-table__num" data-cell="Avg temp">{d.avg_temp || "—"}</td>
                     <td>
                       <label className="wpr-daymark">
                         <input type="checkbox" checked={draft.inclement.has(d.work_date)}
@@ -619,7 +655,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                 ))}
               </tbody>
             </table>
-            <label className="wpr-field" style={{ maxWidth: "22rem", marginTop: "var(--space-4)" }}>
+            <label className="wpr-field wpr-field--total">
               <span className="wpr-field__label">Total weather days to date</span>
               <input type="number" min={0} inputMode="numeric" className="wpr-num"
                      value={draft.weather_days_to_date}
@@ -648,9 +684,14 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               field — so enter them here.
               {" "}The job logged <strong>{data.labor.total_hours}</strong> hours in total this week.
             </p>
-            <table className="wpr-table">
+            <table className="wpr-table wpr-table--labor">
               <thead>
-                <tr><th>Company</th><th># of workers</th><th>Man hours</th><th /></tr>
+                <tr>
+                  <th>Company</th>
+                  <th className="wpr-table__num"># of workers</th>
+                  <th className="wpr-table__num">Man hours</th>
+                  <th />
+                </tr>
               </thead>
               <tbody>
                 {draft.labor.map((r, i) => (
@@ -659,16 +700,16 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                       <input className="wpr-field__input" aria-label={`Company ${i + 1}`} value={r.company}
                              onChange={(e) => { const n = [...draft.labor]; n[i] = { ...r, company: e.target.value }; set("labor", n); }} />
                     </td>
-                    <td data-cell="Workers">
+                    <td className="wpr-table__num" data-cell="Workers">
                       <input className="wpr-num" inputMode="numeric" aria-label={`Workers for row ${i + 1}`} value={r.workers}
                              onChange={(e) => { const n = [...draft.labor]; n[i] = { ...r, workers: e.target.value }; set("labor", n); }} />
                     </td>
-                    <td data-cell="Man hours">
+                    <td className="wpr-table__num" data-cell="Man hours">
                       <input className="wpr-num" inputMode="decimal" aria-label={`Man hours for row ${i + 1}`} value={r.man_hours}
                              onChange={(e) => { const n = [...draft.labor]; n[i] = { ...r, man_hours: e.target.value }; set("labor", n); }} />
                     </td>
-                    <td>
-                      <button type="button" className="btn btn--danger"
+                    <td className="wpr-table__act">
+                      <button type="button" className="btn btn--danger btn--sm"
                               aria-label={`Remove labor row ${i + 1}`}
                               onClick={() => set("labor", draft.labor.filter((_, j) => j !== i))}>
                         Remove
@@ -678,7 +719,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                 ))}
               </tbody>
             </table>
-            <button type="button" className="btn btn--secondary" style={{ marginTop: "var(--space-3)" }}
+            <button type="button" className="btn btn--secondary wpr-after"
                     onClick={() => set("labor", [...draft.labor, { company: "", workers: "", man_hours: "" }])}>
               Add company
             </button>
@@ -690,22 +731,21 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               <h2 className="wpr-sec__title">Construction progress</h2>
               <span className="wpr-sec__tag wpr-sec__tag--yours">Yours to write</span>
             </header>
-            <p className="wpr-sec__hint">
-              {data.schedule === null
-                ? "No schedule is imported for this job, so the report's percent-complete table will say so. Upload and commit a project schedule to fill it."
-                : `Percentages come from the committed project schedule — ${data.schedule.task_count} active task(s)` +
-                  (data.schedule.behind.length
-                    ? `, ${data.schedule.behind.length} behind schedule as of ${data.schedule.today} (seeded into Critical Items below).`
-                    : ", none behind schedule.")}
+            <div className="wpr-sec__lead">
+              <p className="wpr-sec__hint">
+                {data.schedule === null
+                  ? "No schedule is imported for this job, so the report's percent-complete table will say so. Upload and commit a project schedule to fill it."
+                  : `Percentages come from the committed project schedule — ${data.schedule.task_count} active task(s)` +
+                    (data.schedule.behind.length
+                      ? `, ${data.schedule.behind.length} behind schedule as of ${data.schedule.today} (seeded into Critical Items below).`
+                      : ", none behind schedule.")}
+              </p>
               {onOpenSchedule && (
-                <>
-                  {" "}
-                  <button type="button" className="btn btn--secondary" onClick={() => onOpenSchedule(jobId)}>
-                    Open the schedule page →
-                  </button>
-                </>
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => onOpenSchedule(jobId)}>
+                  Open the schedule page →
+                </button>
               )}
-            </p>
+            </div>
             {data.schedule?.truncated && (
               <p className="wpr-banner wpr-banner--warn">
                 The percent table shows the first {data.schedule.task_count} tasks — not the whole
@@ -717,21 +757,21 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                 whole premise is that the office sees what the document will say. Read-only —
                 the numbers are the committed schedule's, marked off on the schedule page. */}
             {data.schedule !== null && data.schedule.sections.length > 0 && (
-              <table className="wpr-table">
+              <table className="wpr-table wpr-table--progress">
                 <thead>
                   <tr>
                     <th>Section</th>
                     <th>Task</th>
-                    <th>Complete</th>
+                    <th className="wpr-table__num">Complete</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.schedule.sections.flatMap((s) =>
                     s.items.map((it, i) => (
-                      <tr key={`${s.name}-${it.label}-${i}`}>
+                      <tr key={`${s.name}-${it.label}-${i}`} className={i === 0 ? "wpr-table__group" : undefined}>
                         <td data-cell="Section">{i === 0 ? <strong>{s.name}</strong> : ""}</td>
                         <td data-cell="Task">{it.label}</td>
-                        <td data-cell="Complete">{it.percent === null ? "—" : `${it.percent}%`}</td>
+                        <td className="wpr-table__num" data-cell="Complete">{it.percent === null ? "—" : `${it.percent}%`}</td>
                       </tr>
                     )),
                   )}
@@ -780,7 +820,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
             </p>
             <WeeklyPhotoUpload jobId={jobId} weekStart={data.week.start} onPoolChanged={() => void refreshPhotos()} />
             {data.photos.available.length === 0 && (
-              <p className="wpr-photos__empty">
+              <p className="wpr-empty">
                 No screened photos for this week yet. Photos from the crews&apos; daily reports
                 appear here once screening finishes — or add your own above.
               </p>
@@ -823,7 +863,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               ))}
             </ul>
             {data.photos.available.length > 0 && (
-              <button type="button" className="btn btn--secondary" style={{ marginTop: "var(--space-3)" }}
+              <button type="button" className="btn btn--secondary wpr-after"
                       onClick={() => set("photos", [])}>
                 Use no photos this week
               </button>
@@ -867,13 +907,13 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               </p>
             )}
             {deliveriesResetPending ? (
-              <p className="wpr-sec__hint">
+              <p className="wpr-empty">
                 Reset — the live import ({data.deliveries_import_count} row(s)) returns when you
                 save.
               </p>
             ) : (
               <>
-                <table className="wpr-table">
+                <table className="wpr-rec wpr-rec--deliveries">
                   <thead>
                     <tr>
                       <th>Date</th><th>Item</th><th>Part no.</th><th>Qty</th><th>Unit</th>
@@ -883,7 +923,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                   <tbody>
                     {(draft.deliveries ?? data.deliveries).length === 0 && (
                       <tr>
-                        <td colSpan={10}>
+                        <td className="wpr-empty" colSpan={10}>
                           {draft.deliveries === null
                             ? "No deliveries recorded this week."
                             : "No deliveries will appear on this report (curated empty)."}
@@ -915,7 +955,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                                    onChange={(e) => editDelivery(i, { qty: e.target.value })} />
                           </td>
                           <td data-cell="Unit">
-                            <input className="wpr-num" value={d.unit}
+                            <input className="wpr-field__input" value={d.unit}
                                    aria-label={`Delivery ${i + 1} unit`}
                                    onChange={(e) => editDelivery(i, { unit: e.target.value })} />
                           </td>
@@ -938,8 +978,8 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                               happened at the gate, kept for context and dropped by the PDF —
                               not a thing the office should re-assert from a report screen. */}
                           <td data-cell="Mark"><span className={chip.className}>{chip.label}</span></td>
-                          <td>
-                            <button type="button" className="btn btn--danger"
+                          <td className="wpr-rec__act">
+                            <button type="button" className="btn btn--danger btn--sm"
                                     aria-label={`Remove delivery row ${i + 1}`}
                                     onClick={() => removeDelivery(i)}>
                               Remove
@@ -950,7 +990,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                     })}
                   </tbody>
                 </table>
-                <div className="dash-row" style={{ marginTop: "var(--space-3)" }}>
+                <div className="wpr-actions">
                   <button type="button" className="btn btn--secondary" onClick={addDelivery}>
                     Add delivery
                   </button>
@@ -964,8 +1004,8 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               </>
             )}
 
-            <header className="wpr-sec__head" style={{ marginTop: "var(--space-6)" }}>
-              <h3 className="wpr-sec__title" style={{ fontSize: "var(--fs-base)" }}>
+            <header className="wpr-sec__head wpr-sec__head--sub">
+              <h3 className="wpr-sec__title">
                 Material problems this week
               </h3>
               {draft.material_incidents === null ? (
@@ -988,20 +1028,20 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               </p>
             )}
             {incidentsResetPending ? (
-              <p className="wpr-sec__hint">
+              <p className="wpr-empty">
                 Reset — the live import ({data.material_incidents_import_count} row(s)) returns
                 when you save.
               </p>
             ) : (
               <>
-                <table className="wpr-table">
+                <table className="wpr-rec wpr-rec--problems">
                   <thead>
                     <tr><th>Date</th><th>Material</th><th>Issue</th><th>Detail</th><th /></tr>
                   </thead>
                   <tbody>
                     {(draft.material_incidents ?? data.material_incidents).length === 0 && (
                       <tr>
-                        <td colSpan={5}>
+                        <td className="wpr-empty" colSpan={5}>
                           {draft.material_incidents === null
                             ? "No material problems reported this week."
                             : "No material problems will appear on this report (curated empty)."}
@@ -1030,8 +1070,8 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                                  aria-label={`Material problem ${i + 1} detail`}
                                  onChange={(e) => editIncident(i, { details: e.target.value })} />
                         </td>
-                        <td>
-                          <button type="button" className="btn btn--danger"
+                        <td className="wpr-rec__act">
+                          <button type="button" className="btn btn--danger btn--sm"
                                   aria-label={`Remove material problem row ${i + 1}`}
                                   onClick={() => removeIncident(i)}>
                             Remove
@@ -1041,7 +1081,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                     ))}
                   </tbody>
                 </table>
-                <div className="dash-row" style={{ marginTop: "var(--space-3)" }}>
+                <div className="wpr-actions">
                   <button type="button" className="btn btn--secondary" onClick={addIncident}>
                     Add problem
                   </button>
@@ -1054,7 +1094,7 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
                 </div>
               </>
             )}
-            <p className="wpr-sec__hint" style={{ marginTop: "var(--space-3)" }}>
+            <p className="wpr-sec__hint wpr-after">
               This list seeds the Critical items box above, so curating it changes that seed —
               unless you have edited the Critical items text yourself, which always wins.
             </p>
@@ -1071,22 +1111,22 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
               them from here.
             </p>
             <div className="wpr-grid">
-              <label className="wpr-field">
+              <label className="wpr-field wpr-grid__wide">
                 <span className="wpr-field__label">Pending RFIs</span>
                 <input className="wpr-field__input" value={draft.rfis}
                        onChange={(e) => set("rfis", e.target.value)} />
               </label>
-              <label className="wpr-field">
+              <label className="wpr-field wpr-grid__wide">
                 <span className="wpr-field__label">Pending submittals</span>
                 <input className="wpr-field__input" value={draft.submittals}
                        onChange={(e) => set("submittals", e.target.value)} />
               </label>
-              <label className="wpr-field">
+              <label className="wpr-field wpr-grid__wide">
                 <span className="wpr-field__label">IFC review</span>
                 <input className="wpr-field__input" value={draft.ifc_review}
                        onChange={(e) => set("ifc_review", e.target.value)} />
               </label>
-              <label className="wpr-field">
+              <label className="wpr-field wpr-grid__wide">
                 <span className="wpr-field__label">Pending change orders</span>
                 <input className="wpr-field__input" value={draft.change_orders}
                        onChange={(e) => set("change_orders", e.target.value)} />
@@ -1097,16 +1137,17 @@ export function WeeklyReportPage({ jobId, onBack, onHome, onOpenSchedule }: Prop
       </div>
 
       <div className="wpr-save">
-        <span className={`wpr-save__state${dirty ? " wpr-save__state--dirty" : ""}`}>
-          <span className="wpr-save__dot" aria-hidden="true" />
-          {dirty ? "Unsaved changes" : data.office.saved ? "All changes saved" : "Nothing saved for this week yet"}
-        </span>
-        {data.office.updated_by && (
-          <span className="wpr-sec__hint" style={{ margin: 0 }}>
-            Last saved by {data.office.updated_by}
+        <div className="wpr-save__info">
+          <span className={`wpr-save__state${dirty ? " wpr-save__state--dirty" : ""}`}>
+            <span className="wpr-save__dot" aria-hidden="true" />
+            {dirty ? "Unsaved changes" : data.office.saved ? "All changes saved" : "Nothing saved for this week yet"}
           </span>
-        )}
-        <span className="wpr-save__spacer" />
+          {data.office.updated_by && (
+            <span className="wpr-save__by">
+              Last saved by {data.office.updated_by}
+            </span>
+          )}
+        </div>
         <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void save()}>
           {busy ? "Saving…" : "Save weekly report inputs"}
         </button>

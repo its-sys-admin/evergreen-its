@@ -75,14 +75,16 @@ function FieldInput({
   value,
   onChange,
   placeholder,
+  className = "",
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  className?: string;
 }) {
   return (
-    <label className="field">
+    <label className={`field ${className}`}>
       <span className="field__label">{label}</span>
       <input className="field__input" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
     </label>
@@ -344,31 +346,33 @@ export function TermsProfilesEditor({
       {terms.length === 0 ? (
         <p className="muted">No terms profiles configured.</p>
       ) : (
-        <div className="dash-grid">
+        <div className="po-config__entries">
           {terms.map((t) => (
-            <section key={t.id} className="card" aria-label={`${t.label} terms profile`}>
-              <div className="po-config__terms-head">
-                <strong>{t.label}</strong>
-              </div>
-              <div className="dash-chips">
-                <span className="dash-chip">{t.kind === "attach" ? "Attached" : "Library"}</span>
-                {t.current_version && <span className="dash-chip">v: {t.current_version}</span>}
-              </div>
-              {t.description && <p className="muted po-config__terms-desc">{t.description}</p>}
-              {t.kind === "attach" && t.render_line ? (
-                <p className="muted po-config__line">{t.render_line}</p>
-              ) : t.tokens.length > 0 ? (
-                <div className="po-config__block">
-                  <div className="field__label">Substituted tokens</div>
-                  <div className="dash-chips">
-                    {t.tokens.map((tok) => (
-                      <span key={tok} className="dash-chip">
-                        {tok}
-                      </span>
-                    ))}
-                  </div>
+            <section key={t.id} className="po-config__entry" aria-label={`${t.label} terms profile`}>
+              <div>
+                <strong className="po-config__entry-title">{t.label}</strong>
+                <div className="dash-chips">
+                  <span className="dash-chip">{t.kind === "attach" ? "Attached" : "Library"}</span>
+                  {t.current_version && <span className="dash-chip">v: {t.current_version}</span>}
                 </div>
-              ) : null}
+              </div>
+              <div>
+                {t.description && <p className="muted">{t.description}</p>}
+                {t.kind === "attach" && t.render_line ? (
+                  <p className="muted po-config__line">{t.render_line}</p>
+                ) : t.tokens.length > 0 ? (
+                  <div>
+                    <div className="dash-card__label">Substituted tokens</div>
+                    <div className="dash-chips">
+                      {t.tokens.map((tok) => (
+                        <span key={tok} className="dash-chip po-config__code">
+                          {tok}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             </section>
           ))}
         </div>
@@ -376,14 +380,14 @@ export function TermsProfilesEditor({
 
       {canManage &&
         (termsOpen ? (
-          <form className="accounts__editor" onSubmit={submitTerms}>
+          <form className="accounts__editor po-config__editor office-fields" onSubmit={submitTerms}>
             <p className="po-config__legal-note" role="note">
               <strong>Legal-review gate.</strong> This mints a NEW terms version with{" "}
               <code>legal_review: pending</code>. It is NOT used until the operator clears the legal
               review and points the profile&rsquo;s <code>current_version</code> at it — the editor mints
               the version; activation is a separate operator step.
             </p>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Profile</span>
               <select
                 className="field__input"
@@ -399,6 +403,7 @@ export function TermsProfilesEditor({
               </select>
             </label>
             <FieldInput
+              className="office-half"
               label="New version name (lowercase, e.g. standard_17_v2)"
               value={tf.target_version}
               placeholder="standard_17_v2"
@@ -415,14 +420,14 @@ export function TermsProfilesEditor({
             </div>
           </form>
         ) : makeCurrentOpen ? (
-          <form className="accounts__editor" onSubmit={submitMakeCurrent}>
+          <form className="accounts__editor po-config__editor office-fields" onSubmit={submitMakeCurrent}>
             <p className="po-config__legal-note" role="note">
               <strong>Legal activation.</strong> Making a version current CLEARS its legal review and
               points the profile&rsquo;s <code>current_version</code> at it, so new documents render it.
               This is the legally-significant step — confirm you have reviewed the exact clause text
               before making it live.
             </p>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Profile</span>
               <select
                 className="field__input"
@@ -437,7 +442,7 @@ export function TermsProfilesEditor({
                 ))}
               </select>
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Version to make current</span>
               <select
                 className="field__input"
@@ -453,7 +458,7 @@ export function TermsProfilesEditor({
                 ))}
               </select>
             </label>
-            <label className="field">
+            <label className="field office-check">
               <span className="field__label">
                 <input
                   type="checkbox"
@@ -474,7 +479,7 @@ export function TermsProfilesEditor({
             </div>
           </form>
         ) : newProfileOpen ? (
-          <form className="accounts__editor" onSubmit={submitNewProfile}>
+          <form className="accounts__editor po-config__editor office-fields" onSubmit={submitNewProfile}>
             <p className="po-config__legal-note" role="note">
               <strong>New terms profile.</strong> This mints a brand-new profile. A <strong>Library</strong>{" "}
               profile ships its first version with <code>legal_review: pending</code> — it is selectable
@@ -482,12 +487,13 @@ export function TermsProfilesEditor({
               profile is a fixed reference line to an externally-negotiated GTC.
             </p>
             <FieldInput
+              className="office-half"
               label="Profile id (lowercase, e.g. vendor_acme)"
               value={npf.profile_id}
               placeholder="vendor_acme"
               onChange={(v) => setNpf({ ...npf, profile_id: v })}
             />
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Kind</span>
               <select
                 className="field__input"
@@ -499,11 +505,12 @@ export function TermsProfilesEditor({
                 <option value="attach">Attach — reference line to a negotiated GTC</option>
               </select>
             </label>
-            <FieldInput label="Label" value={npf.label} placeholder="ACME vendor terms" onChange={(v) => setNpf({ ...npf, label: v })} />
-            <FieldInput label="Description (optional)" value={npf.description} onChange={(v) => setNpf({ ...npf, description: v })} />
+            <FieldInput className="office-half" label="Label" value={npf.label} placeholder="ACME vendor terms" onChange={(v) => setNpf({ ...npf, label: v })} />
+            <FieldInput className="office-half" label="Description (optional)" value={npf.description} onChange={(v) => setNpf({ ...npf, description: v })} />
             {npf.kind === "library" ? (
               <>
                 <FieldInput
+                  className="office-half"
                   label="Initial version id (lowercase, e.g. v1)"
                   value={npf.version_id}
                   placeholder="v1"
@@ -534,14 +541,14 @@ export function TermsProfilesEditor({
             </div>
           </form>
         ) : (
-          <div className="jha__actions">
-            <button className="btn btn--edit" type="button" onClick={openTerms}>
+          <div className="jha__actions po-config__actions">
+            <button className="btn btn--edit btn--sm" type="button" onClick={openTerms}>
               Add a terms version
             </button>
-            <button className="btn btn--edit" type="button" onClick={openMakeCurrent}>
+            <button className="btn btn--edit btn--sm" type="button" onClick={openMakeCurrent}>
               Make a version current
             </button>
-            <button className="btn btn--edit" type="button" onClick={openNewProfile}>
+            <button className="btn btn--edit btn--sm" type="button" onClick={openNewProfile}>
               New terms profile
             </button>
           </div>

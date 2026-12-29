@@ -1,84 +1,202 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Safety Portal design tokens (Phase 2)
+   ITS Portal design tokens — two themes, one set of roles.
 
-   Palette is field-first: high contrast, large type. Every text pair below is
-   WCAG 2.1 AA-verified (4.5:1 normal / 3:1 large·UI):
-     white-on-BRG        12.33:1   PASS   (all text on green)
-     black-on-surface    17.85:1   PASS   (body)
-     black-on-white      19.30:1   PASS   (body)
-     muted-on-surface     ~7:1     PASS   (secondary text)
-   GOLD IS DECORATIVE ONLY. gold-on-white = 2.46:1 (FAILS even the 3:1 UI floor),
-   gold-on-BRG = 5.01:1 (marginal). Gold is used only as an accent rule ON GREEN,
-   never as text and never as a focus indicator on light surfaces.
+   ROLES, NOT COLOURS. A component names the JOB a colour does (`--c-card`, `--c-brand`,
+   `--c-fill`), never the colour itself, because one colour does different jobs in the
+   two themes. British Racing Green is the plain case: by day it is both the button fill
+   AND the heading ink; by night it can only be the fill, since green ink on a green-black
+   ground disappears. So the fill (`--c-fill`) and the ink (`--c-brand`) are separate
+   roles that happen to share a value in the light theme.
 
-   Design-refinement pass (2026-07) — display-face (--font-display, Barlow Semi
-   Condensed) text pairs, verified by the same method. Barlow renders in --c-black /
-   --c-brg on light surfaces or white-on-green ONLY:
-     brg-on-white        12.33:1  PASS   (headings, table headers, tab labels)
-     brg-on-surface      ~11.4:1  PASS   (headings/eyebrows on the page ground)
-     muted-on-white       ~7.9:1  PASS   (day-phase eyebrows inside white cards —
-                                          0.78rem/600: small text, ≥4.5:1 required)
-     danger-on-#fdf1f1    ~7.4:1  PASS   (critical-callout red ink on its tint)
-   The day-rail's gold TICKS and the critical callout's BRG/gold hazard STRIPES are
-   gold-as-decoration (non-text, no AA floor); gold text stays banned on light.
+   Raw colour values live in THIS FILE ONLY. tests/test_portal_theme_tokens.py enforces
+   that, checks both themes define the same roles, and recomputes the contrast of every
+   pair the portal draws, in both themes, from the values below.
+
+   HOW THE THEME IS CHOSEN. src/lib/theme.ts stamps `data-theme` on <html> before the
+   first render: the person's own choice if they made one, else the device setting. The
+   dark block is scoped to `@media screen` so a printout is always ink on white paper.
+
+   CONTRAST (WCAG 2.1 AA: 4.5:1 text, 3:1 control boundaries and graphics)
+                             light      dark
+     ink on card             17.8       13.5
+     muted on card             7.5        7.8
+     brand on card           12.3        9.7
+     on-fill on fill         12.3        7.6
+     danger on card            8.2        8.3
+     control edge on card      3.6        4.0      (was 1.45 — field boxes vanished in sun)
+     meter on its track        6.1        4.7
+
+   GOLD IS DECORATION. On a light ground it is 2.46:1 — under even the 3:1 graphics
+   floor — so it is never text and never the only carrier of a meaning. It is a rule, a
+   tick or a button border; the words beside it say the thing.
    ───────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* Brand */
-  --c-brg: #013d2b;        /* deep British racing green — headers, structural fills */
-  --c-brg-700: #012a1e;    /* darker BRG — gradients / pressed states */
-  --c-brg-900: #011d14;    /* deepest BRG — maximalist header gradient floor */
-  --c-gold: #c6a04d;       /* DECORATIVE accent ON GREEN only — never text on light */
+  color-scheme: light;
 
-  /* Ink + surfaces */
-  --c-black: #0e0e0e;      /* body text on light */
-  --c-white: #ffffff;
-  --c-on-brg: #ffffff;     /* text on green */
-  --c-surface: #f7f6f2;    /* page background */
-  --c-surface-2: #efeee8;  /* raised card alt / disabled */
-  --c-line: #d8d6cd;       /* hairlines on light */
-  --c-muted: #54514a;      /* secondary text on light (AA on surface) */
-  --c-danger: #9b1c1c;     /* error text (AA on light) */
-  --c-focus: #013d2b;      /* focus ring on light = BRG (12.3:1) — accessible, not gold */
+  /* The page's side padding, and the same clear of a phone's notch when it is on its side.
+     Anything that runs to the screen's edge undoes exactly this. */
+  --gutter: clamp(16px, 4vw, 28px);
+  --gutter-l: max(var(--gutter), env(safe-area-inset-left, 0px));
+  --gutter-r: max(var(--gutter), env(safe-area-inset-right, 0px));
 
-  /* Type — larger base for outdoor legibility */
-  --fs-sm: 0.875rem;
-  --fs-base: 1.0625rem;    /* 17px */
-  --fs-lg: 1.25rem;
-  --fs-xl: 1.625rem;
-  --fs-2xl: 2rem;
+  /* ── Brand constants: the same in both themes ───────────────────────────── */
+  --brand-green: #013d2b;       /* British racing green — the header field */
+  --brand-green-deep: #011d14;  /* the foot of the header field */
+  --brand-gold: #c6a04d;
+  --brand-gold-ramp: linear-gradient(180deg, #f6e7b4 0%, #e7c977 24%, #c6a04d 56%, #9b7a33 100%);
+  /* The header's solar array. Not a stock texture: these are the panels of the Evergreen mark
+     (public/evergreen-logo.svg) — same 36.4 x 43.4 module, same 41.67-degree lean, same
+     teal row over green row — carried on past the edge of the logo. */
+  --img-array: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='338' viewBox='0 0 900 338'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%231b8f8c'/%3E%3Cstop offset='1' stop-color='%230a4a47'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-color='%230f7a45'/%3E%3Cstop offset='1' stop-color='%2302502a'/%3E%3C/linearGradient%3E%3Cpattern id='p' width='107' height='112.6' patternUnits='userSpaceOnUse' patternTransform='skewX(-41.67)'%3E%3Cpath d='M0 0h36.4v43.4H0zM53.5 0h36.4v43.4H53.5z' fill='url(%23a)'/%3E%3Cpath d='M0 56.3h36.4v43.4H0zM53.5 56.3h36.4v43.4H53.5z' fill='url(%23b)'/%3E%3C/pattern%3E%3ClinearGradient id='f' x2='1' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='.48' stop-color='%23fff' stop-opacity='.05'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='.8'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Cpath d='M0 0h900v338H0z' fill='url(%23f)'/%3E%3C/mask%3E%3C/defs%3E%3Cpath d='M0 0h900v338H0z' fill='url(%23p)' mask='url(%23m)'/%3E%3C/svg%3E");
+  --on-brand: #ffffff;          /* text and controls on the header field */
+  --on-brand-line: rgba(255, 255, 255, 0.55);
+  --on-brand-hover: rgba(255, 255, 255, 0.12);
+
+  /* Signatures and scanned source pages are ink on white paper in BOTH themes: the
+     stroke is stored and printed black, and a scan is evidence — neither gets inverted. */
+  --c-paper: #ffffff;
+  --c-paper-line: #82918a;
+
+  /* ── Surfaces, lowest to highest ────────────────────────────────────────── */
+  --c-ground: #f0f4f1;          /* the page */
+  --c-sunken: #f5f8f6;          /* a well inside a card */
+  --c-card: #ffffff;
+  --c-raised: #e5ebe7;          /* hover, meter tracks, neutral pills */
+  --c-field: #ffffff;           /* the inside of an input */
+
+  /* ── Ink ────────────────────────────────────────────────────────────────── */
+  --c-ink: #0f1a15;
+  --c-muted: #4a5851;
+  --c-heading: #013d2b;
+  --c-brand: #013d2b;           /* active, linked, "this is ours" ink and borders */
+
+  /* ── Lines ──────────────────────────────────────────────────────────────── */
+  --c-line: #d6dfd9;            /* hairlines: separation only */
+  --c-control: #7b8b83;         /* the edge of anything you can type in or tap */
+  --c-gold: #c6a04d;
+
+  /* ── Fills ──────────────────────────────────────────────────────────────── */
+  --c-fill: #013d2b;
+  --c-fill-hover: #012a1e;
+  --c-on-fill: #ffffff;
+  --c-meter: #0b6245;
+  --c-danger: #9b1c1c;          /* ink and borders */
+  --c-danger-fill: #9b1c1c;
+  --c-danger-fill-hover: #7e1616;
+
+  /* ── Washes: a tinted ground behind a status ────────────────────────────── */
+  --c-ok-wash: #e3f2e8;
+  --c-ok-line: #9ccbb0;
+  --c-note-wash: #fdf6e2;
+  --c-danger-wash: #fcebea;
+  --c-danger-wash-faint: #fef8f7;
+  --c-danger-line: #e2a9a6;
+  --c-hazard-wash: #fdf1f1;     /* life-safety callouts only */
+
+  --c-focus: #013d2b;
+  --c-focus-halo: rgba(198, 160, 77, 0.38);
+  --c-scrim: rgba(5, 18, 12, 0.5);
+  --c-hatch: rgba(15, 26, 21, 0.035);
+  --c-edge: rgba(1, 45, 32, 0.2);  /* the shadow that says a table scrolls */
+
+  /* Elevation is a shadow by day. The tint is the brand green, not neutral black. */
+  --shadow: 0 1px 2px rgba(1, 45, 32, 0.07), 0 2px 6px rgba(1, 45, 32, 0.05);
+  --shadow-lg: 0 2px 4px rgba(1, 45, 32, 0.08), 0 12px 28px rgba(1, 45, 32, 0.13);
+  --shadow-up: 0 -6px 18px rgba(1, 45, 32, 0.1);
+  --shadow-press: 0 1px 2px rgba(1, 29, 20, 0.22);
+
+  /* A data: URI cannot read a custom property, so the select chevron is one per theme. */
+  --img-chevron: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23013d2b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* ── Type ───────────────────────────────────────────────────────────────── */
+  --fs-xs: 0.8125rem;           /* 13px — the floor. Nothing on the site is smaller. */
+  --fs-sm: 0.9375rem;           /* 15px */
+  --fs-base: 1.0625rem;         /* 17px — read at arm's length, outdoors */
+  --fs-lg: 1.3125rem;
+  --fs-xl: 1.75rem;
+  --fs-2xl: 2.25rem;
   --lh: 1.5;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif;
-  /* Display / signage face — "signage for structure, system for prose". Barlow Semi
-     Condensed (DIN lineage — the subject's own industrial/highway letterforms;
-     condensed = more heading per phone-width) carries STRUCTURE ONLY: headings,
-     eyebrows, pills/badges, tabs, table headers, button labels, big numerics.
-     Body/prose/inputs stay on --font (the 17px system stack is a deliberate field
-     choice — outdoor legibility, zero payload). Self-hosted; fallbacks condensed-first. */
+  /* Signage face — "signage for structure, system for prose". Barlow Semi Condensed (DIN
+     lineage: highway and plant lettering; condensed = more heading per phone width)
+     carries headings, labels, pills, tabs, table heads, buttons and big numerals. Prose
+     and inputs stay on --font: outdoor legibility, zero payload. */
   --font-display: "Barlow Semi Condensed", "Avenir Next Condensed", "Arial Narrow",
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
-  /* Spacing scale — 8px grid with a 4px half-step. New spacing reaches for these
-     instead of ad-hoc pixel values; --gap (16px) remains and equals --space-4. */
+  /* ── Space: 8px grid, 4px half-step ─────────────────────────────────────── */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-12: 48px;
 
-  /* Geometry */
-  --tap: 48px;             /* min tap target */
-  --radius: 10px;
-  --radius-sm: 6px;
+  /* ── Geometry ───────────────────────────────────────────────────────────── */
+  --tap: 48px;                  /* min tap target */
+  --radius: 12px;               /* a container */
+  --radius-sm: 8px;             /* a control inside it */
   --gap: 16px;
   --maxw: 920px;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 8px 24px rgba(1, 61, 43, 0.14);
 
-  /* Layering — the SPA's first and only z-index. Everything else in the portal
-     stacks by DOM order, so this is a scale to slot into rather than a number to
-     out-bid: a full-viewport sheet portaled to <body> sits above all page chrome.
-     Add new layers here (e.g. a future toast) instead of inventing bare numbers. */
+  /* Layering — everything else stacks by DOM order, so this is a scale to slot into
+     rather than a number to out-bid. */
+  --z-modal: 100;
   --z-sheet: 1000;
+}
+
+/* ── Night ──────────────────────────────────────────────────────────────────────
+   The same yard after dark: the ground is racing green with the light taken out of it,
+   not neutral black, and surfaces come FORWARD by getting lighter because a shadow does
+   not read on a dark ground. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --c-ground: #091812;
+    --c-sunken: #0d1f17;
+    --c-card: #12291f;
+    --c-raised: #1e3c2f;
+    --c-field: #0a1b14;
+
+    --c-ink: #eaf2ed;
+    --c-muted: #a9bdb2;
+    --c-heading: #d3eadd;
+    --c-brand: #a3d9bf;
+
+    --c-line: #28453a;
+    --c-control: #688a79;
+    --c-gold: #cfa954;
+
+    --c-fill: #0b6047;
+    --c-fill-hover: #0e7255;
+    --c-on-fill: #ffffff;
+    --c-meter: #4cb486;
+    --c-danger: #ffa79c;
+    --c-danger-fill: #9e2b26;
+    --c-danger-fill-hover: #b5332d;
+
+    --c-ok-wash: #143d2b;
+    --c-ok-line: #2f7154;
+    --c-note-wash: #2e2913;
+    --c-danger-wash: #3a1c1c;
+    --c-danger-wash-faint: #22241c;
+    --c-danger-line: #7b3a37;
+    --c-hazard-wash: #3a1c1c;
+
+    --c-focus: #e2c27a;
+    --c-focus-halo: rgba(207, 169, 84, 0.34);
+    --c-scrim: rgba(2, 8, 5, 0.72);
+    --c-hatch: rgba(233, 241, 236, 0.035);
+    --c-edge: rgba(0, 0, 0, 0.6);
+
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 12px 30px rgba(0, 0, 0, 0.5);
+    --shadow-up: 0 -8px 20px rgba(0, 0, 0, 0.45);
+    --shadow-press: 0 1px 2px rgba(0, 0, 0, 0.45);
+
+    --img-chevron: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a3d9bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
 }

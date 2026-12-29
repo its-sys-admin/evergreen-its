@@ -122,6 +122,7 @@ export function FormRequestPage({ onBack }: { onBack: () => void }) {
           available to you for 24 hours.
         </p>
 
+        <section className="card form-request__filters">
         <label className="field">
           <span className="field__label">Job</span>
           <select
@@ -138,10 +139,6 @@ export function FormRequestPage({ onBack }: { onBack: () => void }) {
             ))}
           </select>
         </label>
-
-        {jobId && months.length === 0 ? (
-          <p className="muted">No filed forms for this job yet.</p>
-        ) : null}
 
         {jobId && months.length > 0 ? (
           <>
@@ -180,15 +177,20 @@ export function FormRequestPage({ onBack }: { onBack: () => void }) {
             </label>
           </>
         ) : null}
+        </section>
+
+        {jobId && months.length === 0 ? (
+          <p className="dash-empty">No filed forms for this job yet.</p>
+        ) : null}
 
         {loading ? <p className="muted">Loading…</p> : null}
         {selectedMonth && filed && filed.length === 0 ? (
-          <p className="muted">No filed forms for this month.</p>
+          <p className="dash-empty">No filed forms for this month.</p>
         ) : null}
 
         {filed && filed.length > 0 ? (
-          <>
-            <table>
+          <section className="card">
+            <table className="dash-table form-request__list">
               <thead>
                 <tr>
                   <th aria-label="select" />
@@ -204,16 +206,18 @@ export function FormRequestPage({ onBack }: { onBack: () => void }) {
                     <tr key={f.submission_uuid}>
                       <td>
                         {isReq ? null : (
-                          <input
-                            type="checkbox"
-                            aria-label={`select ${f.form_code} ${f.work_date}`}
-                            checked={checked.has(f.submission_uuid)}
-                            onChange={() => toggle(f.submission_uuid)}
-                          />
+                          <label className="form-request__tick">
+                            <input
+                              type="checkbox"
+                              aria-label={`select ${f.form_code} ${f.work_date}`}
+                              checked={checked.has(f.submission_uuid)}
+                              onChange={() => toggle(f.submission_uuid)}
+                            />
+                          </label>
                         )}
                       </td>
-                      <td>{f.form_code}</td>
-                      <td>{f.work_date}</td>
+                      <td className="dash-table__name">{f.form_code}</td>
+                      <td className="form-request__date">{f.work_date}</td>
                       <td>
                         <RowDownload uuid={f.submission_uuid} requested={isReq} initiallyReady={f.ready} />
                       </td>
@@ -231,7 +235,7 @@ export function FormRequestPage({ onBack }: { onBack: () => void }) {
                 Request selected{checked.size ? ` (${checked.size})` : ""}
               </button>
             </div>
-          </>
+          </section>
         ) : null}
       </main>
     </div>
@@ -292,7 +296,7 @@ function RowDownload({
   if (phase === "ready") {
     const until = expiresAt ? new Date(expiresAt * 1000).toLocaleString() : null;
     return (
-      <button className="btn btn--secondary" onClick={() => api.downloadPdf(uuid)}>
+      <button className="btn btn--secondary btn--sm" onClick={() => api.downloadPdf(uuid)}>
         Download{until ? ` (until ${until})` : ""}
       </button>
     );

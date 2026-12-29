@@ -326,7 +326,7 @@ export function FormsPage({
     <div className="page">
       <AppHeader />
       {tabBar}
-      <main className="page__main">
+      <main className="page__main page__main--wide">
         {banner ? (
           <p className={banner.kind === "ok" ? "banner banner--ok" : "banner banner--err"} role="status">
             {banner.msg}
@@ -344,7 +344,7 @@ export function FormsPage({
                     ? `Edit ${mode.identity} → v${draft.version}`
                     : "Add version (clone)"}
               </h1>
-              <div className="jha__actions" style={{ marginTop: 0 }}>
+              <div className="jha__actions">
                 <button
                   type="button"
                   className="btn btn--primary"
@@ -356,7 +356,7 @@ export function FormsPage({
                 <button type="button" className="btn btn--secondary" disabled={busy} onClick={cancelEditor}>
                   Cancel
                 </button>
-                <button type="button" className="btn btn--danger" disabled={busy} onClick={discardDraft}>
+                <button type="button" className="btn btn--danger form-editor__discard" disabled={busy} onClick={discardDraft}>
                   Discard draft
                 </button>
               </div>
@@ -428,11 +428,11 @@ export function FormsPage({
                   ))}
                 </ul>
               </aside>
-              <section>
+              <section className="forms-mgr__detail">
                 {viewDef ? (
                   <>
                     <header className="forms-mgr__meta">
-                      <h1 className="page__heading">{viewDef.form_name}</h1>
+                      <h1 className="forms-mgr__title">{viewDef.form_name}</h1>
                       <dl className="forms-mgr__meta-grid">
                         <div><dt>Form code</dt><dd>{viewDef.form_code}</dd></div>
                         <div><dt>Parent</dt><dd>{viewDef.parent_form_code}</dd></div>
@@ -441,17 +441,14 @@ export function FormsPage({
                         <div><dt>Archetype</dt><dd>{viewDef.archetype}</dd></div>
                         <div><dt>Sections</dt><dd>{viewDef.sections.length}</dd></div>
                       </dl>
-                      <div className="jha__actions" style={{ marginTop: 8 }}>
+                      <div className="jha__actions forms-mgr__actions">
                         <button type="button" className="btn btn--edit" disabled={busy} onClick={() => startEdit(viewDef.form_code)}>
                           Edit (new version)
                         </button>
                         <button type="button" className="btn btn--edit" disabled={busy} onClick={() => startAddVersion(viewDef.form_code)}>
                           Add version (clone)
                         </button>
-                        <button type="button" className="btn btn--retire" disabled={busy} onClick={() => void onRetire(viewDef.form_code)}>
-                          Retire
-                        </button>
-                        <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <label className="forms-mgr__workflow">
                           <span className="muted">Workflow</span>
                           <select
                             className="field__input"
@@ -465,6 +462,9 @@ export function FormsPage({
                             ))}
                           </select>
                         </label>
+                        <button type="button" className="btn btn--retire" disabled={busy} onClick={() => void onRetire(viewDef.form_code)}>
+                          Retire
+                        </button>
                       </div>
                     </header>
                     <div className="forms-mgr__preview card" aria-label="Live preview">

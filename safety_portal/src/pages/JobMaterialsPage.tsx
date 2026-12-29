@@ -105,12 +105,24 @@ function errText(e: unknown, fallback: string): string {
   return code ? errorText(code) : fallback;
 }
 
+/** An uploaded document's state as a pill. Gold is "waiting on you" (ready to check, or stopped
+ *  part-way); red is a refusal; the rest need nothing from anyone. */
+function manifestPill(status: string): string {
+  if (status === "parsed" || status === "committing") return "dash-pill dash-pill--warn";
+  if (status === "committed") return "dash-pill dash-pill--ok";
+  if (status === "refused") return "dash-pill dash-pill--danger";
+  return "dash-pill";
+}
+
 /** "2026-10-02 · Delivered · 40" — what a mark SAID: its date, kind and quantity. The pills that
  *  link a correction to the entry it replaced, and the correction form's own copy, name the other
  *  entry with this. */
 function eventSummary(line: api.ExpectedMaterialRow, ev: api.MaterialReceiptEventRow): string {
-  return `${ev.event_date ?? "—"} · ${rollupPill({ ...line, receipt_status: ev.kind }).label}` +
-    (ev.qty != null ? ` · ${ev.qty}` : "");
+  return `${ev.event_date ?? "—"} · ${eventKindLabel(line, ev)}` + (ev.qty != null ? ` · ${ev.qty}` : "");
+}
+
+function eventKindLabel(line: api.ExpectedMaterialRow, ev: api.MaterialReceiptEventRow): string {
+  return rollupPill({ ...line, receipt_status: ev.kind }).label;
 }
 
 /** "2026-10-02 · Delivered · 40 · recorded 09:47" — the part of a history row that IDENTIFIES the
@@ -120,6 +132,54 @@ function eventSummary(line: api.ExpectedMaterialRow, ev: api.MaterialReceiptEven
  *  could not say which one they meant. The Void button and the panels name the entry with this. */
 function eventRowSummary(line: api.ExpectedMaterialRow, ev: api.MaterialReceiptEventRow): string {
   return `${eventSummary(line, ev)} · recorded ${pacificTimeOf(ev.created_at)}`;
+}
+
+/** The " · " between two parts of a line. The parts are laid out in columns, so the dot is hidden
+ *  on screen; it stays in the text so the row still reads as the sentence `eventRowSummary` says. */
+function Dot() {
+  return <span className="mat-dot"> · </span>;
+}
+
+/** A line's own figures — part, expected, received, ship and due dates — each as a small label
+ *  over its value. `removed` lines show the first three: nothing more is due on them. */
+function LineFacts({ line, removed = false }: { line: api.ExpectedMaterialRow; removed?: boolean }) {
+  return (
+    <div className="dash-card__sub mat-facts">
+      {line.part_number ? (
+        <span className="mat-fact mat-fact--part">
+          <span className="mat-fact__label">Part</span> {line.part_number}
+        </span>
+      ) : null}
+      {line.part_number ? <Dot /> : null}
+      <span className="mat-fact mat-fact--expected">
+        <span className="mat-fact__label">Expected</span> {fmtQty(line.qty)} {line.unit ?? ""}
+      </span>
+      {line.qty_received_total != null ? (
+        <>
+          <Dot />
+          <span className="mat-fact mat-fact--received">
+            <span className="mat-fact__label">received</span> {fmtQty(line.qty_received_total)}
+          </span>
+        </>
+      ) : null}
+      {!removed && line.expected_ship_date ? (
+        <>
+          <Dot />
+          <span className="mat-fact mat-fact--ships">
+            <span className="mat-fact__label">ships</span> {line.expected_ship_date}
+          </span>
+        </>
+      ) : null}
+      {!removed && line.expected_date ? (
+        <>
+          <Dot />
+          <span className="mat-fact mat-fact--due">
+            <span className="mat-fact__label">due</span> {line.expected_date}
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 /** Worker refusals that are about the void REASON itself. Any other refusal (already voided, the
@@ -641,7 +701,12 @@ export function JobMaterialsPage({
     return (
       <>
         {shownHistory.length > 0 && (
-          <ul className="dash-tasklist" aria-label={`Delivery history for ${rowTitle(line)}`}>
+          <span className="mat-log__label" aria-hidden="true">
+            Delivery history
+          </span>
+        )}
+        {shownHistory.length > 0 && (
+          <ul className="dash-tasklist mat-log" aria-label={`Delivery history for ${rowTitle(line)}`}>
             {shownHistory.map((ev) => {
               const summary = eventRowSummary(line, ev);
               const isVoided = ev.voided_at !== null;
@@ -653,20 +718,36 @@ export function JobMaterialsPage({
                 <li key={ev.id}>
                   {/* Struck through, NOT removed: a voided mark is still part of the record
                       of what was claimed at the gate — it just no longer counts. */}
-                  <span className={isVoided ? "mat-event--voided" : undefined}>
-                    {summary}
-                    {ev.actor_name ? ` · ${ev.actor_name}` : ""}
-                    {ev.note ? ` — ${ev.note}` : ""}
-                  </span>
-                  {ev.supersedes_id !== null && (
-                    <span className="dash-pill mat-event__link-pill">
-                      {corrects ? `Corrects ${eventSummary(line, corrects)}` : "Corrects an earlier entry"}
+                  <span className={`mat-event${isVoided ? " mat-event--voided" : ""}`}>
+                    <span className="mat-event__date">{ev.event_date ?? "—"}</span>
+                    <Dot />
+                    <span className="mat-event__kind">{eventKindLabel(line, ev)}</span>
+                    {ev.qty != null ? (
+                      <>
+                        <Dot />
+                        <span className="mat-event__qty">{ev.qty}</span>
+                      </>
+                    ) : null}
+                    <Dot />
+                    <span className="mat-event__rest">
+                      {`recorded ${pacificTimeOf(ev.created_at)}`}
+                      {ev.actor_name ? ` · ${ev.actor_name}` : ""}
+                      {ev.note ? ` — ${ev.note}` : ""}
                     </span>
-                  )}
-                  {isVoided && <span className="dash-pill dash-pill--danger">Voided</span>}
-                  {isVoided && ev.superseded_by_id !== null && (
-                    <span className="dash-pill mat-event__link-pill">
-                      {correctedBy ? `Corrected by ${eventSummary(line, correctedBy)}` : "Corrected"}
+                  </span>
+                  {(isVoided || ev.supersedes_id !== null) && (
+                    <span className="mat-event__tags">
+                      {ev.supersedes_id !== null && (
+                        <span className="dash-pill mat-event__link-pill">
+                          {corrects ? `Corrects ${eventSummary(line, corrects)}` : "Corrects an earlier entry"}
+                        </span>
+                      )}
+                      {isVoided && <span className="dash-pill dash-pill--danger">Voided</span>}
+                      {isVoided && ev.superseded_by_id !== null && (
+                        <span className="dash-pill mat-event__link-pill">
+                          {correctedBy ? `Corrected by ${eventSummary(line, correctedBy)}` : "Corrected"}
+                        </span>
+                      )}
                     </span>
                   )}
                   {canMark && !isVoided && voidFor !== ev.id && (
@@ -779,7 +860,7 @@ export function JobMaterialsPage({
         )}
 
         {voidedCount > 0 && (
-          <div className="dash-row">
+          <div className="mat-log__more">
             <button
               type="button"
               className="btn btn--secondary btn--sm"
@@ -896,10 +977,8 @@ export function JobMaterialsPage({
               </span>
             ) : null}
             {roll.unquantified ? (
-              <span className="mat-rollup__stat">
-                <span className="mat-rollup__label" style={{ textTransform: "none", letterSpacing: 0 }}>
-                  Some lines carry no expected quantity, so the owed count is not the whole picture.
-                </span>
+              <span className="mat-rollup__note">
+                Some lines carry no expected quantity, so the owed count is not the whole picture.
               </span>
             ) : null}
           </div>
@@ -915,7 +994,7 @@ export function JobMaterialsPage({
       </p>
 
       {msg && (
-        <p className={msg.ok ? "dash__msg" : "login__error"} role={msg.ok ? "status" : "alert"}>
+        <p className={msg.ok ? "banner banner--ok" : "banner banner--err"} role={msg.ok ? "status" : "alert"}>
           {msg.text}
         </p>
       )}
@@ -952,7 +1031,7 @@ export function JobMaterialsPage({
       {data === null && !loadError && <p className="dash__intro">Loading…</p>}
 
       {data !== null && data.lines.length === 0 && (
-        <p className="dash__intro">
+        <p className="dash-empty">
           Nothing is on this job&apos;s materials list yet.
           {canManage ? " Add the first line below." : ""}
         </p>
@@ -983,7 +1062,7 @@ export function JobMaterialsPage({
           </div>
 
           {manifestList && manifestList.length > 0 ? (
-            <div style={{ overflowX: "auto" }}>
+            <div className="mat-docs">
               <table className="dash-table">
                 <thead>
                   <tr>
@@ -996,60 +1075,64 @@ export function JobMaterialsPage({
                 <tbody>
                   {manifestList.map((m) => (
                     <tr key={m.id}>
-                      <td>{m.filename}</td>
+                      <td className="dash-table__name">{m.filename}</td>
                       <td>
-                        {m.status === "parsed"
-                          ? "Ready to check"
-                          : m.status === "pending" || m.status === "claimed"
-                            ? "Being read…"
-                            : m.status === "committed"
-                              ? "Imported"
-                              : m.status === "refused"
-                                ? `Refused${m.detail ? ` — ${m.detail}` : ""}`
-                                : m.status}
+                        <span className={manifestPill(m.status)}>
+                          {m.status === "parsed"
+                            ? "Ready to check"
+                            : m.status === "pending" || m.status === "claimed"
+                              ? "Being read…"
+                              : m.status === "committed"
+                                ? "Imported"
+                                : m.status === "refused"
+                                  ? `Refused${m.detail ? ` — ${m.detail}` : ""}`
+                                  : m.status}
+                        </span>
                       </td>
-                      <td>{m.row_count ?? "—"}</td>
+                      <td data-cell="Rows">{m.row_count ?? "—"}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="btn btn--secondary"
-                          aria-label={`Open ${m.filename}`}
-                          disabled={m.status === "pending" || m.status === "claimed"}
-                          onClick={() => setOpenManifest(m.id)}
-                        >
-                          {m.status === "parsed" ? "Check & import" : "Open"}
-                        </button>
-                        {/* Remove (operator request 2026-08-11): a refused or stale upload
-                            used to sit in this list forever with no way off it. Discards
-                            the manifest — same action as the validate screen's button; the
-                            row is retained in D1 for audit but stops rendering. An
-                            IMPORTED manifest keeps its row (it is the provenance of lines
-                            now on the list; the Worker refuses its discard anyway). */}
-                        {m.status !== "committed" ? (
-                          <>
-                            {" "}
-                            <ConfirmDelete
-                              actionLabel="Remove"
-                              ariaLabel={`Remove ${m.filename}`}
-                              copy={
-                                m.status === "committing"
-                                  ? "Stop this import and remove it? Lines already imported stay on the list."
-                                  : "Remove this upload from the list?"
-                              }
-                              busy={manifestBusy}
-                              onConfirm={() =>
-                                void (async () => {
-                                  try {
-                                    await manifests.discardManifest(m.id);
-                                  } catch {
-                                    /* surfaced by the list not changing; refresh below */
-                                  }
-                                  loadManifests();
-                                })()
-                              }
-                            />
-                          </>
-                        ) : null}
+                        <div className="mat-docs__actions">
+                          <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            aria-label={`Open ${m.filename}`}
+                            disabled={m.status === "pending" || m.status === "claimed"}
+                            onClick={() => setOpenManifest(m.id)}
+                          >
+                            {m.status === "parsed" ? "Check & import" : "Open"}
+                          </button>
+                          {/* Remove (operator request 2026-08-11): a refused or stale upload
+                              used to sit in this list forever with no way off it. Discards
+                              the manifest — same action as the validate screen's button; the
+                              row is retained in D1 for audit but stops rendering. An
+                              IMPORTED manifest keeps its row (it is the provenance of lines
+                              now on the list; the Worker refuses its discard anyway). */}
+                          {m.status !== "committed" ? (
+                            <>
+                              {" "}
+                              <ConfirmDelete
+                                actionLabel="Remove"
+                                ariaLabel={`Remove ${m.filename}`}
+                                copy={
+                                  m.status === "committing"
+                                    ? "Stop this import and remove it? Lines already imported stay on the list."
+                                    : "Remove this upload from the list?"
+                                }
+                                busy={manifestBusy}
+                                onConfirm={() =>
+                                  void (async () => {
+                                    try {
+                                      await manifests.discardManifest(m.id);
+                                    } catch {
+                                      /* surfaced by the list not changing; refresh below */
+                                    }
+                                    loadManifests();
+                                  })()
+                                }
+                              />
+                            </>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1082,50 +1165,56 @@ export function JobMaterialsPage({
             const setDraft = (patch: Partial<MarkDraft>) =>
               setMarks((m) => ({ ...m, [line.id]: { ...draft, ...patch } }));
             return (
-              <div key={line.id} className="dash-card">
-                <div className="dash-card__head">
-                  <span className={pill.className}>{pill.label}</span>{" "}
-                  <strong>{rowTitle(line)}</strong>
-                  {(() => {
-                    // Deliberately NOT a .dash-pill: the first .dash-pill--ok / --danger on
-                    // a line is pinned by test to be the status pill's own copy.
-                    const label = owedLabel(line);
-                    if (label === null) return null;
-                    return (
-                      <>
-                        {" "}
-                        <span className={`mat-owed${lineOwed(line).settled ? " mat-owed--settled" : ""}`}>
-                          {label}
-                        </span>
-                      </>
-                    );
-                  })()}
-                  {line.status === "incident" && (
-                    <>
-                      {" "}
-                      <span className="dash-pill dash-pill--danger">Problem reported</span>
-                      {canMark && (
+              <div key={line.id} className="dash-card mat-line">
+                <div className="dash-card__head mat-line__head">
+                  <strong className="dash-card__title">{rowTitle(line)}</strong>{" "}
+                  <span className="mat-line__state">
+                    <span className={pill.className}>{pill.label}</span>
+                    {(() => {
+                      // Deliberately NOT a .dash-pill: the first .dash-pill--ok / --danger on
+                      // a line is pinned by test to be the status pill's own copy.
+                      const label = owedLabel(line);
+                      if (label === null) return null;
+                      return (
                         <>
                           {" "}
-                          <button
-                            type="button"
-                            className="btn btn--secondary btn--sm"
-                            disabled={busy}
-                            onClick={() => {
-                              setResolveFor((cur) => (cur === line.id ? null : line.id));
-                              setResolveNote("");
-                              setResolveError(null);
-                            }}
+                          <span
+                            className={`mat-owed${
+                              lineOwed(line).over ? " mat-owed--over" : lineOwed(line).settled ? " mat-owed--settled" : ""
+                            }`}
                           >
-                            {resolveFor === line.id ? "Cancel" : "Resolve problem"}
-                          </button>
+                            {label}
+                          </span>
                         </>
-                      )}
-                    </>
-                  )}
+                      );
+                    })()}
+                    {line.status === "incident" && (
+                      <>
+                        {" "}
+                        <span className="dash-pill dash-pill--danger">Problem reported</span>
+                        {canMark && (
+                          <>
+                            {" "}
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              disabled={busy}
+                              onClick={() => {
+                                setResolveFor((cur) => (cur === line.id ? null : line.id));
+                                setResolveNote("");
+                                setResolveError(null);
+                              }}
+                            >
+                              {resolveFor === line.id ? "Cancel" : "Resolve problem"}
+                            </button>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </span>
                 </div>
                 {resolveFor === line.id && line.status === "incident" && (
-                  <div className="dash-row" aria-label={`Resolve problem for ${rowTitle(line)}`}>
+                  <div className="dash-row mat-resolve" aria-label={`Resolve problem for ${rowTitle(line)}`}>
                     <input
                       type="text"
                       aria-label="How was it resolved"
@@ -1164,24 +1253,30 @@ export function JobMaterialsPage({
                     )}
                   </div>
                 )}
-                <div className="dash-card__sub">
-                  {line.part_number ? `Part ${line.part_number} · ` : ""}
-                  Expected {fmtQty(line.qty)} {line.unit ?? ""}
-                  {line.qty_received_total != null
-                    ? ` · received ${fmtQty(line.qty_received_total)}`
-                    : ""}
-                  {line.expected_ship_date ? ` · ships ${line.expected_ship_date}` : ""}
-                  {line.expected_date ? ` · due ${line.expected_date}` : ""}
-                </div>
+                <LineFacts line={line} />
 
                 {loads.length > 0 && (
-                  <ul className="dash-tasklist" aria-label={`Loads for ${rowTitle(line)}`}>
+                  <span className="mat-log__label" aria-hidden="true">
+                    Loads
+                  </span>
+                )}
+                {loads.length > 0 && (
+                  <ul className="dash-tasklist mat-log" aria-label={`Loads for ${rowTitle(line)}`}>
                     {loads.map((s) => (
                       <li key={s.id}>
-                        {s.bol_number ?? "(no BOL)"} · {fmtQty(s.qty)} {s.unit ?? ""}
-                        {s.ship_date ? ` · ships ${s.ship_date}` : ""}
-                        {s.delivery_date ? ` → arrives ${s.delivery_date}` : ""}
-                        {s.carrier ? ` · ${s.carrier}` : ""}
+                        <span className="mat-event">
+                          <span className="mat-event__name">{s.bol_number ?? "(no BOL)"}</span>
+                          <Dot />
+                          <span className="mat-event__qty">
+                            {fmtQty(s.qty)} {s.unit ?? ""}
+                          </span>
+                          {s.ship_date || (s.carrier && !s.delivery_date) ? <Dot /> : null}
+                          <span className="mat-event__rest">
+                            {s.ship_date ? `ships ${s.ship_date}` : ""}
+                            {s.delivery_date ? ` → arrives ${s.delivery_date}` : ""}
+                            {s.carrier ? `${s.ship_date || s.delivery_date ? " · " : ""}${s.carrier}` : ""}
+                          </span>
+                        </span>
                         {canManage && (
                           <>
                             {" "}
@@ -1202,120 +1297,124 @@ export function JobMaterialsPage({
                 )}
 
                 {canMark && (
-                  <div className="dash-row" aria-label={`Mark delivery for ${rowTitle(line)}`}>
+                  <div className="dash-row mat-mark" aria-label={`Mark delivery for ${rowTitle(line)}`}>
                     {/* Quantity is required for Delivered / Partially delivered — see `onMark`.
                         The asterisk marks it required at a glance; the red prompt below the row
                         says so in words the moment someone tries to record without it, and
                         aria-invalid draws the red border (schedule-report.css keys it on the
                         attribute, so the border and what a screen reader hears cannot differ). */}
-                    <input
-                      ref={(el) => {
-                        qtyInputs.current[line.id] = el;
-                      }}
-                      aria-label={`Quantity received for ${rowTitle(line)}`}
-                      aria-invalid={qtyError[line.id] ? true : undefined}
-                      aria-describedby={qtyError[line.id] ? `mark-qty-error-${line.id}` : undefined}
-                      value={draft.qty}
-                      onChange={(e) => {
-                        setDraft({ qty: e.target.value });
-                        clearQtyError(line.id);
-                      }}
-                      placeholder="Qty *"
-                      inputMode="decimal"
-                      size={6}
-                    />{" "}
-                    <input
-                      aria-label={`Note for ${rowTitle(line)}`}
-                      value={draft.note}
-                      onChange={(e) => setDraft({ note: e.target.value })}
-                      placeholder="Note"
-                      maxLength={500}
-                    />{" "}
-                    <input
-                      aria-label={`Delivery date for ${rowTitle(line)}`}
-                      type="date"
-                      value={draft.date}
-                      onChange={(e) => setDraft({ date: e.target.value })}
-                    />{" "}
-                    {loads.length > 0 && (
-                      <select
-                        aria-label={`Load for ${rowTitle(line)}`}
-                        value={draft.shipmentId}
-                        onChange={(e) => setDraft({ shipmentId: e.target.value })}
-                      >
-                        <option value="">— against which load? —</option>
-                        {loads.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.bol_number ?? `load ${s.id}`}
-                          </option>
-                        ))}
-                      </select>
-                    )}{" "}
-                    {/* Two-step: the first click arms, the second commits. The armed button says
-                        so in its LABEL, not only its styling — a colour change alone is not a
-                        confirmation prompt, and the aria-label carries the same words so a screen
-                        reader hears the state change too. */}
-                    {(
-                      [
-                        { kind: "delivered", label: "Delivered", cls: "btn--primary" },
-                        { kind: "partial", label: "Partially delivered", cls: "btn--secondary" },
-                        { kind: "not_delivered", label: "Not delivered", cls: "btn--retire" },
-                      ] as const
-                    ).map(({ kind, label, cls }, i) => {
-                      const isArmed = armed?.lineId === line.id && armed.kind === kind;
-                      return (
-                        <span key={kind}>
-                          {i > 0 ? " " : null}
+                    <div className="mat-mark__fields">
+                      <input
+                        ref={(el) => {
+                          qtyInputs.current[line.id] = el;
+                        }}
+                        aria-label={`Quantity received for ${rowTitle(line)}`}
+                        aria-invalid={qtyError[line.id] ? true : undefined}
+                        aria-describedby={qtyError[line.id] ? `mark-qty-error-${line.id}` : undefined}
+                        value={draft.qty}
+                        onChange={(e) => {
+                          setDraft({ qty: e.target.value });
+                          clearQtyError(line.id);
+                        }}
+                        placeholder="Qty *"
+                        inputMode="decimal"
+                        size={6}
+                      />{" "}
+                      <input
+                        aria-label={`Delivery date for ${rowTitle(line)}`}
+                        type="date"
+                        value={draft.date}
+                        onChange={(e) => setDraft({ date: e.target.value })}
+                      />{" "}
+                      {loads.length > 0 && (
+                        <select
+                          aria-label={`Load for ${rowTitle(line)}`}
+                          value={draft.shipmentId}
+                          onChange={(e) => setDraft({ shipmentId: e.target.value })}
+                        >
+                          <option value="">— against which load? —</option>
+                          {loads.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.bol_number ?? `load ${s.id}`}
+                            </option>
+                          ))}
+                        </select>
+                      )}{" "}
+                      <input
+                        aria-label={`Note for ${rowTitle(line)}`}
+                        value={draft.note}
+                        onChange={(e) => setDraft({ note: e.target.value })}
+                        placeholder="Note"
+                        maxLength={500}
+                      />
+                    </div>
+                    <div className="mat-mark__actions">
+                      {/* Two-step: the first click arms, the second commits. The armed button says
+                          so in its LABEL, not only its styling — a colour change alone is not a
+                          confirmation prompt, and the aria-label carries the same words so a screen
+                          reader hears the state change too. */}
+                      {(
+                        [
+                          { kind: "delivered", label: "Delivered", cls: "btn--primary" },
+                          { kind: "partial", label: "Partially delivered", cls: "btn--secondary" },
+                          { kind: "not_delivered", label: "Not delivered", cls: "btn--retire" },
+                        ] as const
+                      ).map(({ kind, label, cls }, i) => {
+                        const isArmed = armed?.lineId === line.id && armed.kind === kind;
+                        return (
+                          <span key={kind}>
+                            {i > 0 ? " " : null}
+                            <button
+                              type="button"
+                              className={`btn ${isArmed ? "btn--primary is-armed" : cls}`}
+                              disabled={busy}
+                              aria-label={
+                                isArmed
+                                  ? `Confirm ${label.toLowerCase()} for ${rowTitle(line)} — tap again to record`
+                                  : `Mark ${rowTitle(line)} ${label.toLowerCase()}`
+                              }
+                              onClick={() => onMark(line, kind)}
+                            >
+                              {isArmed ? `Confirm ${label.toLowerCase()}?` : label}
+                            </button>
+                          </span>
+                        );
+                      })}
+                      {/* Report a problem MOVED HERE from the daily form (2026-08-11, with the
+                          deep-link-card decision — the daily form keeps no per-line actions).
+                          Single-tap on purpose, unlike the marks: the flag is corrected by the
+                          explicit Resolve action, not append-only, and the note prompt is
+                          already its own deliberate step. Only a still-expected line offers
+                          it — a received line's problem is a resolve-then-reflag flow. */}
+                      {line.status === "expected" ? (
+                        <>
+                          {" "}
                           <button
                             type="button"
-                            className={`btn ${isArmed ? "btn--primary is-armed" : cls}`}
+                            className="btn btn--secondary btn--sm mat-mark__problem"
                             disabled={busy}
-                            aria-label={
-                              isArmed
-                                ? `Confirm ${label.toLowerCase()} for ${rowTitle(line)} — tap again to record`
-                                : `Mark ${rowTitle(line)} ${label.toLowerCase()}`
-                            }
-                            onClick={() => onMark(line, kind)}
+                            aria-label={`Report a problem with ${rowTitle(line)}`}
+                            onClick={() => {
+                              const note = window.prompt(
+                                `Report a problem with "${rowTitle(line)}" — what's wrong? (required)`,
+                              );
+                              if (note === null) return;
+                              if (!note.trim()) {
+                                setMsg({ ok: false, text: "A short note describing the problem is required." });
+                                return;
+                              }
+                              void run(
+                                line.id,
+                                () => api.flagExpectedMaterialIncident(line.id, note.trim()),
+                                "Problem reported — the line shows the flag until someone resolves it.",
+                              );
+                            }}
                           >
-                            {isArmed ? `Confirm ${label.toLowerCase()}?` : label}
+                            Report a problem
                           </button>
-                        </span>
-                      );
-                    })}
-                    {/* Report a problem MOVED HERE from the daily form (2026-08-11, with the
-                        deep-link-card decision — the daily form keeps no per-line actions).
-                        Single-tap on purpose, unlike the marks: the flag is corrected by the
-                        explicit Resolve action, not append-only, and the note prompt is
-                        already its own deliberate step. Only a still-expected line offers
-                        it — a received line's problem is a resolve-then-reflag flow. */}
-                    {line.status === "expected" ? (
-                      <>
-                        {" "}
-                        <button
-                          type="button"
-                          className="btn btn--secondary"
-                          disabled={busy}
-                          aria-label={`Report a problem with ${rowTitle(line)}`}
-                          onClick={() => {
-                            const note = window.prompt(
-                              `Report a problem with "${rowTitle(line)}" — what's wrong? (required)`,
-                            );
-                            if (note === null) return;
-                            if (!note.trim()) {
-                              setMsg({ ok: false, text: "A short note describing the problem is required." });
-                              return;
-                            }
-                            void run(
-                              line.id,
-                              () => api.flagExpectedMaterialIncident(line.id, note.trim()),
-                              "Problem reported — the line shows the flag until someone resolves it.",
-                            );
-                          }}
-                        >
-                          Report a problem
-                        </button>
-                      </>
-                    ) : null}
+                        </>
+                      ) : null}
+                    </div>
                     {settledAsk?.lineId === line.id && (
                       <SettledAsk
                         line={line}
@@ -1379,8 +1478,8 @@ export function JobMaterialsPage({
                         placeholder would never be seen, and a row of bare values ("Delivered",
                         "40", a date) does not say which box is which. The aria-labels stay the
                         accessible names and each contains its visible word (label-in-name). */}
-                    <label className="mat-correct__field">
-                      <span className="mat-correct__label">Kind</span>
+                    <label className="mat-field">
+                      <span className="mat-field__label">Kind</span>
                       <select
                         aria-label="Correct entry kind"
                         value={corrDraft.kind}
@@ -1394,8 +1493,8 @@ export function JobMaterialsPage({
                         <option value="not_delivered">Not delivered</option>
                       </select>
                     </label>{" "}
-                    <label className="mat-correct__field">
-                      <span className="mat-correct__label">Quantity</span>
+                    <label className="mat-field">
+                      <span className="mat-field__label">Quantity</span>
                       <input
                         aria-label="Correct entry quantity"
                         aria-invalid={corrError?.invalid ? true : undefined}
@@ -1410,8 +1509,8 @@ export function JobMaterialsPage({
                         size={6}
                       />
                     </label>{" "}
-                    <label className="mat-correct__field">
-                      <span className="mat-correct__label">Note</span>
+                    <label className="mat-field">
+                      <span className="mat-field__label">Note</span>
                       <input
                         aria-label="Correct entry note"
                         value={corrDraft.note}
@@ -1420,8 +1519,8 @@ export function JobMaterialsPage({
                         maxLength={500}
                       />
                     </label>{" "}
-                    <label className="mat-correct__field">
-                      <span className="mat-correct__label">Date</span>
+                    <label className="mat-field">
+                      <span className="mat-field__label">Date</span>
                       <input
                         aria-label="Correct entry date"
                         type="date"
@@ -1430,8 +1529,8 @@ export function JobMaterialsPage({
                       />
                     </label>{" "}
                     {loads.length > 0 && (
-                      <label className="mat-correct__field">
-                        <span className="mat-correct__label">Load</span>
+                      <label className="mat-field">
+                        <span className="mat-field__label">Load</span>
                         <select
                           aria-label="Correct entry load"
                           value={corrDraft.shipmentId}
@@ -1483,23 +1582,25 @@ export function JobMaterialsPage({
                 )}
 
                 {canManage && (
-                  <div className="dash-row">
+                  <div className="mat-line__office">
                     {editId === line.id ? (
-                      <ExpectationForm
-                        label={`Edit ${rowTitle(line)}`}
-                        draft={editForm}
-                        onChange={setEditForm}
-                        onSubmit={onEdit}
-                        busy={busy}
-                        submitLabel="Save"
-                        onCancel={() => setEditId(null)}
-                        catalog={catalog}
-                      />
+                      <div className="mat-editor">
+                        <ExpectationForm
+                          label={`Edit ${rowTitle(line)}`}
+                          draft={editForm}
+                          onChange={setEditForm}
+                          onSubmit={onEdit}
+                          busy={busy}
+                          submitLabel="Save"
+                          onCancel={() => setEditId(null)}
+                          catalog={catalog}
+                        />
+                      </div>
                     ) : (
                       <>
                         <button
                           type="button"
-                          className="btn btn--edit"
+                          className="btn btn--edit btn--sm"
                           disabled={busy}
                           aria-label={`Edit ${rowTitle(line)}`}
                           onClick={() => {
@@ -1511,7 +1612,7 @@ export function JobMaterialsPage({
                         </button>{" "}
                         <button
                           type="button"
-                          className="btn btn--secondary"
+                          className="btn btn--secondary btn--sm"
                           disabled={busy}
                           aria-label={`Add a load to ${rowTitle(line)}`}
                           onClick={() => {
@@ -1523,7 +1624,7 @@ export function JobMaterialsPage({
                         </button>{" "}
                         <button
                           type="button"
-                          className="btn btn--secondary"
+                          className="btn btn--secondary mat-line__move"
                           disabled={busy}
                           aria-label={`Move ${rowTitle(line)} up`}
                           onClick={() => onMove(line, -1)}
@@ -1532,7 +1633,7 @@ export function JobMaterialsPage({
                         </button>{" "}
                         <button
                           type="button"
-                          className="btn btn--secondary"
+                          className="btn btn--secondary mat-line__move"
                           disabled={busy}
                           aria-label={`Move ${rowTitle(line)} down`}
                           onClick={() => onMove(line, 1)}
@@ -1560,41 +1661,56 @@ export function JobMaterialsPage({
                 )}
 
                 {canManage && shipFor === line.id && (
-                  <form onSubmit={onAddShipment} className="dash-row" aria-label={`Add a load to ${rowTitle(line)}`}>
-                    <input
-                      aria-label="Load BOL number"
-                      value={shipDraft.bol}
-                      onChange={(e) => setShipDraft({ ...shipDraft, bol: e.target.value })}
-                      placeholder="BOL / load #"
-                      maxLength={64}
-                    />{" "}
-                    <input
-                      aria-label="Load carrier"
-                      value={shipDraft.carrier}
-                      onChange={(e) => setShipDraft({ ...shipDraft, carrier: e.target.value })}
-                      placeholder="Carrier"
-                      maxLength={64}
-                    />{" "}
-                    <input
-                      aria-label="Load quantity"
-                      value={shipDraft.qty}
-                      onChange={(e) => setShipDraft({ ...shipDraft, qty: e.target.value })}
-                      placeholder="Qty"
-                      inputMode="decimal"
-                      size={6}
-                    />{" "}
-                    <input
-                      aria-label="Load ship date"
-                      type="date"
-                      value={shipDraft.shipDate}
-                      onChange={(e) => setShipDraft({ ...shipDraft, shipDate: e.target.value })}
-                    />{" "}
-                    <input
-                      aria-label="Load delivery date"
-                      type="date"
-                      value={shipDraft.deliveryDate}
-                      onChange={(e) => setShipDraft({ ...shipDraft, deliveryDate: e.target.value })}
-                    />{" "}
+                  <form onSubmit={onAddShipment} className="dash-row mat-load-form" aria-label={`Add a load to ${rowTitle(line)}`}>
+                    <label className="mat-field">
+                      <span className="mat-field__label">BOL / load #</span>
+                      <input
+                        aria-label="Load BOL number"
+                        value={shipDraft.bol}
+                        onChange={(e) => setShipDraft({ ...shipDraft, bol: e.target.value })}
+                        placeholder="BOL / load #"
+                        maxLength={64}
+                      />
+                    </label>{" "}
+                    <label className="mat-field">
+                      <span className="mat-field__label">Carrier</span>
+                      <input
+                        aria-label="Load carrier"
+                        value={shipDraft.carrier}
+                        onChange={(e) => setShipDraft({ ...shipDraft, carrier: e.target.value })}
+                        placeholder="Carrier"
+                        maxLength={64}
+                      />
+                    </label>{" "}
+                    <label className="mat-field">
+                      <span className="mat-field__label">Qty</span>
+                      <input
+                        aria-label="Load quantity"
+                        value={shipDraft.qty}
+                        onChange={(e) => setShipDraft({ ...shipDraft, qty: e.target.value })}
+                        placeholder="Qty"
+                        inputMode="decimal"
+                        size={6}
+                      />
+                    </label>{" "}
+                    <label className="mat-field">
+                      <span className="mat-field__label">Load ship date</span>
+                      <input
+                        aria-label="Load ship date"
+                        type="date"
+                        value={shipDraft.shipDate}
+                        onChange={(e) => setShipDraft({ ...shipDraft, shipDate: e.target.value })}
+                      />
+                    </label>{" "}
+                    <label className="mat-field">
+                      <span className="mat-field__label">Load delivery date</span>
+                      <input
+                        aria-label="Load delivery date"
+                        type="date"
+                        value={shipDraft.deliveryDate}
+                        onChange={(e) => setShipDraft({ ...shipDraft, deliveryDate: e.target.value })}
+                      />
+                    </label>{" "}
                     <button type="submit" className="btn btn--primary" disabled={busy}>
                       Add load
                     </button>{" "}
@@ -1614,7 +1730,7 @@ export function JobMaterialsPage({
         );
         if (group.name === null) {
           return (
-            <section key="__all" className="card dash-section" aria-label="Materials">
+            <section key="__all" className="card dash-section mat-all" aria-label="Materials">
               {inner}
             </section>
           );
@@ -1646,21 +1762,15 @@ export function JobMaterialsPage({
           {data.removed.map((line) => {
             const pill = rollupPill(line);
             return (
-              <div key={line.id} className="dash-card">
-                {/* Title first: the head is a space-between row, and with no owed chip on the
-                    right a leading pill would push the title to the far edge of the card. */}
-                <div className="dash-card__head">
-                  <strong>{rowTitle(line)}</strong>{" "}
+              <div key={line.id} className="dash-card mat-line">
+                <div className="dash-card__head mat-line__head">
+                  <strong className="dash-card__title">{rowTitle(line)}</strong>{" "}
                   <span className={pill.className}>{pill.label}</span>
                 </div>
                 <p className="dash-card__sub">
                   Removed from this job&apos;s list. Deliveries recorded against it still count until voided.
                 </p>
-                <div className="dash-card__sub">
-                  {line.part_number ? `Part ${line.part_number} · ` : ""}
-                  Expected {fmtQty(line.qty)} {line.unit ?? ""}
-                  {line.qty_received_total != null ? ` · received ${fmtQty(line.qty_received_total)}` : ""}
-                </div>
+                <LineFacts line={line} removed />
                 {historyBlock(line, true)}
               </div>
             );
@@ -1671,15 +1781,17 @@ export function JobMaterialsPage({
       {canManage && (
         <section className="card dash-section" aria-label="Add an expected material">
           <h3 className="dash-detail__h2">Add a line</h3>
-          <ExpectationForm
-            label="Add expected material"
-            draft={addForm}
-            onChange={setAddForm}
-            onSubmit={onAdd}
-            busy={busy}
-            submitLabel="Add"
-            catalog={catalog}
-          />
+          <div className="mat-editor">
+            <ExpectationForm
+              label="Add expected material"
+              draft={addForm}
+              onChange={setAddForm}
+              onSubmit={onAdd}
+              busy={busy}
+              submitLabel="Add"
+              catalog={catalog}
+            />
+          </div>
         </section>
       )}
     </PageShell>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface AppHeaderProps {
   /** Optional right-aligned action (e.g. a Sign out button). */
@@ -9,7 +10,10 @@ interface AppHeaderProps {
  * Brand header (maximalist). The deep-green field carries a FIXED brand lockup —
  * so there is no `title` prop. Order: the Evergreen mark on a gold-bordered white
  * plate (Evergreen's brand green differs from BRG and would clash directly on the
- * green field), then the gold-gradient "Integrated Technical System" wordmark.
+ * green field), then the gold-gradient "Integrated Technical System" wordmark. Behind
+ * them the field itself carries a solar array drawn from the Evergreen mark's own panels
+ * (--img-array in tokens.css). The light/dark switch lives here so it is on every page,
+ * the sign-in page included.
  *
  * The wordmark is LIVE TEXT (not a baked PNG): a logotype set in the self-hosted
  * "Great Vibes" roundhand — the same formal gold-script the retired ITS-crest +
@@ -29,7 +33,10 @@ export function AppHeader({ action }: AppHeaderProps) {
         </span>
         <span className="app-header__wordmark">Integrated Technical System</span>
       </div>
-      {action ? <div className="app-header__action">{action}</div> : null}
+      <div className="app-header__action">
+        <ThemeToggle />
+        {action}
+      </div>
     </header>
   );
 }

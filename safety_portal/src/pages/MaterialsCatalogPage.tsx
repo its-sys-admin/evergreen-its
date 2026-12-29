@@ -203,44 +203,46 @@ export function MaterialsCatalogPage({ onBack }: { onBack: () => void }) {
       {msg && <div className={`banner ${msg.ok ? "banner--ok" : "banner--err"}`}>{msg.text}</div>}
       {error && <div className="banner banner--err">{error}</div>}
 
-      <label className="field">
-        <span className="field__label">
-          <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} /> Show retired
-        </span>
-      </label>
+      <div className="mats-toolbar">
+        <label className="field">
+          <span className="field__label">
+            <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} /> Show retired
+          </span>
+        </label>
 
-      {canManage && (
-        <section className="card dash-section">
-          {!createOpen ? (
-            <button
-              className="btn btn--primary"
-              onClick={() => {
-                setCreateOpen(true);
-                setCf({ ...EMPTY_FORM });
-              }}
-            >
-              + Add a type
-            </button>
-          ) : (
-            <form onSubmit={submitCreate}>
-              <h3 className="dash-detail__h2">Add a material type</h3>
-              <FieldInput label="Model / type (required)" value={cf.model_id} onChange={(v) => setCf({ ...cf, model_id: v })} />
-              <FieldInput label="Manufacturer" value={cf.manufacturer} onChange={(v) => setCf({ ...cf, manufacturer: v })} />
-              <FieldInput label="Category (required, e.g. module / inverter)" value={cf.category} onChange={(v) => setCf({ ...cf, category: v })} />
-              <FieldInput label="Key specs" value={cf.key_specs} onChange={(v) => setCf({ ...cf, key_specs: v })} />
-              <FieldInput label="Reference unit cost (optional)" value={cf.unit_cost} onChange={(v) => setCf({ ...cf, unit_cost: v })} />
-              <div className="jha__actions">
-                <button className="btn btn--primary" type="submit">
-                  {busy ? "Working…" : "Add type"}
-                </button>
-                <button className="btn btn--secondary" type="button" onClick={() => setCreateOpen(false)}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
+        {canManage && (
+          <section className={createOpen ? "card dash-section mats-create" : "mats-create"}>
+            {!createOpen ? (
+              <button
+                className="btn btn--primary"
+                onClick={() => {
+                  setCreateOpen(true);
+                  setCf({ ...EMPTY_FORM });
+                }}
+              >
+                + Add a type
+              </button>
+            ) : (
+              <form onSubmit={submitCreate}>
+                <h3 className="dash-detail__h2">Add a material type</h3>
+                <FieldInput label="Model / type (required)" value={cf.model_id} onChange={(v) => setCf({ ...cf, model_id: v })} />
+                <FieldInput label="Manufacturer" value={cf.manufacturer} onChange={(v) => setCf({ ...cf, manufacturer: v })} />
+                <FieldInput label="Category (required, e.g. module / inverter)" value={cf.category} onChange={(v) => setCf({ ...cf, category: v })} />
+                <FieldInput label="Key specs" value={cf.key_specs} onChange={(v) => setCf({ ...cf, key_specs: v })} />
+                <FieldInput label="Reference unit cost (optional)" value={cf.unit_cost} onChange={(v) => setCf({ ...cf, unit_cost: v })} />
+                <div className="jha__actions">
+                  <button className="btn btn--primary" type="submit">
+                    {busy ? "Working…" : "Add type"}
+                  </button>
+                  <button className="btn btn--secondary" type="button" onClick={() => setCreateOpen(false)}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
+      </div>
 
       {loading && rows.length === 0 ? (
         <p className="muted">Loading…</p>
@@ -281,14 +283,14 @@ export function MaterialsCatalogPage({ onBack }: { onBack: () => void }) {
             </div>
           ) : (
             visibleCategories.map(([cat, count]) => (
-              <section key={cat} className="card dash-section" aria-label={`${cat} material types`}>
+              <section key={cat} className="mats-cat" aria-label={`${cat} material types`}>
                 <h3 className="jha__section-title mats-cat-heading">
                   {cat}
                   <span className="dash-pill mats-cat-heading__count">{count}</span>
                 </h3>
-                <div className="dash-grid">
+                <div className="dash-grid mats-types">
                   {(rowsByCategory.get(cat) ?? []).map((r) => (
-                    <section key={r.id} className="card">
+                    <section key={r.id} className="card mats-type">
                       <div className="dash-card__head">
                         <h3 className="dash-card__title">{r.model_id}</h3>
                         {r.active ? null : <span className="dash-pill dash-pill--warn">Retired</span>}
@@ -297,8 +299,8 @@ export function MaterialsCatalogPage({ onBack }: { onBack: () => void }) {
 
                       <div className="dash-card__row">
                         <div className="dash-chips">
-                          <span className="dash-chip">{r.category}</span>
-                          {r.unit_cost != null ? <span className="dash-chip">Ref. cost: {r.unit_cost}</span> : null}
+                          <span className="dash-chip mats-type__cat">{r.category}</span>
+                          {r.unit_cost != null ? <span className="mats-type__cost">Ref. cost: {r.unit_cost}</span> : null}
                         </div>
                       </div>
 
@@ -310,11 +312,11 @@ export function MaterialsCatalogPage({ onBack }: { onBack: () => void }) {
                       ) : null}
 
                       {canManage && r.active === 1 && editId !== r.id ? (
-                        <div className="dash-row">
-                          <button className="btn btn--edit" onClick={() => openEdit(r)}>
+                        <div className="dash-row mats-type__actions">
+                          <button className="btn btn--edit btn--sm" onClick={() => openEdit(r)}>
                             Edit
                           </button>
-                          <button className="btn btn--retire" onClick={() => void retire(r.id)}>
+                          <button className="btn btn--retire btn--sm" onClick={() => void retire(r.id)}>
                             Retire
                           </button>
                         </div>

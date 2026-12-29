@@ -23,7 +23,7 @@ import type { FormPrefill } from "./FormFillPage";
 // Status → pill class (mirrors the Job Tracker task-list styling): done = ok, in_progress = warn.
 function statusPill(status: string): string {
   if (status === "done") return "dash-pill dash-pill--ok";
-  if (status === "in_progress") return "dash-pill dash-pill--warn";
+  if (status === "in_progress") return "dash-pill dash-pill--active";
   return "dash-pill";
 }
 
@@ -259,26 +259,26 @@ export function FieldOpsMyTasks({
   const renderTaskRow = (t: api.MyTask) => {
     const rowBusy = busyIds.has(t.id);
     return (
-      <li key={t.id}>
+      <li key={t.id} className="mytasks__task">
         <span className={statusPill(t.status)}>{statusLabel(t.status)}</span>{" "}
-        <span>
-          {t.description}
+        <span className="mytasks__what">
+          <span className="mytasks__name">{t.description}</span>
           <span className="dash-card__sub">
-            {" "}
-            · {t.assigned_by ? `Assigned by ${t.assigned_by} · ` : "Assigned "}
+            <span className="u-sr-only"> · </span>
+            {t.assigned_by ? `Assigned by ${t.assigned_by} · ` : "Assigned "}
             {fmtEpochDate(t.created_at)}
           </span>
           {/* (G2.6) deadline + the shared Overdue pill (not-done AND due < Pacific-today). */}
           <TaskDue dueDate={t.due_date} status={t.status} />
         </span>
         {canOwn && (
-          <>
+          <span className="mytasks__acts">
             {t.status === "open" && (
               <>
                 {" "}
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary btn--sm"
                   aria-label={`Start task ${t.id}`}
                   disabled={rowBusy}
                   onClick={() => void changeStatus(t.id, "in_progress")}
@@ -292,7 +292,7 @@ export function FieldOpsMyTasks({
                 {" "}
                 <button
                   type="button"
-                  className="btn btn--primary"
+                  className="btn btn--primary btn--sm"
                   aria-label={`Mark task ${t.id} done`}
                   disabled={rowBusy}
                   onClick={() => void changeStatus(t.id, "done")}
@@ -306,7 +306,7 @@ export function FieldOpsMyTasks({
                 {" "}
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary btn--sm"
                   aria-label={`Reopen task ${t.id}`}
                   disabled={rowBusy}
                   onClick={() => void changeStatus(t.id, "open")}
@@ -315,7 +315,7 @@ export function FieldOpsMyTasks({
                 </button>
               </>
             )}
-          </>
+          </span>
         )}
         {rowMsgs[t.id] ? <InlineRowMsg msg={rowMsgs[t.id]} /> : null}
       </li>
@@ -331,13 +331,13 @@ export function FieldOpsMyTasks({
       <>
         {error && <SectionRefreshWarn message={error} onRetry={() => void load()} what="loading your tasks" />}
         {!resp.linked ? (
-          <div className="dash-unavail">{ROSTER_LINK_COPY}</div>
+          <div className="dash-unavail dash-empty mytasks__empty">{ROSTER_LINK_COPY}</div>
         ) : groups.length === 0 ? (
-          <div className="dash-unavail">
+          <div className="dash-unavail dash-empty mytasks__empty">
             No tasks are assigned to you. Tasks your crew lead or the office assigns to you will appear here.
           </div>
         ) : (
-          <div className="dash-grid">
+          <div className="dash-grid mytasks__jobs">
             {groups.map((g) => {
               const openTasks = g.tasks.filter((t) => t.status !== "done");
               const doneTasks = g.tasks.filter((t) => t.status === "done");
@@ -346,11 +346,11 @@ export function FieldOpsMyTasks({
                   {/* R7 (the R2 deferral): App now passes onOpenJob — the group header links to the
                       job's detail in the Job Tracker. Without the prop (no cap.jobtracker.read) it
                       renders as plain text exactly as before. */}
-                  <h3 className="dash-detail__h2">
+                  <h3 className="dash-detail__h2 mytasks__job">
                     {onOpenJob ? (
                       <button
                         type="button"
-                        className="btn btn--secondary"
+                        className="btn btn--secondary mytasks__job-link"
                         aria-label={`Open ${g.project_name ?? g.job_id} in the Job Tracker`}
                         onClick={() => onOpenJob(g.job_id)}
                       >
@@ -359,7 +359,10 @@ export function FieldOpsMyTasks({
                     ) : (
                       g.project_name ?? g.job_id
                     )}
-                    <span className="dash-card__sub"> · {g.job_id}</span>
+                    <span className="dash-card__sub">
+                      <span className="u-sr-only"> · </span>
+                      {g.job_id}
+                    </span>
                   </h3>
                   {openTasks.length > 0 && <ul className="dash-tasklist">{openTasks.map(renderTaskRow)}</ul>}
                   <CompletedDisclosure count={doneTasks.length}>
@@ -375,9 +378,9 @@ export function FieldOpsMyTasks({
 
   return (
     <PageShell onHome={onBack}>
-      <div className="dash-detail__head">
+      <div className="dash-detail__head mytasks__head">
         <h2 className="page__heading">My Tasks</h2>
-        <button type="button" className="btn btn--secondary" aria-label="Refresh" onClick={refreshAll}>
+        <button type="button" className="btn btn--secondary btn--sm" aria-label="Refresh" onClick={refreshAll}>
           Refresh
         </button>
       </div>

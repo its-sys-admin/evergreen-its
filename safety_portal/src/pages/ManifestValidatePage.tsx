@@ -65,6 +65,14 @@ type RowState = {
 /** A line the office adds by hand because the document missed it. */
 type AddedLine = { key: string; description: string; part_number: string; qty: string; unit: string };
 
+/** The document's state as a pill: gold while it waits on a person, red when it was refused. */
+function statusPill(status: string): string {
+  if (status === "parsed" || status === "committing") return "dash-pill dash-pill--warn";
+  if (status === "committed") return "dash-pill dash-pill--ok";
+  if (status === "refused") return "dash-pill dash-pill--danger";
+  return "dash-pill";
+}
+
 function parseCells(raw: string): string[] {
   try {
     const v = JSON.parse(raw) as unknown;
@@ -233,6 +241,27 @@ export function ManifestValidatePage({
     () => (rows ?? []).filter((r) => r.kind === "data" || r.kind === "continuation"),
     [rows],
   );
+
+  /** Column look only: figures sit right-aligned, prose gets room, and a column nobody imports is
+   *  quiet. Read from what the column holds, so an unmapped weight lines up like a quantity. */
+  const cellClass = useMemo(() => {
+    const body = importableRows.map((r) => parseCells(r.cells_json));
+    return Array.from({ length: width }, (_, i) => {
+      const held = body.map((c) => (c[i] ?? "").trim()).filter(Boolean);
+      const numeric =
+        !["part_number", "description", "bol"].includes(concepts[i] ?? "") &&
+        held.length > 0 &&
+        held.every((c) => /^[$(-]?[\d,]*\.?\d+[)%]?$/.test(c));
+      const wide = held.some((c) => c.length > 20);
+      return [
+        "manifest-grid__cell",
+        numeric ? "manifest-grid__num" : wide ? "manifest-grid__wide" : "",
+        concepts[i] ? "" : "manifest-grid__off",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    });
+  }, [importableRows, width, concepts]);
 
   /** Column index for a concept, from the HUMAN's current mapping (not the parser's proposal). */
   const colFor = useCallback(
@@ -438,7 +467,7 @@ export function ManifestValidatePage({
 
   if (loadError) {
     return (
-      <section className="card dash-section" aria-label="Manifest load error">
+      <section className="card dash-section manifest-check__state" aria-label="Manifest load error">
         <p className="dash-error">{loadError}</p>
         <button type="button" className="btn btn--secondary" onClick={() => onClose()}>
           ← Back to materials
@@ -448,24 +477,26 @@ export function ManifestValidatePage({
   }
   if (!manifest || !rows || !detail) {
     return (
-      <section className="card dash-section" aria-label="Loading manifest">
+      <section className="card dash-section manifest-check__state" aria-label="Loading manifest">
         <p className="dash__intro">Loading the manifest…</p>
       </section>
     );
   }
 
   return (
-    <>
-      <div className="dash-row">
-        <button type="button" className="btn btn--secondary" onClick={() => onClose()}>
-          ← Back to materials
-        </button>
-        <span className="dash-pill">{manifest.status}</span>
+    <div className="manifest-check">
+      <div className="manifest-check__bar">
+        <div className="dash-back-btn">
+          <button type="button" className="btn btn--secondary" onClick={() => onClose()}>
+            ← Back to materials
+          </button>
+        </div>
+        <h3 className="page__heading">{manifest.filename}</h3>
+        <span className={statusPill(manifest.status)}>{manifest.status}</span>
       </div>
-      <h3 className="page__heading">{manifest.filename}</h3>
 
       {msg ? (
-        <p className={msg.ok ? "dash-ok" : "dash-error"} role="status">
+        <p className={msg.ok ? "banner banner--ok" : "banner banner--err"} role="status">
           {msg.text}
         </p>
       ) : null}
@@ -493,7 +524,7 @@ export function ManifestValidatePage({
       {committable ? (
       <div className="manifest-validate__split">
         {/* ── LEFT: the source, so what is being confirmed is visible ─────────────────── */}
-        <section className="card dash-section" style={{ minWidth: 0 }} aria-label="Source document">
+        <section className="card dash-section manifest-source" aria-label="Source document">
           <h4>Source</h4>
           {detail.previewPages.length === 0 ? (
             <p className="dash__intro">
@@ -502,10 +533,10 @@ export function ManifestValidatePage({
             </p>
           ) : (
             <>
-              <div className="dash-row">
+              <div className="manifest-source__pager">
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary btn--sm"
                   disabled={page <= Math.min(...detail.previewPages)}
                   onClick={() => setPage((p) => p - 1)}
                   aria-label="Previous source page"
@@ -517,7 +548,7 @@ export function ManifestValidatePage({
                 </span>
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary btn--sm"
                   disabled={page >= Math.max(...detail.previewPages)}
                   onClick={() => setPage((p) => p + 1)}
                   aria-label="Next source page"
@@ -541,7 +572,7 @@ export function ManifestValidatePage({
           {Object.keys(detail.headerMeta).length > 0 ? (
             <>
               <h4>Document details</h4>
-              <dl>
+              <dl className="manifest-source__facts">
                 {Object.entries(detail.headerMeta).map(([k, v]) => (
                   <div key={k}>
                     <dt>{k}</dt>
@@ -558,7 +589,7 @@ export function ManifestValidatePage({
               {/* The DELTA arithmetic cross-check lands here. It is the EVIDENCE for the
                   pre-selected quantity column — showing its working is what makes the default a
                   reasoned proposal rather than a guess the human rubber-stamps. */}
-              <ul aria-label="Parser notes">
+              <ul className="dash-loglist" aria-label="Parser notes">
                 {detail.notes.map((n) => (
                   <li key={n}>{n}</li>
                 ))}
@@ -568,14 +599,14 @@ export function ManifestValidatePage({
         </section>
 
         {/* ── RIGHT: the mapping, the grid, and the commit ────────────────────────────── */}
-        <div style={{ minWidth: 0, display: "grid", gap: "1rem" }}>
+        <div className="manifest-validate__work">
           <section className="card dash-section" aria-label="Column mapping">
             <h4>Columns</h4>
             <p className="dash__intro">
               The importer proposed these. Change any that are wrong — only mapped columns are
               imported.
             </p>
-            <div style={{ overflowX: "auto" }}>
+            <div className="manifest-map">
               <table className="dash-table">
                 <thead>
                   <tr>
@@ -588,7 +619,7 @@ export function ManifestValidatePage({
                     const label =
                       detail.columnMap?.labels?.[String(i)] ?? headerCells[i] ?? `Column ${i + 1}`;
                     return (
-                      <tr key={i}>
+                      <tr key={i} className={concepts[i] ? undefined : "manifest-map__off"}>
                         <td>{label || `Column ${i + 1}`}</td>
                         <td>
                           <select
@@ -628,7 +659,7 @@ export function ManifestValidatePage({
             </div>
 
             {(detail.columnMap?.qty_candidates?.length ?? 0) > 1 ? (
-              <>
+              <div className="manifest-ask">
                 <h4>Which column is the quantity?</h4>
                 <p className="dash__intro">
                   This document has more than one quantity column. The importer pre-selected the
@@ -660,7 +691,7 @@ export function ManifestValidatePage({
                     </option>
                   ))}
                 </select>
-              </>
+              </div>
             ) : null}
           </section>
 
@@ -669,7 +700,7 @@ export function ManifestValidatePage({
               Rows ({resolvedLines.length} of {importableRows.length + added.length} selected)
             </h4>
             {missingDescription > 0 ? (
-              <div className="dash-error" role="alert">
+              <div className="dash-error manifest-refused" role="alert">
                 <p>
                   {missingDescription} selected line
                   {missingDescription === 1 ? " has" : "s have"} no description — the importer will
@@ -704,13 +735,13 @@ export function ManifestValidatePage({
               </div>
             ) : null}
             <GridViewport storageKey="manifest-rows" label="Manifest rows">
-              <table className="dash-table">
+              <table className="dash-table manifest-grid">
                 <thead>
                   <tr>
                     <th scope="col">Import</th>
                     <th scope="col">#</th>
                     {Array.from({ length: width }, (_, i) => (
-                      <th key={i} scope="col">
+                      <th key={i} scope="col" className={cellClass[i]}>
                         {headerCells[i] || `Column ${i + 1}`}
                       </th>
                     ))}
@@ -738,7 +769,7 @@ export function ManifestValidatePage({
                           ) : null}
                         </td>
                         {Array.from({ length: width }, (_, i) => (
-                          <td key={i}>
+                          <td key={i} className={cellClass[i]}>
                             <input
                               type="text"
                               value={st.edits[i] ?? cells[i] ?? ""}
@@ -758,54 +789,66 @@ export function ManifestValidatePage({
           <section className="card dash-section" aria-label="Add a missing line">
             <h4>Add a line the document missed</h4>
             {added.map((a, i) => (
-              <div className="dash-row" key={a.key}>
-                <input
-                  type="text"
-                  placeholder="Description"
-                  aria-label={`Added line ${i + 1} description`}
-                  value={a.description}
-                  onChange={(e) =>
-                    setAdded((rowsA) =>
-                      rowsA.map((x) => (x.key === a.key ? { ...x, description: e.target.value } : x)),
-                    )
-                  }
-                />
-                <input
-                  type="text"
-                  placeholder="Part number"
-                  aria-label={`Added line ${i + 1} part number`}
-                  value={a.part_number}
-                  onChange={(e) =>
-                    setAdded((rowsA) =>
-                      rowsA.map((x) => (x.key === a.key ? { ...x, part_number: e.target.value } : x)),
-                    )
-                  }
-                />
-                <input
-                  type="text"
-                  placeholder="Qty"
-                  aria-label={`Added line ${i + 1} quantity`}
-                  value={a.qty}
-                  onChange={(e) =>
-                    setAdded((rowsA) =>
-                      rowsA.map((x) => (x.key === a.key ? { ...x, qty: e.target.value } : x)),
-                    )
-                  }
-                />
-                <input
-                  type="text"
-                  placeholder="Unit"
-                  aria-label={`Added line ${i + 1} unit`}
-                  value={a.unit}
-                  onChange={(e) =>
-                    setAdded((rowsA) =>
-                      rowsA.map((x) => (x.key === a.key ? { ...x, unit: e.target.value } : x)),
-                    )
-                  }
-                />
+              <div className="dash-row manifest-add" key={a.key}>
+                <label className="mat-field">
+                  <span className="mat-field__label">Description</span>
+                  <input
+                    type="text"
+                    placeholder="Description"
+                    aria-label={`Added line ${i + 1} description`}
+                    value={a.description}
+                    onChange={(e) =>
+                      setAdded((rowsA) =>
+                        rowsA.map((x) => (x.key === a.key ? { ...x, description: e.target.value } : x)),
+                      )
+                    }
+                  />
+                </label>
+                <label className="mat-field">
+                  <span className="mat-field__label">Part number</span>
+                  <input
+                    type="text"
+                    placeholder="Part number"
+                    aria-label={`Added line ${i + 1} part number`}
+                    value={a.part_number}
+                    onChange={(e) =>
+                      setAdded((rowsA) =>
+                        rowsA.map((x) => (x.key === a.key ? { ...x, part_number: e.target.value } : x)),
+                      )
+                    }
+                  />
+                </label>
+                <label className="mat-field">
+                  <span className="mat-field__label">Qty</span>
+                  <input
+                    type="text"
+                    placeholder="Qty"
+                    aria-label={`Added line ${i + 1} quantity`}
+                    value={a.qty}
+                    onChange={(e) =>
+                      setAdded((rowsA) =>
+                        rowsA.map((x) => (x.key === a.key ? { ...x, qty: e.target.value } : x)),
+                      )
+                    }
+                  />
+                </label>
+                <label className="mat-field">
+                  <span className="mat-field__label">Unit</span>
+                  <input
+                    type="text"
+                    placeholder="Unit"
+                    aria-label={`Added line ${i + 1} unit`}
+                    value={a.unit}
+                    onChange={(e) =>
+                      setAdded((rowsA) =>
+                        rowsA.map((x) => (x.key === a.key ? { ...x, unit: e.target.value } : x)),
+                      )
+                    }
+                  />
+                </label>
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary btn--sm"
                   aria-label={`Remove added line ${i + 1}`}
                   onClick={() => {
                     setAdded((rowsA) => rowsA.filter((x) => x.key !== a.key));
@@ -837,7 +880,7 @@ export function ManifestValidatePage({
             </button>
           </section>
 
-          <section className="card dash-section" aria-label="Preview and import">
+          <section className="card dash-section manifest-import" aria-label="Preview and import">
             <h4>Import</h4>
 
             {manifest?.profile === "shipping_log" ? (
@@ -850,8 +893,10 @@ export function ManifestValidatePage({
               </p>
             ) : null}
 
-            <div className="dash-row">
-              <label htmlFor="manifest-import-as">Import rows as</label>
+            <div className="mat-field">
+              <label className="mat-field__label" htmlFor="manifest-import-as">
+                Import rows as
+              </label>
               <select
                 id="manifest-import-as"
                 aria-label="Import rows as"
@@ -867,8 +912,10 @@ export function ManifestValidatePage({
             </div>
 
             {importAs === "lines" ? (
-              <div className="dash-row">
-                <label htmlFor="manifest-mode">If a part number is already on the list</label>
+              <div className="mat-field">
+                <label className="mat-field__label" htmlFor="manifest-mode">
+                  If a part number is already on the list
+                </label>
                 <select
                   id="manifest-mode"
                   aria-label="Import mode"
@@ -894,7 +941,7 @@ export function ManifestValidatePage({
             </button>
 
             {plan ? (
-              <div aria-label="Preview result">
+              <div className="manifest-import__result" aria-label="Preview result">
                 <p>
                   {plan.counts.incoming} line{plan.counts.incoming === 1 ? "" : "s"} →{" "}
                   <strong>{plan.counts.new} new</strong>, {plan.counts.matched} already on the list,{" "}
@@ -923,7 +970,7 @@ export function ManifestValidatePage({
                       Duplicate part numbers are normal in a BOM. Pick which line each one belongs
                       to — the import will not run until every one is decided.
                     </p>
-                    <div style={{ overflowX: "auto" }}>
+                    <div className="scroll-x">
                       <table className="dash-table">
                         <thead>
                           <tr>
@@ -980,12 +1027,25 @@ export function ManifestValidatePage({
 
             {progress ? <p role="status">Importing {progress}</p> : null}
 
+            {manifest?.status === "committing" ? (
+              <p className="dash__intro" role="note">
+                This import stopped part-way. Re-importing continues where it left off;
+                discarding stops here — lines from pages that already imported stay on the
+                job's list.
+              </p>
+            ) : null}
+            {plan && (mode === "merge" || importAs === "shipments") && unresolvedAmbiguous.length > 0 ? (
+              <p className="dash-error">
+                {unresolvedAmbiguous.length} ambiguous part number
+                {unresolvedAmbiguous.length === 1 ? "" : "s"} still to decide.
+              </p>
+            ) : null}
             {/* Ambiguity blocks only where a match CHANGES something: merge rewrites the
                 chosen line, a shipment attaches to it. add_new inserts everything, so an
                 undecided duplicate is informational there. The Worker enforces the same
                 rule server-side (409 ambiguous_unresolved) — this gate is convenience,
                 never the boundary. */}
-            <div className="dash-row">
+            <div className="dash-row manifest-import__foot">
               <button
                 type="button"
                 className="btn btn--primary"
@@ -1015,23 +1075,10 @@ export function ManifestValidatePage({
                 Discard this manifest
               </button>
             </div>
-            {manifest?.status === "committing" ? (
-              <p className="dash__intro" role="note">
-                This import stopped part-way. Re-importing continues where it left off;
-                discarding stops here — lines from pages that already imported stay on the
-                job's list.
-              </p>
-            ) : null}
-            {plan && (mode === "merge" || importAs === "shipments") && unresolvedAmbiguous.length > 0 ? (
-              <p className="dash-error">
-                {unresolvedAmbiguous.length} ambiguous part number
-                {unresolvedAmbiguous.length === 1 ? "" : "s"} still to decide.
-              </p>
-            ) : null}
           </section>
         </div>
       </div>
       ) : null}
-    </>
+    </div>
   );
 }

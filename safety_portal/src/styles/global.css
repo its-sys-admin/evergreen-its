@@ -15,18 +15,135 @@ body {
   font-family: var(--font);
   font-size: var(--fs-base);
   line-height: var(--lh);
-  color: var(--c-black);
-  background: var(--c-surface);
+  color: var(--c-ink);
+  background: var(--c-ground);
 }
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   line-height: 1.2;
   margin: 0 0 0.5em;
+  text-wrap: balance;
 }
 
-/* Accessible focus — BRG ring on light surfaces (gold would fail contrast). */
+h4 {
+  font-size: var(--fs-base);
+  color: var(--c-heading);
+}
+
+:where(dl, dd) {
+  margin: 0;
+}
+
+/* ── Base form controls ───────────────────────────────────────────────────────
+   Every control starts here, so a page that forgets to class an input still gets the kit's
+   input. Browser defaults were showing through in about thirty places, and in the dark theme
+   a default control is not merely plain: it is a white box, or black text on green-black.
+
+   All of it sits in :where(), which weighs nothing: any class rule anywhere below wins
+   without having to out-specify it. */
+:where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), textarea) {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--c-ink);
+  background: var(--c-field);
+  border: 1.5px solid var(--c-control);
+  border-radius: var(--radius-sm);
+}
+
+::placeholder {
+  color: var(--c-muted);
+  opacity: 1;
+}
+
+:where(input[type="checkbox"], input[type="radio"]) {
+  width: 20px;
+  height: 20px;
+  margin: 0 8px 0 0;
+  vertical-align: -4px;
+  flex: none;
+  /* Drawn here rather than by the browser, which paints an empty box mid-grey in the dark
+     theme: it read as disabled, or as ticked. */
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  contain: layout; /* else the tick gives the box a new baseline and it drops 4px when ticked */
+  background: var(--c-field);
+  border: 1.5px solid var(--c-control);
+  border-radius: 4px;
+  cursor: pointer;
+  print-color-adjust: exact;
+}
+:where(input[type="radio"]) {
+  border-radius: 50%;
+}
+:where(input[type="checkbox"], input[type="radio"]):where(:checked, :indeterminate:not([type="radio"])) {
+  background: var(--c-brand);
+  border-color: var(--c-brand);
+}
+:where(input[type="checkbox"]:checked)::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: var(--c-card);
+  clip-path: polygon(14% 47%, 3% 59%, 39% 92%, 98% 20%, 86% 9%, 38% 68%);
+}
+:where(input[type="checkbox"]:indeterminate)::before {
+  content: "";
+  width: 10px;
+  height: 2px;
+  background: var(--c-card);
+}
+:where(input[type="radio"]:checked)::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-card);
+}
+:where(input[type="checkbox"], input[type="radio"]):where(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+/* Someone who sets their own system colours gets their system's box. */
+@media (forced-colors: active) {
+  :where(input[type="checkbox"], input[type="radio"]) {
+    appearance: auto;
+  }
+  :where(input[type="checkbox"], input[type="radio"])::before {
+    content: none;
+  }
+}
+
+:where(input[type="file"]) {
+  max-width: 100%;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+
+/* "Choose File" is the browser's button, so it is dressed as our secondary one. */
+::file-selector-button {
+  min-height: 44px;
+  margin: 0 12px 0 0;
+  padding: 0 14px;
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  color: var(--c-brand);
+  background: var(--c-card);
+  border: 1.5px solid var(--c-control);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* Focus: a green ring by day, a gold one by night. Gold fails contrast on a light ground
+   and is the clearest thing there is on a dark one. */
 :focus-visible {
   outline: 3px solid var(--c-focus);
   outline-offset: 2px;
@@ -88,44 +205,46 @@ h3 {
 }
 
 /* ── Header — maximalist brand field ──────────────────────────────────────────
-   The header IS the deep-green field. It carries a FIXED brand lockup (no title
-   prop): the Evergreen mark on a gold-bordered white plate (Evergreen's brand
-   green ≠ BRG and would clash directly on green), then the gold-gradient
-   "Integrated Technical System" wordmark — LIVE TEXT in the script face above
-   (.app-header__wordmark), replacing the old ITS-crest/"Portal" PNG lockup. The
-   gold gradient is the logotype fill (WCAG-1.4.3-exempt, same as the old PNG);
-   gold is otherwise decorative framing only — never UI text. Both the header and
-   the brand row wrap, and the wordmark scales + word-wraps, at ≤360px — field
-   phones — so the long phrase never overflows. */
+   The header IS the deep-green field, and it carries a FIXED brand lockup (no title
+   prop): the Evergreen mark on a gold-bordered white plate (Evergreen's brand green is
+   not BRG and would clash directly on it), then the gold-gradient "Integrated Technical
+   System" wordmark as LIVE TEXT in the script face above. The gold gradient is the
+   logotype fill (WCAG-1.4.3-exempt); gold is otherwise framing only, never UI text.
+
+   Behind the lockup the field runs on into a solar array drawn from the mark's own panels
+   (--img-array). It is the one piece of pure atmosphere in the product, it is only ever
+   here, and it fades out before it reaches the lettering.
+
+   It looks the same in both themes. The field is already dark; the brand does not have a
+   night version. */
 .app-header {
   background:
-    radial-gradient(140% 120% at 50% 0%, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 52%),
-    linear-gradient(180deg, var(--c-brg) 0%, var(--c-brg-900) 100%);
-  border-bottom: 4px solid var(--c-gold);
-  /* bright gold top hairline + faint gold inset frame — maximalist, decorative */
-  box-shadow: inset 0 1px 0 rgba(198, 160, 77, 0.5), inset 0 0 0 1px rgba(198, 160, 77, 0.18);
-  color: var(--c-on-brg);
-  padding: clamp(14px, 3vw, 22px) clamp(14px, 4vw, 28px);
+    var(--img-array) right -60px center / auto 300px no-repeat,
+    linear-gradient(180deg, var(--brand-green) 0%, var(--brand-green-deep) 100%);
+  border-bottom: 4px solid var(--brand-gold);
+  color: var(--on-brand);
+  padding: var(--space-4) clamp(14px, 4vw, 28px);
+  /* Notched phones in landscape: the field runs under the sensor housing, the lockup does not. */
+  padding-left: max(clamp(14px, 4vw, 28px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(14px, 4vw, 28px), env(safe-area-inset-right, 0px));
   display: flex;
-  flex-wrap: wrap; /* action wraps below the brand before anything overflows */
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .app-header__brand {
   display: flex;
-  flex-wrap: wrap; /* wordmark wraps below the plate on ultra-narrow viewports */
   align-items: center;
-  gap: clamp(12px, 3vw, 22px);
+  gap: clamp(12px, 2.4vw, 22px);
   min-width: 0;
 }
 
 .app-header__logo-plate {
-  background: var(--c-white);
-  border: 3px solid var(--c-gold);
+  background: var(--c-paper); /* white in both themes: the mark's lettering is black */
+  border: 2px solid var(--brand-gold);
   border-radius: var(--radius-sm);
-  padding: 7px 12px;
+  padding: 6px 10px;
   display: flex;
   align-items: center;
   flex: none;
@@ -133,58 +252,119 @@ h3 {
 
 .app-header__logo {
   display: block;
-  height: clamp(26px, 5.5vw, 40px);
+  height: 38px;
   width: auto;
 }
 
-/* Gold-gradient "Integrated Technical System" wordmark — live text in the script
-   face, sitting directly on the green field (replaces the old PNG lockup). Gold
-   is the gradient FILL of the letterforms; -webkit-/standard background-clip:text
-   keep older WebKit + modern engines in sync, and -webkit-text-fill-color makes
-   the fill transparent on WebKit. Matches the URS Marine fork's wordmark
-   treatment. flex:none + the brand-row wrap rules handle narrow widths (it drops
-   below the plate). */
+/* Gold-gradient wordmark — live text, sitting directly on the field. The gradient is the
+   FILL of the letterforms; the -webkit- pair keeps older WebKit in sync. */
 .app-header__wordmark {
   font-family: "ITS Wordmark", "Snell Roundhand", "Apple Chancery", cursive;
   font-weight: 400;
-  font-size: clamp(26px, 5.4vw, 44px);
-  /* Great Vibes' capital loops (T/I/S swashes) overshoot the em box past the
-     ascent, and deep descenders (g/y) drop below it; with background-clip:text any
-     glyph ink outside the paint box renders transparent (= sheared). CRITICAL
-     cross-browser fact: WebKit/Safari's -webkit-background-clip:text paint box is
-     the FONT CONTENT BOX and IGNORES line-height leading — so raising line-height
-     un-clips Chrome but NOT Safari (why 1.5→1.9 looked fixed in headless Chromium
-     yet still sheared the cap-T loop in Safari). PADDING is inside the paint box in
-     BOTH engines, so it's the real lever: .65em top clears the cap loops, .45em
-     bottom clears the descenders. Verified in WebKit + Chromium. */
+  font-size: clamp(28px, 4vw, 40px);
+  /* Great Vibes' capital loops (T/I/S swashes) overshoot the em box past the ascent, and deep
+     descenders (g/y) drop below it; with background-clip:text any glyph ink outside the paint
+     box renders transparent (= sheared). CRITICAL cross-browser fact: WebKit/Safari's
+     -webkit-background-clip:text paint box is the FONT CONTENT BOX and IGNORES line-height
+     leading — so raising line-height un-clips Chrome but NOT Safari. PADDING is inside the
+     paint box in BOTH engines, so it is the real lever: .65em top clears the cap loops, .45em
+     bottom clears the descenders. Do not trim it to make the header shorter: the negative
+     margin below takes the same height back out of the LAYOUT without touching the paint. */
   line-height: 1.3;
   padding-block: 0.65em 0.45em;
-  background: linear-gradient(180deg, #f6e7b4 0%, #e7c977 24%, #c6a04d 56%, #9b7a33 100%);
+  margin-block: -0.5em -0.4em;
+  padding-inline: 0.12em; /* the same for the first loop of the I and the last stroke of the m */
+  margin-inline: -0.12em;
+  pointer-events: none; /* that padding lies over the foot of the buttons above it on a phone */
+  background: var(--brand-gold-ramp);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
   flex: none;
+  text-wrap: balance; /* only matters on the sign-in page, where it is big enough to break */
 }
 
 .app-header__action {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-@media (max-width: 360px) {
+/* The light/dark switch. An icon, so it takes a full square target. */
+.app-header__theme {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  color: var(--on-brand);
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.app-header__theme:hover {
+  background: var(--on-brand-hover);
+}
+
+.app-header__theme:focus-visible {
+  outline-color: var(--on-brand);
+}
+
+/* Phones: the plate and the controls share the first line and the wordmark takes the
+   second. (They used to stack three deep, which spent a quarter of the screen on the
+   header before the page began.) `display: contents` lets the two halves of the lockup be
+   placed separately without changing the markup. */
+@media (max-width: 760px) {
   .app-header {
-    padding: 12px 14px;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2) var(--space-3);
+    padding-block: var(--space-3) var(--space-2);
+    background-position: right -90px center, 0 0;
+    background-size: auto 240px, auto;
   }
   .app-header__brand {
-    gap: 10px;
+    display: contents;
   }
   .app-header__logo {
-    height: 24px;
+    height: 32px;
+  }
+  .app-header__action {
+    grid-area: 1 / 2;
+    justify-self: end;
   }
   .app-header__wordmark {
-    font-size: 23px;
+    grid-area: 2 / 1 / auto / -1;
+    font-size: clamp(25px, 7.8vw, 34px);
+  }
+}
+
+@media (max-width: 359px) {
+  .app-header__logo {
+    height: 26px;
+  }
+}
+
+/* On paper: a letterhead. Gold on green prints as pale grey on white, and there is nothing
+   to press. */
+@media print {
+  .app-header {
+    background: none;
+    padding: 0 0 var(--space-3);
+  }
+  .app-header__wordmark {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--c-brand);
+    filter: none;
+  }
+  .app-header__action {
+    display: none;
   }
 }
 
@@ -200,36 +380,71 @@ h3 {
   width: 100%;
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: clamp(16px, 4vw, 28px);
+  padding: var(--gutter) var(--gutter-r) var(--gutter) var(--gutter-l);
 }
 
 .page__heading {
   font-size: var(--fs-xl);
-  color: var(--c-brg);
+  color: var(--c-heading);
 }
 
 .welcome {
   color: var(--c-muted);
-  margin: 0 0 6px;
+  margin: 0;
+}
+
+.welcome strong {
+  color: var(--c-ink);
+  font-weight: 600;
 }
 
 /* ── Card ─────────────────────────────────────────────────────────────────── */
 /* Padding sits on the 8px grid (16→24px), matching .dash-section — one card rhythm
    everywhere (was clamp(18px, 4vw, 28px), off-grid and drifted from the dash kit). */
 .card {
-  background: var(--c-white);
+  background: var(--c-card);
   border: 1px solid var(--c-line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: clamp(16px, 4vw, 24px);
 }
 
-/* ── Login ────────────────────────────────────────────────────────────────── */
+/* The card's padding is the gap at its top and bottom edge; whatever sits there adds none of
+   its own. (Leading headings and rows were stacking theirs on top, so cards opened with an
+   empty band that read as a missing title.) */
+.card > :first-child,
+.dash-section > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child,
+.dash-section > :last-child {
+  margin-bottom: 0;
+}
+
+/* Blocks laid straight onto the page keep one gap between them. */
+.page__main > .card + .card,
+.page__main > .card + .dash-grid,
+.page__main > .dash-section + .dash-grid,
+.page__main > .dash-grid + .card,
+.page__main > .dash-grid + .dash-grid {
+  margin-top: var(--gap);
+}
+
+/* ── Login ────────────────────────────────────────────────────────────────────
+   The one page with room for the brand at full size. The header is not a bar here: it is
+   the brand half of the page, and the gold rule that normally closes it divides the two
+   halves instead. */
+.login {
+  background: var(--c-ground);
+}
+
 .login__main {
   flex: 1;
   display: grid;
-  place-items: center;
-  padding: var(--gap);
+  align-content: start;
+  justify-items: center;
+  padding: var(--space-8) var(--gap);
 }
 
 .login__card {
@@ -239,13 +454,94 @@ h3 {
 
 .login__heading {
   font-size: var(--fs-xl);
-  color: var(--c-brg);
+  color: var(--c-heading);
+  margin-bottom: var(--space-4);
 }
 
 .login__error {
   color: var(--c-danger);
+  background: var(--c-danger-wash);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
   font-weight: 600;
-  margin: 4px 0 0;
+  padding: 10px 14px;
+  margin: 0 0 var(--space-4);
+}
+
+@media (max-width: 899px) {
+  /* The two-line lockup of the phone header, kept all the way up to the split. */
+  .login .app-header {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2) var(--space-3);
+    min-height: min(232px, 44vh);
+    align-content: space-between;
+    padding-block: var(--space-4) var(--space-6);
+    background-position: right -60px bottom, 0 0;
+    background-size: auto 300px, auto;
+  }
+  .login .app-header__brand {
+    display: contents;
+  }
+  .login .app-header__action {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .login .app-header__logo {
+    height: 44px;
+  }
+  .login .app-header__wordmark {
+    grid-area: 2 / 1 / auto / -1;
+    font-size: clamp(32px, 10.2vw, 54px);
+  }
+}
+
+@media (min-width: 900px) {
+  .login {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr);
+  }
+  .login .app-header {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-content: start;
+    padding: var(--space-12) clamp(40px, 6vw, 96px);
+    border-bottom: 0;
+    border-right: 4px solid var(--brand-gold);
+    background-size: auto 560px, auto;
+    background-position: right -90px bottom, 0 0;
+  }
+  .login .app-header__brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-8);
+  }
+  .login .app-header__logo-plate {
+    padding: 10px 18px;
+  }
+  .login .app-header__logo {
+    height: 64px;
+  }
+  .login .app-header__wordmark {
+    flex: 0 1 auto;
+    font-size: clamp(46px, 5.2vw, 80px);
+  }
+  .login .app-header__action {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+  }
+  .login__main {
+    align-content: center;
+  }
+  .login__card {
+    /* On the plain ground beside the field the form needs no box of its own. */
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
 }
 
 /* ── Form fields ──────────────────────────────────────────────────────────── */
@@ -258,7 +554,7 @@ h3 {
   display: block;
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--c-brg);
+  color: var(--c-brand);
   margin-bottom: 6px;
 }
 
@@ -267,21 +563,26 @@ h3 {
   width: 100%;
   min-height: var(--tap);
   font: inherit;
-  color: var(--c-black);
-  background: var(--c-white);
-  border: 1.5px solid var(--c-line);
+  color: var(--c-ink);
+  background: var(--c-field);
+  border: 1.5px solid var(--c-control);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
 }
 
 .field__textarea {
-  min-height: 64px;
+  min-height: 76px; /* two whole lines */
   resize: vertical;
+}
+
+/* A browser draws a date 1.5px taller than a word, which lifts its label off the line. */
+.field__input[type="date"] {
+  height: var(--tap);
 }
 
 .field__input:focus-visible,
 .field__textarea:focus-visible {
-  border-color: var(--c-brg);
+  border-color: var(--c-brand);
   outline: 3px solid var(--c-focus);
   outline-offset: 1px;
 }
@@ -290,15 +591,24 @@ h3 {
 .btn {
   font: inherit;
   font-weight: 600;
+  line-height: 1.25;
   min-height: var(--tap);
-  padding: 0 18px;
+  padding: 6px 18px; /* so a label that runs to two lines keeps clear of the border */
   border-radius: var(--radius-sm);
-  border: 1.5px solid transparent;
+  border: 1.5px solid var(--c-control);
+  color: var(--c-brand);
+  background: var(--c-card);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  max-width: 100%; /* with enlarged text a long label wraps instead of leaving the screen */
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .btn--block {
@@ -308,18 +618,21 @@ h3 {
 /* Primary action (Add equipment, Add jobs, Publish, …): green fill, white text, GOLD
    border — the canonical action button of the design language (persists site-wide). */
 .btn--primary {
-  background: var(--c-brg);
-  color: var(--c-on-brg);
+  background: var(--c-fill);
+  color: var(--c-on-fill);
   border-color: var(--c-gold);
 }
 
 .btn--primary:hover {
-  background: var(--c-brg-700);
+  background: var(--c-fill-hover);
 }
 
+/* Not a paler green: faded, it still looked like the button to press, most of all in sun. */
 .btn--primary:disabled {
-  opacity: 0.6;
-  cursor: default;
+  background: var(--c-raised);
+  border-color: var(--c-line);
+  color: var(--c-muted);
+  opacity: 1;
 }
 
 /* ARMED — a two-step action waiting for its confirming second click (the delivery marks on the
@@ -330,28 +643,41 @@ h3 {
 .btn.is-armed {
   border-width: 2px;
   border-color: var(--c-gold);
-  box-shadow: 0 0 0 2px rgba(198, 164, 78, 0.35);
+  box-shadow: 0 0 0 3px var(--c-focus-halo);
 }
 
 /* Ghost button on the BRG header — white outline for contrast on green. */
 .btn--ghost {
+  white-space: nowrap;
   background: transparent;
-  color: var(--c-on-brg);
-  border-color: rgba(255, 255, 255, 0.6);
+  color: var(--on-brand);
+  border-color: var(--on-brand-line);
 }
 
 .btn--ghost:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--on-brand-hover);
 }
 
 .btn--ghost:focus-visible {
-  outline-color: var(--c-white);
+  outline-color: var(--on-brand);
 }
 
+/* Secondary: the same shape with a neutral edge. A page can carry a dozen of these, and a
+   dozen green outlines competed with the one filled button that mattered. */
 .btn--secondary {
-  background: var(--c-white);
-  color: var(--c-brg);
-  border-color: var(--c-brg);
+  background: var(--c-card);
+  color: var(--c-brand);
+  border-color: var(--c-control);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--c-raised);
+  border-color: var(--c-brand);
+}
+
+.btn--secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* Design language — lifecycle action variants (persist site-wide):
@@ -361,155 +687,140 @@ h3 {
             inline icon/remove controls). Gold is a BORDER only here — never gold text on
             a light surface (tokens.css contrast doctrine). */
 .btn--edit {
-  background: var(--c-brg);
-  color: var(--c-on-brg);
+  background: var(--c-fill);
+  color: var(--c-on-fill);
   border-color: var(--c-gold);
 }
-.btn--edit:hover { background: var(--c-brg-700); }
+.btn--edit:hover { background: var(--c-fill-hover); }
 .btn--edit:disabled { opacity: 0.6; cursor: default; }
 
 .btn--retire {
-  background: var(--c-danger);
-  color: var(--c-white);
+  background: var(--c-danger-fill);
+  color: var(--c-on-fill);
   border-color: var(--c-gold);
 }
-.btn--retire:hover { background: #7e1616; }
+.btn--retire:hover { background: var(--c-danger-fill-hover); }
 .btn--retire:disabled { opacity: 0.6; cursor: default; }
 
-/* ── Home: form cards ─────────────────────────────────────────────────────── */
+/* ── Home: the launcher ───────────────────────────────────────────────────────
+   Three weights, because the sixteen destinations are not equals. "Submit a form" is the
+   reason most people are here, so it wears the primary action's own colours (green, white,
+   gold edge). "Form Request" is a card beside it. Everything else is a row in its section's
+   panel: icon, name, one line of what it is for. */
 .form-grid {
   display: grid;
   gap: var(--gap);
-  grid-template-columns: 1fr;
-  margin-top: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .form-card {
-  text-align: left;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  row-gap: 2px;
+  align-content: start;
+  min-height: 76px;
+  padding: var(--space-4);
   font: inherit;
-  background: var(--c-white);
+  text-align: left;
+  color: inherit;
+  background: var(--c-card);
   border: 1px solid var(--c-line);
-  border-left: 5px solid var(--c-brg);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 18px;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: var(--tap);
 }
 
 .form-card:hover {
-  box-shadow: var(--shadow-lg);
+  background: var(--c-sunken);
 }
 
-.form-card--disabled {
-  border-left-color: var(--c-line);
-  opacity: 0.75;
-  cursor: default;
-}
-
-.form-card__badge {
-  align-self: flex-start;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--c-on-brg);
-  background: var(--c-brg);
-  border-radius: 4px;
-  padding: 2px 8px;
-}
-
-.form-card__badge--muted {
-  background: var(--c-muted);
+.form-card__icon {
+  grid-row: 1 / span 2;
+  align-self: start;
+  display: grid;
+  color: var(--c-brand);
 }
 
 .form-card__title {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--c-black);
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  color: var(--c-ink);
+}
+
+/* Who the card is for, said quietly: the section heading has already grouped them. */
+.form-card__badge {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--c-muted);
 }
 
 .form-card__desc {
+  grid-column: 2 / -1;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
   color: var(--c-muted);
+}
+
+.form-card--lead {
+  color: var(--c-on-fill);
+  background: var(--c-fill);
+  border: 1.5px solid var(--c-gold);
+}
+
+.form-card--lead:hover {
+  background: var(--c-fill-hover);
+}
+
+.form-card--lead :is(.form-card__icon, .form-card__title, .form-card__badge, .form-card__desc) {
+  color: inherit;
+}
+
+/* One panel, ruled into rows. The 1px gaps ARE the rules: the grid's own background shows
+   through them, so they meet cleanly at any column count. */
+.form-grid--panel {
+  gap: 1px;
+  background: var(--c-line);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.form-grid--panel .form-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.form-grid--panel .form-card:focus-visible {
+  outline-offset: -4px; /* the panel clips an outside ring */
 }
 
 /* ── JHA stub ─────────────────────────────────────────────────────────────── */
 .jha__notice {
-  background: #fff8e8;
+  background: var(--c-note-wash);
   border: 1px solid var(--c-gold);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
   margin: 0 0 var(--gap);
-  color: var(--c-black);
+  color: var(--c-ink);
   font-size: var(--fs-sm);
-}
-
-.jha__section {
-  margin: var(--space-6) 0 0;
 }
 
 .jha__section-title {
   font-size: var(--fs-lg);
-  color: var(--c-brg);
+  color: var(--c-brand);
   border-bottom: 2px solid var(--c-gold); /* decorative gold rule (not text) */
   padding-bottom: 4px;
 }
 
-.jha__grid-2 {
-  display: grid;
-  gap: var(--gap);
-  grid-template-columns: 1fr;
-}
-
-/* Task / Hazard / Mitigation rows — stacked on mobile, 3-col on wide screens. */
-.jha__rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.jha__row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--radius-sm);
-  background: var(--c-surface);
-  position: relative;
-}
-
-.jha__row-head {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--c-muted);
-}
-
-.jha__row-remove {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: transparent;
-  border: none;
-  color: var(--c-danger);
-  font-weight: 700;
-  cursor: pointer;
-  min-height: 32px;
-  min-width: 32px;
-}
-
-.jha__footer-line {
-  margin-top: 18px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--c-brg);
-}
-
-/* Signature pad */
+/* Signature pad. Capped: at a form's full width the 600:180 strip would stand taller than the
+   section it belongs to. */
 .sig {
-  margin-top: 8px;
+  position: relative;
+  max-width: 420px;
 }
 
 /* The inline pad is a read-only PREVIEW and the tap target that opens the capture
@@ -528,12 +839,41 @@ h3 {
   touch-action: manipulation;
 }
 
-.sig__surface {
+.sig__surface,
+.sigsheet__surface {
   display: block;
   width: 100%;
-  background: var(--c-white);
-  border: 1.5px dashed var(--c-brg);
+  /* white in both themes (see tokens.css), ruled with the line a signature sits on */
+  background: linear-gradient(var(--c-paper-line), var(--c-paper-line)) 50% 78% / 86% 1px no-repeat
+    var(--c-paper);
+  border: 1.5px solid var(--c-paper-line);
   border-radius: var(--radius-sm);
+}
+
+/* Not signed yet: a dashed field with the invitation where the name goes. It turns to paper once
+   there is ink on it, so in the dark theme a missing signature is the one that is NOT white.
+   There is nothing to clear, so the disabled Clear waits until there is. */
+.sig--empty .sig__surface {
+  border-style: dashed;
+  border-color: var(--c-control);
+  background: linear-gradient(var(--c-control), var(--c-control)) 50% 78% / 86% 1px no-repeat
+    var(--c-field);
+}
+.sig--empty .sig__bar {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  margin: 0;
+  pointer-events: none;
+}
+.sig--empty .sig__hint {
+  font-family: var(--font-display);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--c-brand);
+}
+.sig--empty .sig__bar > .btn {
+  display: none;
 }
 
 /* ── Full-screen signature capture sheet ─────────────────────────────────────
@@ -549,7 +889,7 @@ h3 {
   z-index: var(--z-sheet);
   display: flex;
   flex-direction: column;
-  background: var(--c-surface);
+  background: var(--c-ground);
   /* index.html sets viewport-fit=cover, so on notched iPhones a full-bleed sheet
      runs under the sensor housing and the home indicator — which is exactly where
      the Done button would otherwise land. */
@@ -580,7 +920,7 @@ h3 {
   gap: var(--space-3);
   min-height: var(--tap);
   padding: 0 var(--space-4);
-  background: var(--c-white);
+  background: var(--c-card);
   border-bottom: 1px solid var(--c-line);
 }
 
@@ -588,7 +928,7 @@ h3 {
   font-family: var(--font-display);
   font-size: var(--fs-lg);
   font-weight: 600;
-  color: var(--c-brg);
+  color: var(--c-brand);
 }
 
 /* Passive hint only — portrait signing is never blocked, and screen.orientation.lock
@@ -633,21 +973,13 @@ h3 {
   );
 }
 
-.sigsheet__surface {
-  display: block;
-  width: 100%;
-  background: var(--c-white);
-  border: 1.5px dashed var(--c-brg);
-  border-radius: var(--radius-sm);
-}
-
 .sigsheet__foot {
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--c-white);
+  background: var(--c-card);
   border-top: 1px solid var(--c-line);
 }
 
@@ -661,14 +993,20 @@ h3 {
   .sigsheet__rotate {
     display: inline;
   }
+  /* The strip is as wide as the phone allows and sits by the buttons, under the signing hand.
+     (Only the sides give: the clamp above counts the top and bottom padding.) */
+  .sigsheet__body {
+    align-items: flex-end;
+    padding-inline: var(--space-2);
+  }
 }
 
 .sig__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 6px;
-  gap: 12px;
+  margin-top: var(--space-2);
+  gap: var(--space-3);
 }
 
 .sig__hint {
@@ -686,38 +1024,58 @@ h3 {
 /* ── Responsive bump ──────────────────────────────────────────────────────── */
 @media (min-width: 640px) {
   .form-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .jha__grid-2 {
-    grid-template-columns: 1fr 1fr;
-  }
-  .jha__row {
-    grid-template-columns: 1fr 1fr 1fr;
-    align-items: start;
+  /* An odd one out takes the whole last row rather than leaving a hole in the panel. */
+  .form-grid--panel .form-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
 /* ── Definition-driven form renderer (Phase 4 PR 2) ───────────────────────── */
-.fr__select { margin-bottom: var(--gap); }
-.btn--back { margin-bottom: var(--gap); padding-left: 0; color: var(--c-brg); }
+/* What is being filed, and for which day: two questions a line where they fit. */
+.fr__select { display: grid; gap: var(--gap); margin-bottom: var(--gap); }
+.fr__select > .field { margin: 0; min-width: 0; }
+@media (min-width: 640px) {
+  .fr__select { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fr__select > [role="alert"] { grid-column: 1 / -1; }
+}
+@media (min-width: 900px) {
+  .fr__select:has(> .field:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.btn--back { margin-bottom: var(--gap); padding-left: 0; color: var(--c-brand); }
 
-.fr__section { margin: var(--space-6) 0 0; }
+.fr__section { margin: var(--space-8) 0 0; }
 .fr__section-title {
-  font-size: var(--fs-lg); color: var(--c-brg);
+  font-size: var(--fs-lg); color: var(--c-brand); margin: 0 0 var(--space-3);
   border-bottom: 2px solid var(--c-gold); padding-bottom: 4px;
 }
-.fr__grid { display: grid; gap: var(--gap); grid-template-columns: 1fr; }
+/* The card the form sits in already has its padding: whatever opens the form adds none. */
+.fr { container: fr / inline-size; }
+.fr > :first-child { margin-top: 0; }
+.fr .field { margin: 0; } /* the grids and sections below own the gaps between fields */
+.fr .field + .field { margin-top: var(--gap); }
+.fr__section > p:last-child { margin-bottom: 0; }
+.fr__job-reqs > .fr__form-link { margin-top: var(--gap); }
+.fr__expected-materials .dash-card__sub { display: block; margin-top: var(--space-2); }
+/* Several of these answers are a paragraph: start at three lines, then grow with the text
+   (where field-sizing is unsupported it stays a three-line box with its resize handle). */
+.fr .field__textarea { min-height: 100px; field-sizing: content; max-height: 60vh; }
+.fr__grid { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+.fr__grid > .field + .field { margin-top: 0; }
 
-.fr__static { margin: 16px 0; }
-.fr__static--footer { font-weight: 700; letter-spacing: 0.02em; color: var(--c-brg); }
-.fr__static--heading { font-size: var(--fs-lg); font-weight: 600; color: var(--c-brg); }
+.fr__static { margin: var(--space-4) 0 0; }
+.fr__static--footer { font-weight: 700; color: var(--c-brand); }
+/* A heading for the section after it, so it sits close to that and well clear of the last. */
+.fr__static--heading { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; color: var(--c-brand); margin-top: var(--space-8); }
+.fr__static--heading + .fr__section { margin-top: var(--space-4); }
 .fr__static--legal {
-  background: #fff8e8; border: 1px solid var(--c-gold); border-radius: var(--radius-sm);
+  background: var(--c-note-wash); border: 1px solid var(--c-gold); border-radius: var(--radius-sm);
   padding: 10px 14px; font-size: var(--fs-sm);
 }
 
 .fr__content-block { margin: 14px 0; }
-.fr__content-heading { font-size: var(--fs-base); font-weight: 700; color: var(--c-brg); margin: 0 0 4px; }
+.fr__content-heading { font-size: var(--fs-base); font-weight: 700; color: var(--c-brand); margin: 0 0 4px; }
 .fr__content-body { white-space: pre-line; margin: 0; }
 
 /* ── SOP guidance + form-link sections (SOP daily form, slice D1) ─────────────
@@ -725,10 +1083,12 @@ h3 {
    gold legal-callout look (note/quality) or a danger edge (critical — life-safety
    rules). form_link = the "Create <form> →" primary button + helper/filed line. */
 .fr__guidance-p { margin: 10px 0; }
-.fr__guidance-bullets { margin: 10px 0; padding-left: 22px; }
+.fr__guidance-bullets { margin: 10px 0; padding-left: 20px; }
 .fr__guidance-bullets li { margin: 6px 0; }
+.fr__guidance-bullets li::marker { color: var(--c-control); }
+.fr__guidance > :last-child { margin-bottom: 0; }
 .fr__callout {
-  background: #fff8e8; border: 1px solid var(--c-gold); border-left: 4px solid var(--c-gold);
+  background: var(--c-note-wash); border: 1px solid var(--c-gold); border-left: 4px solid var(--c-gold);
   border-radius: var(--radius-sm); padding: 10px 14px; margin: 12px 0;
   font-size: var(--fs-sm); font-weight: 600;
 }
@@ -736,11 +1096,11 @@ h3 {
    stay quiet). Safety-tape left edge: BRG/gold diagonal stripes (gold-as-decoration —
    never text) painted by ::before inside the padding box (the left border is dropped so
    the tape IS the edge; overflow:hidden clips it to the radius), plus firmer red ink —
-   danger-on-#fdf1f1 ≈ 7.4:1, AA (tokens.css). Used nowhere else — boldness spent once. */
+   danger on --c-hazard-wash, AA in both themes (tokens.css). Used nowhere else — boldness spent once. */
 .fr__callout--critical {
   border-color: var(--c-danger);
   border-left-width: 0;
-  background: #fdf1f1;
+  background: var(--c-hazard-wash);
   color: var(--c-danger);
   font-weight: 700;
   position: relative;
@@ -756,69 +1116,134 @@ h3 {
   width: 6px;
   background: repeating-linear-gradient(
     135deg,
-    var(--c-brg) 0 7px,
+    var(--c-fill) 0 7px,
     var(--c-gold) 7px 14px
   );
 }
-.fr__callout--quality { border-left-color: var(--c-brg); }
-.fr__form-link { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.fr__form-link-filed { font-weight: 700; color: var(--c-brg); }
+.fr__callout--quality { border-left-color: var(--c-brand); }
+.fr__form-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.fr__form-link-filed {
+  margin: 0; padding: 5px 12px; font-size: var(--fs-sm); font-weight: 600; color: var(--c-brand);
+  background: var(--c-ok-wash); border: 1px solid var(--c-ok-line); border-radius: var(--radius-sm);
+}
+p.fr__form-link-filed { margin-top: var(--space-3); }
 .fr__form-link-helper { flex-basis: 100%; margin: 0; font-size: var(--fs-sm); }
 
-.fr__rows { display: flex; flex-direction: column; gap: 12px; }
-/* "+ Add row" sits directly after .fr__rows — drop it down with a clear gap
-   from the bottom of the last repeating-group block (e.g. the last worker row). */
-.fr__rows + .btn { margin-top: 24px; }
+/* One entry per row, a hairline between entries: the card is the box, so a row is not another
+   one. On a phone every cell is a label over its control; from 640px (below) the first row's
+   labels become the column heads. */
 .fr__row {
-  display: grid; grid-template-columns: 1fr; gap: 10px; padding: 12px; position: relative;
-  border: 1px solid var(--c-line); border-radius: var(--radius-sm); background: var(--c-surface);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3);
+  padding: var(--space-6) 0; position: relative;
 }
-.fr__cell-label { font-size: var(--fs-sm); font-weight: 700; color: var(--c-muted); display: block; margin-bottom: 4px; }
+.fr__row + .fr__row { border-top: 1px solid var(--c-line); }
+.fr__row:first-child { padding-top: 0; }
+.fr__row:last-child { padding-bottom: 0; }
+.fr__rows + .btn { margin-top: var(--space-4); }
+.fr__cell { min-width: 0; }
+.fr__cell-label {
+  display: block; margin-bottom: 4px; line-height: 1.3;
+  font-size: var(--fs-sm); font-weight: 600; color: var(--c-muted);
+}
+.fr__cell .sig { margin-top: 0; }
+/* Level with the entry's first label, whose own text starts at the other edge. */
 .fr__row-remove {
-  position: absolute; top: 8px; right: 8px; background: transparent; border: none;
-  color: var(--c-danger); font-weight: 700; cursor: pointer; min-height: 32px; min-width: 32px;
+  position: absolute; top: 12px; right: -10px; width: 44px; height: 44px; border-radius: 999px;
+  background: transparent; border: none; color: var(--c-danger); font-weight: 700; cursor: pointer;
 }
+.fr__row-remove:hover { background: var(--c-danger-wash); }
+.fr__row:first-child > .fr__row-remove { top: -12px; }
+.fr__row-remove + .fr__cell > .fr__cell-label { padding-right: 44px; }
 
-.fr__group { margin: 14px 0; }
-.fr__group-title { font-size: var(--fs-base); font-weight: 700; color: var(--c-black); margin: 0 0 8px; }
-.fr__item {
-  display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--c-line);
-}
-.fr__item-label { color: var(--c-black); }
-.fr__scale { display: flex; flex-wrap: wrap; gap: 8px; }
+.fr__group + .fr__group { margin-top: var(--space-12); }
+.fr__group-title { font-size: 1.125rem; font-weight: 600; color: var(--c-ink); margin: 0 0 var(--space-1); }
+.fr__item { display: grid; gap: var(--space-2); padding: 14px 0; }
+.fr__item + .fr__item { border-top: 1px solid var(--c-line); }
+.fr__item:last-child { padding-bottom: 0; }
+.fr__item-label { color: var(--c-ink); line-height: 1.4; }
+/* Equal halves / thirds of a phone's width, so OK and NOT OK are each a thumb wide and the
+   same choice sits in the same place on every line. */
+.fr__scale { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .fr__scale-opt {
-  font: inherit; min-height: var(--tap); padding: 0 14px; border-radius: var(--radius-sm);
-  border: 1.5px solid var(--c-line); background: var(--c-white); color: var(--c-black); cursor: pointer;
+  flex: 1 1 0; min-width: 64px; min-height: var(--tap); padding: 0 10px; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--c-control); background: var(--c-field); color: var(--c-ink); cursor: pointer;
+  font: 600 var(--fs-base) / 1.2 var(--font-display);
 }
-.fr__scale-opt--on { background: var(--c-brg); color: var(--c-on-brg); border-color: var(--c-brg); }
+.fr__scale-opt:hover { border-color: var(--c-brand); }
+.fr__scale-opt--on { background: var(--c-fill); color: var(--c-on-fill); border-color: var(--c-brand); }
+/* The answer that says something is wrong must not look like the one that says it is fine. */
+.fr__scale-opt--bad { background: var(--c-danger-fill); border-color: var(--c-danger); }
+/* "N/A" is answered, but it is not a pass. */
+.fr__scale-opt--na { background: var(--c-raised); color: var(--c-ink); border-color: var(--c-ink); }
 .fr__item-num { max-width: 160px; }
-.fr__item-comment { margin-top: 4px; }
+/* On every line and empty on most, so it is shorter than the answer above it, but still plainly
+   a box to type in: after NOT OK this is where the reason goes. */
+.fr__item-comment { min-height: 44px; padding: 6px 12px; }
 
-.centered-card { max-width: 520px; margin: 0 auto; text-align: center; }
+/* A check with one possible answer has no neighbour to compare against: unpressed, "Confirmed"
+   read as already confirmed. The box in front of the word is empty until it is. */
+.fr__scale-opt:only-child { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.fr__scale-opt:only-child::before {
+  content: ""; flex: none; width: 18px; height: 18px; border: 2px solid var(--c-control); border-radius: 4px;
+  font: 700 15px / 14px var(--font); text-align: center;
+}
+.fr__scale-opt--on:only-child::before { content: "\2713"; content: "\2713" / ""; border-color: currentColor; }
+
+/* The Submitted screen: one narrow sheet, read top to bottom from one left edge. */
+.centered-card { max-width: 560px; margin: 0 auto; }
+.centered-card > .page__heading { margin-bottom: var(--space-2); }
+.centered-card > .jha__actions:last-child { padding-top: var(--space-4); border-top: 1px solid var(--c-line); }
+
+/* The receipt: what was filed, as label and value. The ID is for reading out to the office, so
+   it is there and quiet. */
+.receipt { margin: var(--space-4) 0 0; border-top: 1px solid var(--c-line); }
+.receipt > div { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--c-line); }
+.receipt dt { color: var(--c-muted); font-size: var(--fs-sm); }
+.receipt dd { margin: 0; color: var(--c-ink); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.receipt code { font-size: var(--fs-xs); color: var(--c-muted); }
 
 /* ── Admin dashboard (Phase 1) ────────────────────────────────────────────── */
 /* Tab strip sits directly under the header. */
 .admin-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  background: var(--c-white);
+  background: var(--c-card);
   border-bottom: 1px solid var(--c-line);
-  padding: 0 clamp(12px, 4vw, 24px);
+  /* On a phone lying on its side the first tab clears the notch, level with the page's text. */
+  padding: 0 max(clamp(4px, 2.6vw, 16px), calc(env(safe-area-inset-right, 0px) - 12px)) 0
+    max(clamp(4px, 2.6vw, 16px), calc(env(safe-area-inset-left, 0px) - 12px));
 }
 .admin-tabs__tab {
   font: inherit;
+  font-family: var(--font-display);
   font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--c-muted);
   background: transparent;
   border: none;
   border-bottom: 3px solid transparent;
-  padding: 12px 14px;
+  padding: 12px;
   min-height: var(--tap);
   cursor: pointer;
 }
+.admin-tabs__tab:hover {
+  color: var(--c-brand);
+}
+.admin-tabs__tab:focus-visible {
+  outline-offset: -4px;
+}
 .admin-tabs__tab--active {
-  color: var(--c-brg);
+  color: var(--c-brand);
   border-bottom-color: var(--c-gold);
+}
+
+/* The same tabs INSIDE a page switch part of that page, so they sit on the page's own
+   ground and rule instead of repeating the full-width strip as a floating white box. */
+.page__main .admin-tabs {
+  background: none;
+  padding: 0;
+  margin: 0 0 var(--gap);
 }
 
 /* Result banner (success / error) above the admin content. */
@@ -829,22 +1254,23 @@ h3 {
   font-weight: 600;
   font-size: var(--fs-sm);
 }
-.banner--ok { background: #e8f5ea; border: 1px solid var(--c-brg); color: var(--c-brg); }
-.banner--err { background: #fdecea; border: 1px solid var(--c-danger); color: var(--c-danger); }
+.banner--ok { background: var(--c-ok-wash); border: 1px solid var(--c-ok-line); color: var(--c-brand); }
+.banner--err { background: var(--c-danger-wash); border: 1px solid var(--c-danger-line); color: var(--c-danger); }
 
 /* Danger button (delete). */
-.btn--danger { background: var(--c-white); color: var(--c-danger); border-color: var(--c-danger); }
-.btn--danger:hover { background: #fdecea; }
+.btn--danger { background: var(--c-card); color: var(--c-danger); border-color: var(--c-danger); }
+.btn--danger:hover { background: var(--c-danger-wash); }
 .btn--danger:disabled { opacity: 0.6; cursor: default; }
 
 /* Tiny inline "dismiss" ✕ for use INSIDE a .dash-chip or an inline field row (remove a crew
    member, a CC address, …). ~¼ the footprint of a full .btn--danger — no tap-target min-height,
    minimal padding — so it doesn't dwarf the small chip it sits in. Red glyph, subtle hover. */
 .chip-x {
+  flex: none;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   line-height: 1;
-  padding: 1px 5px;
+  padding: 3px 5px;
   margin-left: 3px;
   border: none;
   border-radius: 999px;
@@ -854,8 +1280,8 @@ h3 {
   vertical-align: baseline;
   /* R7 — the VISUAL stays chip-sized; the ::before overlay below expands the EFFECTIVE tap
      target to ≥44px on both axes (2026-08 kit pass; the earlier -12px overlay measured
-     ~41×38 against the ~17×14 glyph — under the floor a destructive-adjacent control
-     owes, even though the sub-44 first tap only ARMS and auto-disarms). */
+     ~41×38 against the glyph, under the floor a destructive-adjacent control owes, even
+     though the sub-44 first tap only ARMS and auto-disarms). */
   position: relative;
 }
 .chip-x::before {
@@ -863,70 +1289,123 @@ h3 {
   position: absolute;
   inset: -15px -14px;
 }
-.chip-x:hover { background: #fdecea; }
+.chip-x:hover { background: var(--c-danger-wash); }
 .chip-x:disabled { opacity: 0.45; cursor: default; }
 /* R7 — armed first-tap state of the two-step chip remove (components/ChipX.tsx): the second tap
    confirms; auto-disarms after a beat. */
 .chip-x--armed {
-  background: #fdecea;
-  font-weight: 700;
-  padding: 1px 7px;
+  background: var(--c-danger-wash);
+  font-family: var(--font-display);
+  font-weight: 600;
+  padding: 4px 9px;
 }
 
-/* Role / status pills. */
+/* Role / status pills. Same shape as .dash-pill: the role is a fact about the row, so it reads
+   quieter than the buttons beside it. */
 .role-badge {
   display: inline-block;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: 0.03em;
+  white-space: nowrap;
   color: var(--c-muted);
-  background: var(--c-surface);
+  background: var(--c-sunken);
   border: 1px solid var(--c-line);
   border-radius: 999px;
   padding: 2px 10px;
 }
-.role-badge--admin { color: var(--c-on-brg); background: var(--c-brg); border-color: var(--c-brg); }
-/* Manager (crew lead) — mid-tier between submitter (plain) and admin (solid green): green text on a
-   faint warm ground with the design language's gold border. */
-.role-badge--manager { color: var(--c-brg); background: #fbf6e9; border-color: var(--c-gold); }
-.role-badge--off { color: var(--c-danger); border-color: var(--c-danger); background: #fdecea; }
+.role-badge::first-letter { text-transform: uppercase; }
+.role-badge--admin { color: var(--c-brand); background: var(--c-ok-wash); border-color: var(--c-ok-line); }
+/* Manager (crew lead) — mid-tier between submitter (plain) and admin (green): the gold tick marks
+   the step up. */
+.role-badge--manager { color: var(--c-brand); background: var(--c-note-wash); border-color: var(--c-gold); }
+.role-badge--off { color: var(--c-danger); border-color: var(--c-danger-line); background: var(--c-danger-wash); }
 
-/* Accounts list. */
+/* Accounts: create one, then the list. */
 .accounts { margin-top: var(--gap); }
+.accounts__new { display: grid; gap: var(--space-3) var(--space-4); align-items: end; }
+.accounts__new .field { margin: 0; }
+.accounts__new .btn { justify-self: start; }
 .accounts__list { list-style: none; margin: 0; padding: 0; }
 .accounts__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 10px var(--space-6);
   padding: 14px 0;
   border-bottom: 1px solid var(--c-line);
 }
-.accounts__id { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.accounts__name { font-weight: 600; }
+.accounts__row:last-child { border-bottom: 0; padding-bottom: 0; }
+/* Name, then the role in a column of its own; "disabled" sits between them when it applies. */
+.accounts__id {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+}
+.accounts__id > * { grid-row: 1; justify-self: start; }
+.accounts__id .role-badge { grid-column: 3; }
+.accounts__id .role-badge--off { grid-column: 2; }
+.accounts__name { font-weight: 600; overflow-wrap: anywhere; }
 .accounts__you { color: var(--c-muted); font-weight: 400; }
-.accounts__actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.accounts__actions .btn { padding: 0 12px; }
+.accounts__actions { flex: 1 1 100%; display: flex; gap: 8px; }
+.accounts__role { flex: 1 1 auto; min-width: 0; }
+.accounts__actions .btn { flex: none; }
+.accounts__actions .btn--retire { margin-left: var(--space-2); }
+@media (min-width: 481px) and (max-width: 799px) {
+  .accounts__role { flex: 0 1 220px; }
+  .accounts__actions .btn--retire { margin-left: auto; }
+}
+/* The longest role ("Subcontractor") has to show in full between the two buttons at 390px. */
+@media (max-width: 480px) {
+  .accounts__actions { flex-wrap: wrap; }
+  .accounts__actions .btn { padding: 0 10px; margin-left: 0; }
+  .accounts__role { font-size: 1rem; }
+  .accounts__actions .accounts__role { padding-left: 10px; padding-right: 30px; background-position: right 9px center; }
+}
+@media (max-width: 379px) {
+  .accounts__actions { flex-wrap: wrap; justify-content: space-between; }
+  .accounts__actions .accounts__role { flex-basis: 100%; order: -1; }
+}
+.accounts__row .accounts__editor { margin-top: 0; }
+@media (min-width: 640px) {
+  .accounts__new { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 800px) {
+  .accounts__id { grid-template-columns: minmax(0, 1fr) auto 7.5rem; }
+  .accounts__actions { flex: none; }
+  .accounts__role { flex: none; width: 168px; }
+}
+/* The two fields share a line; the notice and the buttons keep the full width. */
+@media (min-width: 640px) {
+  .accounts__row .accounts__editor {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+  }
+  .accounts__row .accounts__editor > :not(.field) { grid-column: 1 / -1; }
+  .accounts__row .accounts__editor > .jha__actions { margin-top: 0; }
+}
 .accounts__editor {
   flex-basis: 100%;
-  margin-top: 6px;
+  margin-top: var(--space-3);
   padding: 14px;
   border: 1px solid var(--c-line);
   border-radius: var(--radius-sm);
-  background: var(--c-surface);
+  background: var(--c-sunken);
 }
 
 /* ── Form Manager (admin "Forms" tab — read-only catalog + live preview) ─────── */
 .forms-mgr {
   display: grid;
-  grid-template-columns: minmax(200px, 260px) 1fr;
-  gap: var(--gap);
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  gap: var(--space-6);
   align-items: start;
 }
 .forms-mgr__heading {
   font-size: var(--fs-lg);
-  color: var(--c-brg);
+  color: var(--c-heading);
   margin: 0 0 10px;
   display: flex;
   align-items: center;
@@ -936,63 +1415,122 @@ h3 {
   font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--c-muted);
-  background: var(--c-surface);
+  background: var(--c-sunken);
   border: 1px solid var(--c-line);
   border-radius: 999px;
   padding: 1px 9px;
 }
 .forms-mgr__list { position: sticky; top: var(--gap); }
-.forms-mgr__items { list-style: none; margin: 0; padding: 0; }
+/* One panel of rows with its own scroll: the catalog is longer than the screen, and the form it
+   opens has to stay in reach of the row that opened it. */
+.forms-mgr__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+}
+.forms-mgr__items > li + li { border-top: 1px solid var(--c-line); }
 .forms-mgr__item {
   width: 100%;
   text-align: left;
   font: inherit;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 12px;
   min-height: var(--tap);
-  background: var(--c-white);
-  border: 1px solid var(--c-line);
-  border-radius: var(--radius-sm);
-  margin-bottom: 6px;
+  background: transparent;
+  border: 0;
+  border-left: 4px solid transparent;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
-.forms-mgr__item:hover { border-color: var(--c-brg); }
+.forms-mgr__item:hover { background: var(--c-sunken); }
+/* The panel clips an outside ring, so the focus ring is drawn inside the row. */
+.forms-mgr__item:focus-visible { outline-offset: -3px; }
 .forms-mgr__item--active {
-  border-color: var(--c-brg);
-  border-left: 3px solid var(--c-gold);
-  background: var(--c-surface);
+  border-left-color: var(--c-gold);
+  background: var(--c-raised);
 }
-.forms-mgr__item-label { font-weight: 600; color: var(--c-black); }
-.forms-mgr__item-parent { font-size: var(--fs-sm); color: var(--c-muted); }
+.forms-mgr__item-label { font-weight: 600; color: var(--c-ink); }
+.forms-mgr__item-parent { font-size: var(--fs-xs); color: var(--c-muted); }
+.forms-mgr__detail { min-width: 0; }
+.forms-mgr__title {
+  font-size: var(--fs-lg);
+  color: var(--c-heading);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .forms-mgr__meta { margin-bottom: var(--gap); }
 .forms-mgr__meta-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px 16px;
-  margin: 8px 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 10px 0 14px;
 }
 .forms-mgr__meta-grid div { display: flex; flex-direction: column; }
 .forms-mgr__meta-grid dt {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: var(--fs-xs);
+  font-weight: 600;
   color: var(--c-muted);
 }
-.forms-mgr__meta-grid dd { margin: 0; font-weight: 600; color: var(--c-black); }
+.forms-mgr__meta-grid dd { margin: 0; font-weight: 600; color: var(--c-ink); overflow-wrap: anywhere; }
+.forms-mgr__actions { margin-top: 0; align-items: center; }
+.forms-mgr__workflow { display: inline-flex; align-items: center; gap: 8px; }
+.forms-mgr__workflow .field__input { width: auto; }
+.forms-mgr__actions .btn--retire { margin-left: auto; }
 .forms-mgr__preview { margin-top: 8px; }
-@media (max-width: 720px) {
-  .forms-mgr { grid-template-columns: 1fr; }
+@media (max-width: 860px) {
+  .forms-mgr { grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
   .forms-mgr__list { position: static; }
+  .forms-mgr__items { max-height: min(45dvh, 340px); }
+}
+@media print {
+  .forms-mgr__items { max-height: none; }
+}
+@media (max-width: 560px) {
+  .forms-mgr__meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+  .forms-mgr__workflow { flex: 1 1 auto; }
+  .forms-mgr__workflow .field__input { flex: 1; }
 }
 
-@media (min-width: 640px) {
-  .fr__grid { grid-template-columns: 1fr 1fr; }
-  .fr__row { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: start; }
-  .fr__item { grid-template-columns: 1fr auto; align-items: center; }
+/* By the form's own width, not the window's: the form editor and the catalogue show it in a pane
+   beside other things, where a wide window still leaves it a phone's width. */
+@container fr (min-width: 520px) {
+  .fr__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .fr__grid > .photo-field,
+  .fr__grid > .field:has(> .field__textarea) { grid-column: 1 / -1; }
+  .fr__item { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2) var(--space-6); align-items: center; }
+  .fr__item--text { grid-template-columns: minmax(0, 1fr); }
   .fr__item-comment { grid-column: 1 / -1; }
+  .fr__scale-opt { flex: 0 0 auto; min-width: 76px; }
+
+  /* The repeating tables as tables: one line per entry under the first entry's labels, the
+     other entries' labels kept for a screen reader only. Every row lays its columns out in
+     the same shares, so the columns line up. */
+  .fr__row { grid-template-rows: auto auto; grid-auto-columns: minmax(0, 1fr); gap: 0 var(--space-3); padding: 6px 0; }
+  .fr__row + .fr__row { border-top: 0; }
+  .fr__row:has(> .fr__row-remove) { padding-right: 44px; }
+  .fr__cell { grid-area: 1 / auto / span 2 / span 3; display: grid; grid-template-rows: subgrid; }
+  .fr__cell--num { grid-column-end: span 1; } /* a count needs a third of what a name does */
+  .fr__cell > :last-child { grid-row: 2; align-self: start; }
+  .fr__cell-label { align-self: end; }
+  .fr__row + .fr__row .fr__cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fr__row-remove,
+  .fr__row:first-child > .fr__row-remove { grid-row: 2 / 3; top: 2px; right: -6px; }
+
+  /* Five or more columns do not fit on one line at any width this page gets, and a wrapped
+     row would strand answers under no heading: three across, every entry with its labels. */
+  .fr__rows--wide > .fr__row { grid-template: none / repeat(3, minmax(0, 1fr)); gap: var(--gap) var(--space-3); padding: var(--space-6) 0; }
+  .fr__rows--wide > .fr__row + .fr__row { border-top: 1px solid var(--c-line); }
+  .fr__rows--wide > .fr__row > .fr__cell { grid-area: auto; display: block; }
+  .fr__rows--wide > .fr__row .fr__cell-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .fr__rows--wide > .fr__row > .fr__row-remove { grid-row: auto; top: 12px; }
 }
 
 /* ── Form Editor (admin "Forms" tab — B8 sectioned builder + publish) ────────── */
@@ -1005,21 +1543,32 @@ h3 {
   margin-bottom: var(--gap);
 }
 .form-editor__toolbar .page__heading { margin: 0; }
+.form-editor__toolbar .jha__actions { margin-top: 0; }
+/* Throwing the draft away sits apart from the button that publishes it. */
+.form-editor__discard { margin-left: var(--space-3); }
 
-/* Builder ↕ preview split — stacked on mobile, side-by-side on wide screens. */
-.form-editor__split { display: grid; grid-template-columns: 1fr; gap: var(--gap); align-items: start; }
-.form-editor__preview-pane { position: static; }
-@media (min-width: 960px) {
-  .form-editor__split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  .form-editor__preview-pane { position: sticky; top: var(--gap); }
+/* Builder ↕ preview split — stacked until there is room for a builder whose rows can be read
+   beside it. Side by side, the preview keeps its place and scrolls on its own. */
+.form-editor__split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.form-editor__preview-pane { position: static; min-width: 0; }
+@media screen and (min-width: 1100px) {
+  .form-editor__split { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .form-editor__preview-pane {
+    position: sticky;
+    top: var(--gap);
+    max-height: calc(100dvh - 2 * var(--gap));
+    overflow-y: auto;
+  }
+  /* The pane is phone-width, so the preview is laid out the way a phone would lay it out. */
+  .form-editor__preview-pane .fr__grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.form-editor__sub-heading { font-size: var(--fs-lg); color: var(--c-brg); margin: 0 0 10px; }
-.form-editor__sections-heading { font-size: var(--fs-lg); color: var(--c-brg); margin: 18px 0 10px; }
+.form-editor__sub-heading { font-size: var(--fs-lg); color: var(--c-heading); margin: 0 0 10px; }
+.form-editor__sections-heading { font-size: var(--fs-lg); color: var(--c-heading); margin: 18px 0 10px; }
 
 /* Client-validation error panel + ready banner. */
 .form-editor__errors {
-  background: #fdecea;
+  background: var(--c-danger-wash);
   border: 1px solid var(--c-danger);
   border-radius: var(--radius-sm);
   padding: 12px 16px;
@@ -1033,26 +1582,32 @@ h3 {
 .form-editor__identity { margin-bottom: var(--gap); }
 .form-editor__identity-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 0 var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
-@media (min-width: 640px) { .form-editor__identity-grid { grid-template-columns: 1fr 1fr; } }
+.form-editor__identity-grid .field { margin: 0; }
+@media (min-width: 640px) {
+  .form-editor__identity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Identity's label can run to two lines; the box beside it keeps level with Identity's box. */
+  .form-editor__identity-grid .field:nth-child(4) { align-self: end; }
+}
 .form-editor__derived {
   display: block;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 600;
-  color: var(--c-brg);
-  background: var(--c-surface);
+  color: var(--c-brand);
+  background: var(--c-sunken);
   border: 1px solid var(--c-line);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   min-height: var(--tap);
 }
-.form-editor__hint { margin: 4px 0 16px; font-size: var(--fs-sm); }
+.form-editor__hint { margin: 4px 0 0; font-size: var(--fs-sm); }
 
-/* Section list. */
-.form-editor__section-list { list-style: none; margin: 0; padding: 0; }
-.form-editor__section { margin-bottom: var(--gap); padding: 16px; }
+/* Section list. Numbered, because every message in the error panel names a section by number. */
+.form-editor__section-list { list-style: none; margin: 0; padding: 0; counter-reset: fe-section; }
+.form-editor__section { margin-bottom: var(--gap); }
+.form-editor__section-list > .form-editor__section { counter-increment: fe-section; }
 .form-editor__section-head {
   display: flex;
   align-items: center;
@@ -1062,76 +1617,124 @@ h3 {
   padding-bottom: 8px;
   margin-bottom: 12px;
 }
-.form-editor__section-type { font-weight: 700; color: var(--c-brg); }
+.form-editor__section-type { font-weight: 700; color: var(--c-brand); }
+.form-editor__section-list .form-editor__section-type::before { content: counter(fe-section) ". "; }
 .form-editor__section-controls { display: flex; gap: 6px; }
 .form-editor__icon-btn {
-  min-height: 36px;
-  min-width: 36px;
-  padding: 0 8px;
+  flex: none;
+  width: 44px;
+  padding: 0;
 }
-.form-editor__section-body { display: flex; flex-direction: column; gap: 0; }
+/* Short settings pair up on one line; anything that holds text or a list takes the full width. */
+.form-editor__section-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+}
+.form-editor__section-body > * { margin: 0; min-width: 0; }
+.form-editor__section-body > .btn { justify-self: start; }
+@media (min-width: 560px) {
+  .form-editor__section-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-editor__section-body > :not(label.field),
+  .form-editor__section-body > label:has(textarea) { grid-column: 1 / -1; }
+}
 
-/* Field / item rows. */
+/* Field / item rows, read like a property sheet: the label with its remove button on the first
+   line, the settings under it, a hairline between rows. The caption sits beside its box, so a
+   table of nine columns stays two lines a column instead of four. */
 .form-editor__fields, .form-editor__items, .form-editor__groups, .form-editor__blocks {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+.form-editor__fields > .btn, .form-editor__items > .btn { align-self: flex-start; }
 .form-editor__field-row, .form-editor__item-row {
+  --caption: 3rem;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px var(--gap);
-  align-items: end;
-  padding: 12px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--radius-sm);
-  background: var(--c-surface);
-  position: relative;
+  /* The last two tracks are "Required" together, and the remove button on its own. */
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  gap: 8px 12px;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-line);
 }
-@media (min-width: 640px) {
+.form-editor__item-row { --caption: 5rem; }
+.form-editor__field-cell { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; }
+.form-editor__field-cell .field__label { flex: 0 0 var(--caption); margin: 0; }
+.form-editor__field-cell .field__input { flex: 1; min-width: 0; }
+/* On a phone the label, which is the text people recognise the row by, gets a whole line; the key
+   and the remove button share the next. With room, the label and the button lead the row. */
+.form-editor__field-cell:first-child { grid-column: 1 / -1; }
+.form-editor__field-cell:nth-child(2) { grid-column: 1 / -2; grid-row: 2; }
+.form-editor__field-row > .form-editor__field-required { grid-column: -3 / -1; }
+.form-editor__item-row > .form-editor__field-cell:nth-child(3) { grid-column: 1 / -1; }
+.form-editor__field-remove { grid-area: 2 / -2; }
+.form-editor__field-options { grid-column: 1 / -1; }
+.form-editor__field-cell:nth-child(n + 5) { grid-column: 1 / -1; }
+.form-editor__field-cell:nth-child(n + 5) .field__label { flex-basis: auto; }
+.form-editor__field-cell:nth-child(n + 5) .field__input { flex: 0 1 11rem; }
+@media (min-width: 560px) {
   .form-editor__field-row, .form-editor__item-row {
-    grid-template-columns: 2fr 1.4fr 1fr auto;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto 44px;
   }
+  .form-editor__field-cell:first-child { grid-column: 1 / -2; }
+  .form-editor__field-cell:nth-child(2) { grid-column: 1; }
+  .form-editor__field-remove { grid-area: 1 / -2; }
+  .form-editor__item-row > .form-editor__field-cell:nth-child(3) { grid-column: 2 / -1; }
 }
-.form-editor__field-cell .field { margin: 0; }
+/* A name, label or key left empty stops the publish. The error panel says so in words; this shows
+   which box it means. */
+.form-editor__identity-grid .field:first-child .field__input[value=""],
+.form-editor__group > .form-editor__inline-fields .field__input[value=""],
+.form-editor__field-cell .field__input[value=""] { border-color: var(--c-danger); }
 .form-editor__field-required {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--c-brg);
+  color: var(--c-brand);
   min-height: var(--tap);
   white-space: nowrap;
 }
 .form-editor__field-required input { width: 20px; height: 20px; }
-.form-editor__field-remove { align-self: center; }
-.form-editor__field-options { grid-column: 1 / -1; }
 
-.form-editor__options { margin-top: 4px; }
-.form-editor__option-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-.form-editor__option-row .field__input { flex: 1; }
+/* Options are a word or two each, so they run across rather than down. */
+.form-editor__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 8px 12px;
+  align-items: center;
+}
+.form-editor__options > .field__label { grid-column: 1 / -1; margin: 0; }
+.form-editor__options > .btn { justify-self: start; }
+.form-editor__option-row { display: flex; gap: 6px; align-items: center; }
+.form-editor__option-row .field__input { flex: 1; min-width: 0; }
 
-.form-editor__inline-fields { display: flex; gap: var(--gap); flex-wrap: wrap; align-items: end; }
-.form-editor__inline-fields .field { margin: 0 0 16px; }
+.form-editor__inline-fields { display: flex; gap: 12px var(--gap); flex-wrap: wrap; align-items: end; }
+.form-editor__inline-fields .field { margin: 0; min-width: 0; }
+.form-editor__inline-fields .field__input[type="number"] { width: 7rem; }
 
 /* Checklist groups. */
 .form-editor__group {
+  display: grid;
+  gap: 12px;
   border: 1px solid var(--c-line);
-  border-left: 4px solid var(--c-brg);
   border-radius: var(--radius-sm);
   padding: 14px;
-  background: var(--c-white);
+  background: var(--c-sunken);
 }
-.form-editor__group + .form-editor__group { margin-top: 12px; }
+.form-editor__group > .form-editor__inline-fields { flex-wrap: nowrap; gap: 12px; }
+.form-editor__group > .form-editor__inline-fields .field { flex: 1 1 0; }
+.form-editor__group > .form-editor__inline-fields .field:first-child { flex-grow: 1.5; }
+.form-editor__group > .form-editor__items { border-top: 1px solid var(--c-line); padding-top: 12px; }
 
 /* Content blocks. */
 .form-editor__block {
   border: 1px solid var(--c-line);
   border-radius: var(--radius-sm);
   padding: 14px;
-  background: var(--c-surface);
-  position: relative;
+  background: var(--c-sunken);
 }
 .form-editor__block-body { min-height: 120px; }
 
@@ -1143,106 +1746,142 @@ h3 {
 .form-editor__monitor { margin-top: var(--gap); }
 .form-editor__monitor-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
 }
-.form-editor__monitor-head .page__heading { margin: 0; }
+.form-editor__monitor-head .page__heading { margin: 0; font-size: var(--fs-lg); }
+.form-editor__monitor-head .jha__actions { margin-top: 0; }
 .form-editor__monitor-list { list-style: none; margin: 0; padding: 0; }
 .form-editor__req {
+  position: relative;
   padding: 14px 0;
   border-bottom: 1px solid var(--c-line);
 }
-.form-editor__req--failed { background: #fdecea33; }
+.form-editor__req:last-child { border-bottom: 0; padding-bottom: 0; }
+/* A failed request waits for a person, so it carries a red edge down the list. */
+.form-editor__req--failed { padding-left: 16px; }
+.form-editor__req--failed::before {
+  content: "";
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--c-danger);
+}
+.form-editor__req--failed:last-child::before { bottom: 0; }
 .form-editor__req-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
-.form-editor__req-op { font-weight: 700; color: var(--c-brg); }
-.form-editor__req-target { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.form-editor__req-status {
+.form-editor__req-op { font-weight: 700; color: var(--c-brand); }
+.form-editor__req-target {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--fs-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The statuses are stored in lower case. */
+.form-editor__req-status {
+  font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  text-transform: capitalize;
   border-radius: 999px;
   padding: 2px 10px;
   color: var(--c-muted);
-  background: var(--c-surface);
+  background: var(--c-sunken);
   border: 1px solid var(--c-line);
 }
 .form-editor__req-status--live,
 .form-editor__req-status--archived {
-  color: var(--c-on-brg);
-  background: var(--c-brg);
-  border-color: var(--c-brg);
+  color: var(--c-brand);
+  background: var(--c-ok-wash);
+  border-color: var(--c-ok-line);
 }
 .form-editor__req-status--failed {
   color: var(--c-danger);
-  background: #fdecea;
-  border-color: var(--c-danger);
+  background: var(--c-danger-wash);
+  border-color: var(--c-danger-line);
 }
-.form-editor__req-time { margin-left: auto; font-size: var(--fs-sm); }
+.form-editor__req-time { margin-left: auto; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 /* Soft-dismiss (clear) a terminal config request from the monitor — compact, sits after the time. */
 .form-editor__req-clear { padding: 2px 12px; font-size: var(--fs-sm); }
+.form-editor__req-retry { margin-top: 8px; }
+/* On a phone: what and how it went on one line, then the code, then when. */
+@media (max-width: 560px) {
+  .form-editor__monitor-head .jha__actions { flex: 1 1 100%; }
+  .form-editor__monitor-head .btn { flex: 1; }
+  .form-editor__req-op { order: 1; }
+  .form-editor__req-status { order: 2; margin-left: auto; }
+  .form-editor__req-target { order: 3; flex: 1 1 100%; }
+  .form-editor__req-time { order: 4; margin-left: 0; }
+  .form-editor__req-clear { order: 5; margin-left: auto; }
+}
 
-/* Stepper. */
+/* Stepper: equal cells joined by a line, so the same stage is in the same place on every row. */
 .form-editor__stepper {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  max-width: 720px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
+  column-gap: 6px;
+  overflow-x: auto; /* only with enlarged text; the six names fit a 320px phone otherwise */
 }
 .form-editor__step {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
   color: var(--c-muted);
 }
 .form-editor__step-dot {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 2px solid var(--c-line);
-  background: var(--c-white);
-  flex: none;
+  border: 2px solid var(--c-control);
+  background: var(--c-card);
 }
-.form-editor__step--done { color: var(--c-brg); font-weight: 600; }
-.form-editor__step--done .form-editor__step-dot { background: var(--c-brg); border-color: var(--c-brg); }
-.form-editor__step--current { color: var(--c-brg); font-weight: 700; }
+.form-editor__step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 16px;
+  right: -2px;
+  height: 2px;
+  background: var(--c-line);
+}
+.form-editor__step--done { color: var(--c-brand); font-weight: 600; }
+.form-editor__step--done .form-editor__step-dot { background: var(--c-meter); border-color: var(--c-meter); }
+.form-editor__step--done:not(:last-child)::after { background: var(--c-meter); }
+.form-editor__step--current { color: var(--c-brand); font-weight: 700; }
 .form-editor__step--current .form-editor__step-dot {
   border-color: var(--c-gold);
   background: var(--c-gold);
 }
 .form-editor__step--failed { color: var(--c-danger); font-weight: 700; }
-.form-editor__step--failed .form-editor__step-dot { background: var(--c-danger); border-color: var(--c-danger); }
+.form-editor__step--failed .form-editor__step-dot { background: var(--c-danger-fill); border-color: var(--c-danger); }
 .form-editor__req-failure {
   color: var(--c-danger);
   font-weight: 600;
   font-size: var(--fs-sm);
-  margin: 8px 0 0;
+  margin: 10px 0 0;
 }
 
 /* ── Field-ops READ-views (.dash-*) — P2.2 ──────────────────────────────────
    Ported from the demo/URS Tier-2 dashboards (cards/tables/pills/chips/progress/
-   lists/detail). Consumes the existing design tokens (--c-brg, --c-gold, --gap,
+   lists/detail). Consumes the existing design tokens (--c-brand, --c-gold, --gap,
    --radius). Read-only surfaces; write-action classes deliberately NOT ported. */
 .dash__intro {
   color: var(--c-muted);
   margin: 0 0 var(--gap);
-}
-
-.dash-toolbar {
-  display: flex;
-  gap: 8px;
-  margin-bottom: var(--gap);
 }
 
 .dash-table {
@@ -1258,16 +1897,19 @@ h3 {
   vertical-align: top;
 }
 .dash-table th {
-  color: var(--c-brg);
+  color: var(--c-brand);
   font-weight: 700;
   white-space: nowrap;
+}
+.dash-table thead th {
+  border-bottom-color: var(--c-control);
 }
 .dash-table tbody tr:last-child td {
   border-bottom: none;
 }
 .dash-table__name {
   font-weight: 600;
-  color: var(--c-black);
+  color: var(--c-ink);
 }
 
 /* R7 — stacked variant for wide attribution tables (Job Tracker time entries: Recorded / Who /
@@ -1290,6 +1932,9 @@ h3 {
     padding: 8px 2px;
     border-bottom: 1px solid var(--c-line);
   }
+  .dash-table--stack tr:last-child {
+    border-bottom: 0;
+  }
   .dash-table--stack td {
     display: inline-block;
     border: none;
@@ -1300,17 +1945,46 @@ h3 {
     color: var(--c-muted);
     font-weight: 600;
   }
+  /* One fact to a line, labels in a column. (Time entries have their own arrangement.) */
+  .dash-table--stack:not(.job-time) tr {
+    padding-inline: 0;
+  }
+  .dash-table--stack:not(.job-time) td {
+    flex: 1 1 100%;
+  }
+  .dash-table--stack:not(.job-time) td:not([data-cell]) {
+    font-weight: 600;
+  }
+  .dash-table--stack:not(.job-time) td[data-cell] {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
 }
 
+/* Cards keep their own height. Stretched to match a tall neighbour, a two-line card became
+   mostly blank white. */
 .dash-grid {
   display: grid;
   gap: var(--gap);
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
 }
 @media (min-width: 640px) {
   .dash-grid {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
+}
+
+/* A table wider than its card scrolls inside the card, never the page. The two inner layers
+   are card-coloured and scroll with the content; the two outer ones are shadows pinned to the
+   edges. So a shadow shows on exactly the side that has more to see. */
+.scroll-x {
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--c-card) 40%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--c-card) 40%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to right, var(--c-edge), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, var(--c-edge), transparent) right / 14px 100% no-repeat scroll;
 }
 
 .dash-card__head {
@@ -1321,8 +1995,9 @@ h3 {
   margin-bottom: 8px;
 }
 .dash-card__title {
+  overflow-wrap: anywhere;
   font-weight: 700;
-  color: var(--c-brg);
+  color: var(--c-brand);
   font-size: var(--fs-base);
 }
 .dash-card__sub {
@@ -1335,38 +2010,73 @@ h3 {
 }
 .dash-card__label {
   display: block;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--c-muted);
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-xs);
   margin-bottom: 2px;
 }
 
+/* A label wrapped around its control: name above, control below, and the control keeps the
+   text size of every other control (it was inheriting the label's 12px bold). */
+.dash-card__label > :is(input, select, textarea) {
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  font-weight: 400;
+}
+
+.dash-card__label > :is(select, textarea, input:not([type="checkbox"], [type="radio"])) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.dash-row > .dash-card__label {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+/* Status pills. The wash and the word carry the state; the edge only has to separate the pill
+   from the card, so it is a tint of the wash rather than full-strength ink. Gold keeps its
+   full strength because on a pale wash nothing weaker reads as gold. */
 .dash-pill {
   display: inline-block;
-  padding: 2px 10px;
+  padding: 1px 9px;
   border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  border: 1px solid var(--c-line);
-  background: var(--c-surface-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  background: var(--c-raised);
   color: var(--c-muted);
+  /* A pill is normally a word or two and never breaks. A few carry a whole sentence, and
+     those wrap at the card edge instead of pushing the page sideways. */
+  flex-shrink: 0;
+  max-width: 100%;
+}
+td .dash-pill {
   white-space: nowrap;
 }
 .dash-pill--ok {
-  background: #e8f5ea;
-  border-color: var(--c-brg);
-  color: var(--c-brg);
+  background: var(--c-ok-wash);
+  border-color: var(--c-ok-line);
+  color: var(--c-brand);
 }
 .dash-pill--warn {
-  background: #f6efda;
+  background: var(--c-note-wash);
   border-color: var(--c-gold);
-  color: var(--c-brg-700);
+  color: var(--c-brand);
+}
+/* Under way: more than "Open", and nothing to worry about. */
+.dash-pill--active {
+  background: var(--c-raised);
+  border-color: var(--c-control);
+  color: var(--c-ink);
 }
 .dash-pill--danger {
-  background: #fdecea;
-  border-color: var(--c-danger);
+  background: var(--c-danger-wash);
+  border-color: var(--c-danger-line);
   color: var(--c-danger);
 }
 
@@ -1375,26 +2085,33 @@ h3 {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* A chip is a thing (a person, a machine, an amount), a pill is a state. The chip is squared
+   off and outlined so the two stop looking like one another. */
 .dash-chip {
   display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  background: var(--c-surface-2);
-  color: var(--c-black);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  background: transparent;
+  color: var(--c-ink);
   border: 1px solid var(--c-line);
 }
 
+/* `display: block` on track and fill: several call sites build these from <span> (they sit
+   inside a <button>), and an inline span ignores width and height — so those meters drew an
+   empty track at every percentage. */
 .dash-progress {
+  display: block;
   height: 8px;
   border-radius: 999px;
-  background: var(--c-surface-2);
+  background: var(--c-raised);
   overflow: hidden;
   margin-top: 6px;
 }
 .dash-progress__fill {
+  display: block;
   height: 100%;
-  background: var(--c-brg);
+  background: var(--c-meter);
   border-radius: 999px;
 }
 
@@ -1406,25 +2123,27 @@ h3 {
 }
 .dash-tasklist li {
   display: flex;
-  gap: 8px;
-  align-items: baseline;
-  padding: 4px 0;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 0;
   font-size: var(--fs-sm);
 }
 .dash-loglist li {
-  padding: 4px 0;
-  border-bottom: 1px dashed var(--c-line);
+  padding: 8px 0;
   font-size: var(--fs-sm);
 }
-.dash-loglist li:last-child {
-  border-bottom: none;
+/* One rule between items, none after the last: where a row ends has to be visible. */
+.dash-tasklist > li + li,
+.dash-loglist > li + li {
+  border-top: 1px solid var(--c-line);
 }
 
 /* S5 auto-rollup → Daily Report action row (below the daily checklist items). */
 .dash-rollup {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px dashed var(--c-line);
+  border-top: 1px solid var(--c-line);
   display: flex;
   gap: 8px;
   align-items: baseline;
@@ -1433,7 +2152,8 @@ h3 {
 }
 
 .dash-empty {
-  border: 1px dashed var(--c-line);
+  background: var(--c-card);
+  border: 1px dashed var(--c-control);
   border-radius: var(--radius);
   padding: 28px;
   text-align: center;
@@ -1441,20 +2161,9 @@ h3 {
 }
 .dash-unavail {
   color: var(--c-muted);
-  font-style: italic;
 }
 
 /* Drill-down affordances — clickable list rows + cards. */
-.dash-row--click {
-  cursor: pointer;
-}
-.dash-row--click:hover {
-  background: var(--c-surface-2);
-}
-.dash-row--click:focus-visible {
-  outline: 3px solid var(--c-focus);
-  outline-offset: -3px;
-}
 .dash-card--click {
   cursor: pointer;
   transition: box-shadow 0.12s ease, transform 0.12s ease;
@@ -1484,7 +2193,7 @@ h3 {
 }
 .dash-detail__h2 {
   font-size: var(--fs-lg);
-  color: var(--c-brg);
+  color: var(--c-heading);
   margin: 0 0 10px;
 }
 
@@ -1523,10 +2232,10 @@ h3 {
 /* Stacked detail section that reads as a card (Equipment/Personnel used bare
    .dash-section with no styling; Job Tracker used .card .dash-section — harmless). */
 .dash-section {
-  background: var(--c-white);
+  background: var(--c-card);
   border: 1px solid var(--c-line);
   border-radius: var(--radius);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow);
   padding: clamp(16px, 4vw, 24px);
   margin-top: var(--gap);
 }
@@ -1534,9 +2243,10 @@ h3 {
 /* Clickable list cards had .dash-card--click WITHOUT .card → no surface. Give the
    clickable dash card its own card surface (the hover lift is defined above). */
 .dash-card--click {
-  background: var(--c-white);
+  background: var(--c-card);
   border: 1px solid var(--c-line);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   padding: clamp(16px, 4vw, 22px);
 }
 
@@ -1546,23 +2256,47 @@ form.dash-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   margin-top: var(--gap);
+}
+/* Labelled controls line up on the control, not on the middle of label-plus-control. */
+.dash-row:has(> .dash-card__label) {
+  align-items: flex-end;
 }
 div.dash-row input:not([type="checkbox"]),
 div.dash-row select,
 form.dash-row input:not([type="checkbox"]),
 form.dash-row select {
   min-height: 44px;
-  border: 1.5px solid var(--c-line);
+  border: 1.5px solid var(--c-control);
   border-radius: var(--radius-sm);
   padding: 8px 12px;
-  font: inherit;
-  background: var(--c-white);
+  /* not `font: inherit` — inside a label that would hand the control the label's small bold */
+  font: 400 var(--fs-base) / var(--lh) var(--font);
+  color: var(--c-ink);
+  background: var(--c-field);
 }
 
+/* "Back to …" leaves the page, so it reads as a link at the top of it, not as the first
+   action on it. Still a full-height target. */
 .dash-back-btn {
-  margin: 0 0 var(--gap);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-2);
+}
+.dash-back-btn > :first-child {
+  padding-inline: 0;
+  background: none;
+  border-color: transparent;
+}
+.dash-back-btn > :first-child:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .dash-load-more {
@@ -1571,41 +2305,479 @@ form.dash-row select {
   justify-content: center;
 }
 
-/* ── Equipment multi-view refinement (Dashboard → Detail → Manage) ────────────
-   Ported look from the URS-Marine equipment refinement. The readiness pill
-   (fmc = .dash-pill--ok, degraded = .dash-pill--warn, down = .dash-pill--danger)
-   reuses the pills already defined above — no new pill variant needed. These
-   classes only add card-internal rhythm; they never override the shared
-   .dash-card--click surface / hover / focus rules. */
+/* ── Equipment (Dashboard → Detail → Manage) ──────────────────────────────────
+   The readiness pill (fmc = .dash-pill--ok, degraded = .dash-pill--warn, down =
+   .dash-pill--danger) comes from the kit. What is added here is weight: a foreman scans this
+   page for the machine that cannot work, so Down is carried by the whole card, Degraded by
+   its edge, and a ready machine says nothing beyond its pill. The card reads its own pill
+   through :has(), so the state is written once, in the markup that already names it. */
+
+/* Title and intro on the left, the page's one action on the right. */
+.equip-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-4);
+  align-items: center;
+}
+.equip-head .page__heading {
+  margin: 0;
+}
+.equip-head .dash__intro {
+  grid-column: 1 / -1;
+  margin-top: var(--space-2);
+}
+.equip-head__action {
+  grid-area: 1 / 2;
+}
+@media (min-width: 640px) {
+  .equip-head__action {
+    grid-area: 1 / 2 / span 2 / auto;
+    align-self: start;
+  }
+  .equip-head .dash__intro {
+    grid-column: 1;
+  }
+}
+
 .equip-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 .equip-card .dash-card__head {
-  align-items: center; /* the long "Full Mission Capable" pill centers against the title */
+  row-gap: 0; /* a state that wraps belongs to the name above it, not the model below */
+  margin-bottom: var(--space-1);
 }
 .equip-card .dash-card__row {
-  margin-top: 10px;
+  margin-top: var(--space-3);
 }
 .equip-card .dash-loglist {
-  margin-top: 4px;
+  margin-top: 0;
+}
+.equip-card .dash-loglist li:first-child {
+  padding-top: 0;
+}
+.equip-card .dash-loglist li:last-child {
+  padding-bottom: 0;
 }
 
-/* Manage-screen roster cards — non-clickable card surface with edit/retire controls. */
+.equip-card:has(.dash-pill--warn) {
+  border-left: 5px solid var(--c-gold);
+}
+.equip-card:has(.dash-pill--danger) {
+  border-color: var(--c-danger);
+  border-left: 5px solid var(--c-danger);
+}
+.equip-card:has(.dash-pill--danger) .dash-pill--danger {
+  background: var(--c-danger-fill);
+  border-color: var(--c-danger-fill);
+  color: var(--c-on-fill);
+}
+/* Why it is down or degraded: the line that decides whether the machine is worth a walk. */
+.equip-card__note {
+  margin-top: var(--space-2);
+  font-weight: 600;
+  color: var(--c-ink);
+}
+.equip-card:has(.dash-pill--danger) .equip-card__note {
+  color: var(--c-danger);
+}
+
+/* What happened on the left, when on the right. A long entry takes the full width instead of
+   being squeezed into a strip beside its own date, and the date drops under it. */
+.equip-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+}
+.equip-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.equip-line__when {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Log types are stored in lower case. */
+.equip-line__type {
+  text-transform: capitalize;
+}
+
+/* ── Equipment detail ── */
+.equip-detail__head .dash-detail__head {
+  align-items: center;
+  row-gap: var(--space-1);
+  margin-bottom: var(--space-1);
+}
+.equip-detail__head p {
+  margin: 0;
+}
+/* The note and who set it belong to the status, so they hang off its colour. */
+.equip-detail__status {
+  margin-top: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 4px solid var(--c-line);
+}
+.equip-detail__head:has(.dash-pill--warn) .equip-detail__status {
+  border-left-color: var(--c-gold);
+}
+.equip-detail__head:has(.dash-pill--danger) .equip-detail__status {
+  border-left-color: var(--c-danger);
+}
+.equip-detail__note {
+  font-weight: 600;
+}
+
+/* Three separate jobs in one card. They share one column grid, so the fields and the three
+   buttons line up, and a rule between them says which button belongs to which fields. */
+.equip-action {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+}
+.equip-action + .equip-action {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--c-line);
+}
+.equip-action .field,
+.equip-create .field,
+.equip-manage-card__fields .field {
+  margin: 0;
+  min-width: 0;
+}
+/* The placeholder is the visible label's own words, so on screen it would say them twice. */
+:is(.equip-action, .equip-create, .equip-manage-card__fields) .field__input::placeholder {
+  color: transparent;
+}
+@media (min-width: 560px) {
+  .equip-action {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 860px) {
+  .equip-action {
+    grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1.5fr) 160px;
+  }
+  .equip-action__grow {
+    grid-column: span 2;
+  }
+}
+
+/* History tables line up with the heading above them, and numbers line up on the right. */
+.equip-table :is(th, td):first-child {
+  padding-left: 0;
+}
+.equip-table :is(th, td):last-child {
+  padding-right: 0;
+}
+.dash-table .equip-table__num {
+  text-align: right;
+}
+.equip-table__when {
+  white-space: nowrap;
+}
+.equip-table__what {
+  overflow-wrap: anywhere;
+}
+/* On a phone each row is a block: what it is on the first line, when and where under it. */
+@media (max-width: 640px) {
+  .equip-table thead {
+    display: none;
+  }
+  .equip-table,
+  .equip-table tbody {
+    display: block;
+  }
+  .equip-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--space-4);
+    padding: 10px 0;
+  }
+  .equip-table tr + tr {
+    border-top: 1px solid var(--c-line);
+  }
+  .equip-table td {
+    padding: 0;
+    border: 0;
+    color: var(--c-muted);
+  }
+  .equip-table .equip-table__what {
+    order: -1;
+    flex: 1 1 100%;
+    font-weight: 600;
+    color: var(--c-ink);
+  }
+  .equip-table .equip-table__when:not(:last-child) {
+    flex: 1 1 100%;
+  }
+  .equip-table td[data-cell]::before {
+    content: attr(data-cell) " ";
+  }
+}
+
+.equip-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-4);
+  align-items: baseline;
+}
+.equip-log__detail {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.equip-log .equip-line__when {
+  grid-area: 1 / 2;
+}
+@media (min-width: 640px) {
+  .equip-log {
+    grid-template-columns: 7rem minmax(0, 1fr) auto;
+  }
+  .equip-log__detail {
+    grid-area: auto;
+  }
+  .equip-log .equip-line__when {
+    grid-area: auto;
+  }
+}
+
+/* ── Manage equipment ── */
+.equip-create {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+}
+.equip-create .btn--primary {
+  justify-self: start;
+}
+@media (min-width: 560px) {
+  .equip-create {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 860px) {
+  .equip-create {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 140px auto;
+  }
+}
+
+/* The roster is a list to work down, not a wall of cards: one unit to a line, and the two
+   buttons in the same place on every line. */
+.equip-roster {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--gap);
+}
 .equip-manage-card {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-4);
+}
+.equip-manage-card__id {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 .equip-manage-card .dash-card__head {
-  align-items: center;
-  margin-bottom: 2px;
+  justify-content: start;
+  gap: 0 var(--space-3);
+  margin-bottom: var(--space-1);
+}
+.equip-manage-card__actions,
+.equip-manage-card__save {
+  display: flex;
+  gap: var(--space-3);
+}
+/* Retire sits at the far end of the line on a phone, away from the thumb that wants Edit. */
+@media (max-width: 640px) {
+  .equip-manage-card__actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+}
+.equip-manage-card__form {
+  flex: 1 1 100%;
+}
+.equip-manage-card__fields {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+@media (min-width: 640px) {
+  .equip-manage-card__fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
-/* Detail field-action card: give the three inline forms a little vertical breathing room. */
-.equip-detail__actions .dash-row + .dash-row {
-  margin-top: 4px;
+/* ── Personnel (roster → one person) ─────────────────────────────────────────── */
+.personnel-add {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+}
+.personnel-add .field,
+.personnel-card__form .field {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 100%;
+}
+/* The placeholder is the visible label's own words, so on screen it would say them twice. */
+:is(.personnel-add, .personnel-card__form) .field__input::placeholder {
+  color: transparent;
+}
+/* These labels are the placeholders' own words, which were written in lower case. */
+:is(.personnel-add, .personnel-card__form) .field__label::first-letter {
+  text-transform: uppercase;
+}
+.personnel-add .field__label {
+  display: block;
+}
+.personnel-add__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+}
+.personnel-add .btn--primary {
+  justify-self: start;
+}
+@media (min-width: 560px) {
+  .personnel-add {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .personnel-add__toggle,
+  .personnel-add .btn--primary {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 860px) {
+  .personnel-add {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .personnel-add__toggle {
+    grid-column: auto;
+  }
+}
+
+.personnel-card {
+  display: flex;
+  flex-direction: column;
+}
+.personnel-card .dash-card__head {
+  margin-bottom: 0;
+}
+.personnel-card .dash-card__sub {
+  overflow-wrap: anywhere;
+}
+.personnel-card__trade {
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+/* Where the person is standing today is what the roster is opened for. */
+.personnel-card__placed {
+  margin-top: var(--space-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* The buttons sit on the card's floor, so a row of cards has one line of them. */
+.personnel-card__manage {
+  container-type: inline-size;
+  margin-top: auto;
+  cursor: default;
+}
+.personnel-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--c-line);
+}
+.personnel-card__actions .btn--retire {
+  margin-left: auto;
+}
+/* Four buttons share one line where the card has room, and pair up two and two where it has not.
+   Asked of the card, not the screen: two columns on a tablet are narrower than one on a phone. */
+@container (max-width: 360px) {
+  .personnel-card__actions .btn--sm {
+    padding: 0 10px;
+  }
+}
+@container (max-width: 322px) {
+  .personnel-card__actions .btn--sm {
+    flex: 1 1 40%;
+  }
+}
+.personnel-card__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.personnel-detail__head {
+  align-items: center;
+  margin-bottom: var(--space-1);
+}
+.personnel-detail__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-4);
+}
+.personnel-hours :is(th, td):first-child {
+  padding-left: 0;
+}
+.personnel-hours :is(th, td):last-child {
+  padding-right: 0;
+}
+.dash-table .personnel-hours__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.personnel-hours__job {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* On a phone: the job and its hours on one line, start and end under them. */
+@media (max-width: 640px) {
+  .personnel-hours thead {
+    display: none;
+  }
+  .personnel-hours,
+  .personnel-hours tbody {
+    display: block;
+  }
+  .personnel-hours tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-3);
+    padding: 10px 0;
+  }
+  .personnel-hours tr + tr {
+    border-top: 1px solid var(--c-line);
+  }
+  .personnel-hours td {
+    padding: 0;
+    border: 0;
+  }
+  .personnel-hours .personnel-hours__num {
+    grid-area: 1 / 2;
+    font-weight: 600;
+  }
+  .personnel-hours td[data-cell] {
+    grid-column: 1 / -1;
+    color: var(--c-muted);
+  }
+  .personnel-hours td[data-cell]::before {
+    content: attr(data-cell) " ";
+  }
 }
 
 /* Respect reduced-motion — kill the clickable-card lift/transition for users who ask for it. */
@@ -1632,6 +2804,7 @@ form.dash-row select {
 h1,
 h2,
 h3,
+h4,
 .page__heading,
 .login__heading,
 .dash-detail__h2,
@@ -1661,7 +2834,7 @@ h3,
   font-family: var(--font-display);
 }
 
-/* Tables — header row as small signage caps; digits align in columns everywhere
+/* Tables — header row in the signage face; digits align in columns everywhere
    (tabular-nums covers counts, hours, dates in both header and data cells). */
 .dash-table {
   font-variant-numeric: tabular-nums;
@@ -1669,23 +2842,11 @@ h3,
 .dash-table th {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.875rem;
+  color: var(--c-muted);
 }
 .dash-chip {
   font-variant-numeric: tabular-nums;
-}
-
-/* Tabs (admin strip, My Tasks, Back/Home nav — all .admin-tabs__tab) — signage labels;
-   the active banner-extension look (gold underline on BRG text) is kept, sharpened by
-   weight only. No new colors. */
-.admin-tabs__tab {
-  font-family: var(--font-display);
-  letter-spacing: 0.03em;
-}
-.admin-tabs__tab--active {
-  font-weight: 700;
 }
 
 /* Buttons — signage labels + the press micro-state (one of exactly two motions on the
@@ -1707,7 +2868,11 @@ h3,
 .btn--primary,
 .btn--edit,
 .btn--retire {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-press);
+}
+.btn:disabled,
+.btn--primary:disabled {
+  box-shadow: none;
 }
 .btn:active:not(:disabled),
 .btn--primary:active:not(:disabled),
@@ -1719,25 +2884,21 @@ h3,
   box-shadow: none;
 }
 
-/* HomePage section headers — letterspaced signage eyebrows (BRG on light, ~11.4:1)
-   closed by a short gold rule: the same decorative-gold-rule class as the section-title
-   underlines above, never gold text. Additive class — .page__heading is unrenamed. */
-.page__heading--eyebrow {
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--c-brg);
-  margin: var(--space-6) 0 var(--space-3);
+/* Home section headings: a real heading in sentence case, with room above it. */
+.page__heading--section {
+  font-size: var(--fs-lg);
+  color: var(--c-heading);
+  margin: var(--space-8) 0 var(--space-3);
 }
-.page__heading--eyebrow::after {
-  content: "";
-  display: block;
-  width: 34px;
-  height: 3px;
-  margin-top: 6px;
-  border-radius: 2px;
-  background: var(--c-gold); /* decorative rule — gold is never text */
+
+/* The line above a job's name that says which of its pages you are on ("Project schedule",
+   "Job tracker"). It names the page, so it stays; it no longer shouts. */
+.page__heading--eyebrow {
+  font-family: var(--font-display);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--c-muted);
+  margin: var(--space-2) 0 2px;
 }
 
 /* ── The day-rail (THE signature element) ──────────────────────────────────────
@@ -1752,25 +2913,67 @@ h3,
   position: relative;
   padding-left: var(--space-4);
 }
+/* One line down the whole day: each stretch reaches back up over the gap before it. */
 .fr__guidance--rail::before {
   content: "";
   position: absolute;
-  top: 2px;
-  bottom: 2px;
+  top: calc(-1 * var(--space-6));
+  bottom: 0;
   left: 0;
   width: 3px;
-  border-radius: 2px;
-  background: var(--c-brg);
+  background: var(--c-meter);
+}
+.fr > .fr__section:first-child + .fr__guidance--rail::before {
+  top: 0;
+}
+.fr__guidance--rail ~ .fr__section:not(.fr__guidance)::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--space-4) - 1px); /* measured from inside the block's 1px border */
+  height: var(--space-4);
+  left: -1px;
+  width: 3px;
+  background: var(--c-meter);
+}
+/* The report is mostly instructions, and what a supervisor came for is the answers: so the
+   instructions are set smaller and quieter along the rail, and everything that wants an answer
+   stands on its own ground at full size. */
+.fr__guidance--rail :is(.fr__guidance-p, .fr__guidance-bullets) {
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+.fr:has(> .fr__guidance--rail) > .fr__guidance {
+  margin-top: var(--space-6);
+}
+.fr:has(> .fr__guidance--rail) > .fr__section:not(.fr__guidance, :first-child) {
+  position: relative;
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  background: var(--c-sunken);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-sm);
+}
+/* The gold rule marks a time of day and nothing else on this page. */
+.fr:has(> .fr__guidance--rail) > .fr__section > .fr__section-title {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: var(--space-2);
+}
+.fr > .fr__guidance--rail > .fr__day-eyebrow + .fr__section-title {
+  font-size: var(--fs-lg);
+  border-bottom: 2px solid var(--c-gold);
+  padding-bottom: 4px;
 }
 .fr__day-eyebrow {
   position: relative;
   margin: 0 0 var(--space-1);
   font-family: var(--font-display);
-  font-size: 0.78rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--c-muted); /* ~7.9:1 on the white card — AA at small size */
+  font-variant-numeric: tabular-nums;
+  color: var(--c-muted);
 }
 .fr__day-eyebrow::before {
   content: "";
@@ -1778,8 +2981,8 @@ h3,
   left: calc(-1 * var(--space-4)); /* start at the rail's x — the tick sits ON it */
   top: 50%;
   transform: translateY(-50%);
-  width: 11px;
-  height: 3px;
+  width: 12px;
+  height: 4px;
   background: var(--c-gold);
 }
 
@@ -1837,47 +3040,73 @@ h3,
    builder pixel-for-pixel); these page-local classes cover only what the checklist adds — the
    toolbar create form, the item rows, the detail lifecycle actions, and the assign & track band. */
 
-/* The authoring canvas widens beyond the 920px page column (an authoring surface earns the room,
-   like the form builder's editor) — a full-bleed block centered on the viewport. */
-.checklist-page {
-  width: min(1320px, calc(100vw - 48px));
-  margin-left: 50%;
-  transform: translateX(-50%);
-}
+/* ── Checklists (admin: author, assign, track) ──────────────────────────────── */
 .checklist-intro { max-width: 80ch; }
 
-/* The detail split: item editor + live assignee preview. Side-by-side only when the widened canvas
-   has real room (≥1100px viewport); stacked (editor above preview) otherwise, so neither pane is
-   ever cramped. */
-.checklist-split { display: grid; grid-template-columns: 1fr; gap: var(--gap); align-items: start; }
+/* The detail split: item editor + live assignee preview. Side-by-side only when the page has real
+   room (≥1100px viewport); stacked (editor above preview) otherwise, so neither pane is ever
+   cramped. The editor takes the larger share: its rows carry four controls, while the preview is
+   what the assignee sees on a phone. */
+.checklist-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .checklist-split__pane { min-width: 0; }
 @media (min-width: 1100px) {
-  .checklist-split { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .checklist-split { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  /* Wide enough that Save and Cancel drop to the next line together, never Cancel alone. */
+  .checklist-item form.dash-row > .checklist-req-photo { flex: 1 0 170px; }
 }
 
-/* Library create form (top of the aside): a full-width title input + a one-line "New +" button. */
-.checklist-lib-new { display: flex; gap: 6px; margin: 0 0 10px; align-items: stretch; }
+/* Library: creating a checklist and finding one are two jobs, so a rule sits between them. */
+.checklist-lib-new {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin: 0 0 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--c-line);
+}
 .checklist-lib-new .field__input { flex: 1 1 auto; min-width: 0; margin: 0; }
-.checklist-lib-new__btn { flex: 0 0 auto; white-space: nowrap; padding: 0 18px; }
-
-/* Library aside: the filter input + the not-assignable pill on a list row. */
+.checklist-lib-new__btn { flex: 0 0 auto; white-space: nowrap; padding: 0 14px; }
 .checklist-filter { margin: 0 0 10px; }
-.checklist-inactive-pill { margin-left: 8px; vertical-align: middle; }
-
-/* Build pane: the item list rows — label + meta on the left, controls on the right, on the surface
-   ground (the same treatment as .form-editor__item-row). The edit/add forms fill the row. */
-.checklist-items { list-style: none; margin: 0 0 12px; padding: 0; }
-.checklist-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 12px; border: 1px solid var(--c-line); border-radius: var(--radius-sm);
-  background: var(--c-surface);
+.checklist-lib .forms-mgr__item-label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+@media (min-width: 861px) {
+  .checklist-lib .forms-mgr__items { max-height: calc(100dvh - 15rem); }
 }
+/* Nothing chosen yet: hold the space the detail will fill. */
+.checklist-pick { display: grid; place-items: center; min-height: 260px; }
+@media (max-width: 860px) { .checklist-pick { min-height: 0; } }
+
+/* Build pane: the item list rows — label + meta on the left, controls on the right, a hairline
+   between rows. The edit/add forms fill the row. */
+.checklist-items { gap: 0; list-style: none; margin: 0 0 var(--space-4); padding: 0; }
+.checklist-items > li { padding: 10px 0; border-bottom: 1px solid var(--c-line); }
+.checklist-items > li:first-child { padding-top: 0; }
+.checklist-item { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
 .checklist-item--editing, .checklist-item--add { display: block; }
-.checklist-item--add { margin-top: 4px; background: var(--c-white); border-style: dashed; }
-.checklist-item__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.checklist-item__label { font-weight: 600; color: var(--c-black); }
-.checklist-item__meta { font-size: var(--fs-sm); color: var(--c-muted); }
+.checklist-item form.dash-row { margin-top: 0; }
+.checklist-item form.dash-row > input:first-child { flex: 1 1 100%; }
+.checklist-item__main { flex: 1 1 10rem; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.checklist-item__label { font-weight: 600; color: var(--c-ink); overflow-wrap: anywhere; }
+.checklist-item__meta { font-size: var(--fs-xs); color: var(--c-muted); }
 .checklist-item__controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* The remove / cancel / stop control is one button on every line of a list, so it is narrow. */
+:is(.checklist-item__controls, .checklist-track__row) .btn--danger:not(.form-editor__icon-btn) {
+  padding: 0 12px;
+  font-size: var(--fs-sm);
+}
+/* Asked to confirm, it becomes a question on its own line with both answers under it. */
+:is(.checklist-item__controls, .checklist-track__row, .checklist-detail__actions) > [role="group"] {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+:is(.checklist-item__controls, .checklist-track__row, .checklist-detail__actions) > [role="group"] > .dash-card__sub {
+  flex: 1 1 100%;
+  color: var(--c-ink);
+}
+.checklist-item__controls:has(> [role="group"]) { flex: 1 1 100%; }
 
 /* Preview pane note. */
 .checklist-preview__note { margin: 0 0 10px; font-size: var(--fs-sm); }
@@ -1886,50 +3115,219 @@ h3,
 .checklist-rename { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
 .checklist-rename .field__input { flex: 1 1 200px; width: auto; margin: 0; }
 .checklist-detail__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.checklist-detail__actions > .btn--danger { margin-left: auto; }
 
-/* Assign form: a responsive field grid with a bottom-aligned submit + full-width notice rows. */
-.checklist-assign__grid { display: grid; grid-template-columns: 1fr; gap: 0 var(--gap); align-items: end; }
-@media (min-width: 640px) { .checklist-assign__grid { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 960px) { .checklist-assign__grid { grid-template-columns: repeat(4, 1fr); } }
-.checklist-assign__submit { align-self: end; margin-bottom: 16px; }
-.checklist-assign__full { grid-column: 1 / -1; margin-top: 0; }
+/* Assign form: a responsive field grid. The two long pickers take half the row each; the submit
+   sits at the end of the last line of fields. */
+.checklist-assign__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: end; }
+.checklist-assign__grid .field { margin: 0; min-width: 0; }
+@media (min-width: 640px) { .checklist-assign__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) {
+  .checklist-assign__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .checklist-assign__wide { grid-column: span 2; }
+}
+.checklist-assign__grid .checklist-assign__full { grid-column: 1 / -1; margin: 0; }
+.checklist-assign__grid p.checklist-assign__full { max-width: 80ch; font-size: var(--fs-sm); }
 .checklist-assign__confirm { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 .checklist-assign__confirm-sub { font-weight: 600; }
 /* (#16) The recurring toggle: checkbox + label inline, spanning the assign grid. */
-.checklist-assign__recurring { flex-direction: row; align-items: center; gap: 8px; }
-.checklist-assign__recurring input { width: auto; flex: 0 0 auto; }
+.checklist-assign__recurring { display: flex; align-items: center; gap: 10px; }
+.checklist-assign__recurring input { width: 20px; height: 20px; flex: 0 0 auto; }
 .checklist-assign__recurring .field__label { margin: 0; }
 
 /* Assign & track: the outstanding-assignments head (title + Open/All filter) and per-row layout. */
-.checklist-track__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.checklist-track__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.checklist-track__head .dash-detail__h2 { margin: 0; }
 .checklist-track__filter { display: flex; gap: 6px; }
-.checklist-track__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.checklist-track__row-main { min-width: 0; }
+.checklist-track__row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.checklist-track__row-main { flex: 1 1 14rem; min-width: 0; }
+.checklist-track__title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; overflow-wrap: anywhere; }
+/* "overdue" and "inactive" are written in lower case beside states that are not. */
+:is(.checklist-track__title, .checklist-lib) .dash-pill::first-letter { text-transform: uppercase; }
+.checklist-track__who { color: var(--c-ink); }
+.checklist-track__late { color: var(--c-danger); font-weight: 600; }
+
+/* ── My Tasks ──────────────────────────────────────────────────────────────────
+   A crew lead's list, read on a phone between other things: what is it, is it late, tap when
+   it is done. So every row is the same three parts in the same places (mark, what, actions),
+   the name is the only full-size text in it, and the actions keep one edge. */
+.mytasks__head { flex-wrap: nowrap; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+
+/* A message with its one button: words left, button right, or stacked where they do not fit. */
+.mytasks__say { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.mytasks__wait { margin-top: var(--gap); }
+.mytasks__empty { margin-top: var(--gap); }
+
+/* One job per card, full width: side by side, a job with eight tasks left a hole under the one
+   with two. */
+.dash-grid.mytasks__jobs { grid-template-columns: minmax(0, 1fr); margin-top: var(--gap); }
+.mytasks__jobs > .dash-section { margin-top: 0; }
+.mytasks__job { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: 0; overflow-wrap: anywhere; }
+.mytasks__job:has(> .btn) { margin-top: -10px; } /* the target is taller than the words in it */
+.mytasks__job .dash-card__sub { font-weight: 500; font-variant-numeric: tabular-nums; }
+/* The job's name is the card's heading first and the way into the job second, so it is set as
+   the heading it is and underlined as the link it is. Still a full-height target. */
+.btn.mytasks__job-link {
+  padding-inline: 0; font-size: inherit; text-align: left; line-height: 1.25;
+  background: none; border-color: transparent; box-shadow: none;
+  text-decoration: underline; text-decoration-color: var(--c-control); text-decoration-thickness: 1.5px; text-underline-offset: 5px;
+}
+.btn.mytasks__job-link:hover:not(:disabled) { background: none; text-decoration-color: var(--c-gold); }
+
+.dash-tasklist > .mytasks__task { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-4) 0; }
+.mytasks__task > .dash-pill, .mytasks__task > [role="status"] { justify-self: start; }
+.mytasks__what { min-width: 0; overflow-wrap: anywhere; }
+.mytasks__name, .checklist-open__name { display: block; font-size: var(--fs-base); line-height: 1.4; color: var(--c-ink); }
+.mytasks__due { display: inline-block; } /* moves down whole; breaks only if a line is too short for it */
+.mytasks__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.mytasks__acts > .btn { min-width: 84px; }
+.dash-section > .dash-tasklist { margin: 0; }
+.dash-section > .dash-tasklist > .mytasks__task:last-child { padding-bottom: 0; }
+
+@media (min-width: 640px) {
+  .dash-tasklist > .mytasks__task { grid-template-columns: 96px minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: center; }
+  .mytasks__task > .dash-pill:first-child { align-self: start; margin-top: 1px; }
+  .mytasks__acts { justify-content: flex-end; }
+  .mytasks__task > [role="status"] { grid-column: 2; }
+}
+
+/* A disclosure's own line: a full-height target in the brand ink. */
+.mytasks__more { display: list-item; list-style-position: inside; padding: 12px 0; margin: 0; cursor: pointer; font-weight: 600; color: var(--c-brand); }
+.card.dash-section > .mytasks__more { padding: 8px 0; margin: -8px 0; }
+.dash-tasklist + .dash-completed { margin-top: var(--space-4); border-top: 1px solid var(--c-line); }
+.dash-completed:last-child > .mytasks__more:only-child, .dash-section > .dash-completed:not([open]) { margin-bottom: -12px; }
+
+/* Fields on one line with their button at the end; on a phone a field takes the line. */
+form.mytasks__form > input { flex: 1 1 200px; min-width: 0; }
+form.mytasks__form > input[size] { flex: 0 1 120px; }
+form.mytasks__form > select { flex: 0 1 auto; max-width: 100%; }
+.mytasks__form-help { flex-basis: 100%; }
+
+.mytasks__crew { margin-top: var(--gap); }
+.mytasks__person { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-height: 64px; color: var(--c-ink); font-size: var(--fs-base); overflow-wrap: anywhere; }
+.mytasks__person--edit { justify-content: flex-start; }
+.mytasks__person--edit > .field__input { flex: 1 1 100%; min-width: 0; }
+li.mytasks__person--edit > input.field__input { font-size: var(--fs-base); }
+@media (min-width: 640px) {
+  .mytasks__person--edit > .field__input { flex-basis: 200px; }
+}
+
+/* The daily report: the job and date it is for, then the form, as two cards on the page. (They
+   used to be two cards inside a third.) */
+.mytasks__report > * + * { margin-top: var(--gap); }
+.mytasks__report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); }
+.mytasks__report-head > .dash-detail__h2 { flex: 1 1 260px; margin: 0; }
+.mytasks__report-head > .dash-detail__h2 .dash-card__sub { display: block; margin-top: 2px; font-weight: 500; }
+.mytasks__report-head > .field { flex: 0 1 220px; margin: 0; }
+.mytasks__report-head ~ .banner, .mytasks__report-head ~ .jha__notice { margin: var(--gap) 0 0; }
+@media (max-width: 639px) {
+  .mytasks__report-head > .field { flex: 1 1 100%; }
+}
+
+/* ── Form Request ──────────────────────────────────────────────────────────────
+   Pick a job and a month, tick what is wanted. The three choices share a line where they fit;
+   the list keeps one line per form, and on a phone puts the date under the form's name. */
+.form-request__filters { display: grid; gap: var(--gap); margin-bottom: var(--gap); }
+.form-request__filters > .field { margin: 0; min-width: 0; }
+@media (min-width: 640px) {
+  .form-request__filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.form-request__list td { vertical-align: middle; height: 56px; padding-block: 4px; }
+.form-request__list th:first-child, .form-request__list td:first-child { width: 40px; padding-left: 0; padding-right: 0; }
+.form-request__list td:last-child, .form-request__list th:last-child { padding-right: 0; }
+.form-request__tick { display: flex; align-items: center; min-height: 48px; cursor: pointer; }
+.form-request__tick input { margin: 0; }
+.form-request__list .dash-table__name { padding-block: 8px; overflow-wrap: anywhere; }
+.form-request__date { white-space: nowrap; }
+@media (max-width: 639px) {
+  .form-request__list, .form-request__list tbody { display: block; }
+  .form-request__list thead { display: none; }
+  .form-request__list tr { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-1); padding: 10px 0; border-bottom: 1px solid var(--c-line); }
+  .form-request__list tr:first-child { padding-top: 0; }
+  .form-request__list td { display: block; height: auto; padding: 0; border: 0; }
+  .form-request__list td:nth-child(1) { grid-area: 1 / 1 / 3 / 2; }
+  .form-request__list td:nth-child(2) { grid-area: 1 / 2; }
+  .form-request__list td:nth-child(3) { grid-area: 2 / 2; }
+  .form-request__list td:nth-child(4) { grid-area: 1 / 3 / 3 / 4; max-width: 124px; }
+}
+@media (min-width: 640px) {
+  .form-request__list td:nth-child(3), .form-request__list td:nth-child(4) { width: 1%; white-space: nowrap; }
+  .form-request__list td:nth-child(4) { min-width: 240px; }
+}
 
 /* My Tasks — assigned-inspection drill-in (R8): a grid of clickable inspection cards, then a
    focused single-inspection view with its items + a Done button. */
-.checklist-tasklist { list-style: none; margin: 10px 0 0; padding: 0; }
-.checklist-task-card { text-align: left; font: inherit; width: 100%; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.checklist-tasklist { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.checklist-task-card { text-align: left; font: inherit; color: inherit; width: 100%; height: 100%; cursor: pointer; display: flex; flex-direction: column; gap: 8px; box-shadow: none; }
 .checklist-task-card__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.checklist-task-card__head .dash-card__title { margin: 0 auto 0 0; }
-.checklist-task-card__progress { display: flex; align-items: center; gap: 10px; }
+.checklist-task-card__head .dash-card__title { flex: 1 0 100%; margin: 0; } /* the pills always start the next line */
+.dash-grid.checklist-tasklist { align-items: stretch; }
+.checklist-task-card__progress { display: flex; align-items: center; gap: 10px; margin-top: auto; }
 .checklist-task-card__progress .dash-progress { flex: 1 1 auto; height: 8px; }
-.checklist-task-open__back { margin-bottom: 14px; }
-.checklist-task-open__foot { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--c-line); display: flex; justify-content: flex-end; }
+/* Goes back a step rather than doing anything, so it reads as a link above the thing opened. */
+.btn.checklist-task-open__back { padding-inline: 0; margin: 0 0 var(--space-1); background: none; border-color: transparent; }
+.btn.checklist-task-open__back:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 4px; }
+.checklist-task-open__foot { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--c-line); display: flex; justify-content: flex-end; }
+@media (max-width: 639px) {
+  .checklist-task-open__foot > .btn { flex: 1; }
+}
 
 /* Authoring: the "Requires photo" toggle on a checklist item. */
-.checklist-req-photo { display: inline-flex; align-items: center; gap: 5px; font-size: 0.9rem; color: var(--c-muted); white-space: nowrap; }
-.checklist-req-photo input { accent-color: var(--c-brg); }
+.checklist-req-photo { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; font-size: var(--fs-sm); color: var(--c-muted); white-space: nowrap; }
 
 /* Assignee: the photo-required hint beside a gated "Mark done". */
-.checklist-req-photo-hint { color: var(--c-danger); font-size: 0.85rem; font-weight: 600; }
+.checklist-req-photo-hint { color: var(--c-danger); font-size: var(--fs-sm); font-weight: 600; }
 
 /* Submitter drill-in open view: a progress line + roomy, separated per-item rows so completing an
    inspection reads like a clean checklist (a done item keeps its Undo visible to toggle off). */
-.checklist-open__progress { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; }
+.checklist-open__head > .checklist-open__name { font-size: inherit; line-height: 1.25; color: inherit; margin-bottom: 2px; }
+.checklist-open__head > .dash-card__sub { font-weight: 500; }
+.checklist-open__head > .dash-pill { vertical-align: 1px; }
+/* Late work, in the danger pill's colours. The --warn class it also carries is pinned by a test. */
+.checklist-open__overdue { background: var(--c-danger-wash); border-color: var(--c-danger-line); color: var(--c-danger); }
+.checklist-open__progress { display: flex; align-items: center; gap: 10px; margin: var(--space-3) 0 var(--space-2); }
 .checklist-open__progress .dash-progress { flex: 1 1 auto; height: 8px; }
-.checklist-open__items > li { padding: 12px 2px; border-top: 1px solid var(--c-line); }
-.checklist-open__items > li:first-child { border-top: 0; }
+.checklist-open__items > li { padding: var(--space-4) 0; }
+.checklist-open__items + .banner { margin: var(--space-2) 0 0; }
+
+/* One item: the row itself, so it is laid out the same in the admin's preview of it. */
+.checklist-open__item { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.checklist-open__item > .checklist-open__mark { justify-self: start; }
+.checklist-open__mark { display: inline-block; }
+.checklist-open__mark::first-letter { text-transform: uppercase; }
+.checklist-open__what { min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.checklist-open__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.checklist-open__acts:empty { display: none; }
+.checklist-open__acts .field__input { flex: 1 1 100%; min-width: 0; }
+.checklist-open__acts .field__input.checklist-open__count { flex: 1 1 40%; }
+.checklist-open__acts > .btn:not(.btn--sm) { flex: 1 1 auto; }
+.checklist-open__item--done > .checklist-open__acts > .btn { flex: 0 0 auto; }
+.checklist-open__note { flex: 1 1 100%; }
+/* The one question a count can come back with, on its own ground until it is answered. */
+.checklist-open__short {
+  flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-3);
+  background: var(--c-note-wash); border: 1px solid var(--c-gold); border-radius: var(--radius-sm);
+}
+.checklist-open__short .dash-card__sub { color: var(--c-ink); }
+/* The list says who filed it again under the row; the row's own line has just said so. */
+.checklist-open__item:has(.checklist-open__filed-by) + .checklist-open__by { display: none; }
+
+@media (min-width: 640px) {
+  .checklist-open__item { grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-2) var(--space-4); }
+  .checklist-open__item > .checklist-open__mark { align-self: start; margin-top: 1px; }
+  .checklist-open__acts { grid-column: 2; }
+  .checklist-open__acts .field__input { flex: 1 1 220px; }
+  .checklist-open__acts .field__input.checklist-open__count { flex: 0 0 140px; }
+  .checklist-open__acts > .btn:not(.btn--sm) { flex: 0 0 auto; }
+  /* Finished: what is left to do with it is small, so it sits at the end of the line. */
+  .checklist-open__item--done { grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; }
+  .checklist-open__item--done > .checklist-open__acts { grid-column: 3; max-width: 420px; justify-content: flex-end; }
+}
+
+/* Signing off a finished inspection: a step of its own, after the list. */
+.checklist-open__sign { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--c-line); }
+.checklist-open__sign p { margin: 0; }
+.checklist-open__sign .sig { margin: var(--space-3) 0; }
 
 /* Materials Catalog — category grouping */
 
@@ -1949,12 +3347,13 @@ h3,
   font: inherit;
   font-family: var(--font-display);
   font-weight: 600;
+  font-size: var(--fs-sm);
   padding: 4px 14px;
-  min-height: var(--tap);
+  min-height: 44px;
   border-radius: 999px;
-  border: 1.5px solid var(--c-line);
-  background: var(--c-white);
-  color: var(--c-brg);
+  border: 1.5px solid var(--c-control);
+  background: var(--c-card);
+  color: var(--c-brand);
   cursor: pointer;
 }
 .mats-cat-filter__chip:hover {
@@ -1967,14 +3366,78 @@ h3,
 /* Active chip follows the site's primary-action recipe (BRG fill + white text + gold border,
    per the button design-language standard) rather than inventing a new selected-state color. */
 .mats-cat-filter__chip--active {
-  background: var(--c-brg);
-  color: var(--c-white);
+  background: var(--c-fill);
+  color: var(--c-on-fill);
   border-color: var(--c-gold);
 }
 .mats-cat-filter__chip--active .dash-pill {
-  background: var(--c-white);
-  color: var(--c-brg);
-  border-color: var(--c-white);
+  background: var(--c-card);
+  color: var(--c-brand);
+  border-color: var(--c-card);
+}
+
+/* The page's two controls on one line; the add form, once open, takes a line of its own. */
+.mats-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.mats-toolbar > .field {
+  margin: 0;
+}
+.mats-toolbar > .field > .field__label {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: 0;
+  cursor: pointer;
+}
+.mats-create.card {
+  flex: 1 1 100%;
+  margin-top: 0;
+}
+
+/* Adding and editing a type are the same five fields on the same grid. */
+.mats-create form,
+.mats-type .accounts__editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+}
+.mats-create .field,
+.mats-type .accounts__editor .field {
+  margin: 0;
+}
+.mats-create :is(h3, .jha__actions),
+.mats-type .accounts__editor .jha__actions {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (min-width: 640px) {
+  .mats-create form,
+  .mats-type .accounts__editor {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
+    align-items: end;
+  }
+  /* Key specs is a sentence, not a word. */
+  .mats-create .field:nth-of-type(4),
+  .mats-type .accounts__editor .field:nth-of-type(4) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  .mats-create .field:nth-of-type(4),
+  .mats-type .accounts__editor .field:nth-of-type(4) {
+    grid-column: span 2;
+  }
+}
+
+/* A category is a heading over its cards — not a card holding cards, which spent two borders
+   and 48px of width saying what the heading already says. */
+.mats-cat {
+  margin-top: var(--space-8);
 }
 
 /* Category section head — .jha__section-title already gives the gold-underlined signage look;
@@ -1984,26 +3447,1208 @@ h3,
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
+  margin: 0 0 var(--space-4);
   text-transform: capitalize;
 }
 .mats-cat-heading__count {
   text-transform: none;
 }
 
-/* ── Purchase Orders (S6) — the few page-specific hooks; everything else reuses the dash system ── */
-/* Inactive vendor card — greyed but readable (the "Show inactive" list). */
-.po-vendor--inactive {
-  opacity: 0.6;
+.mats-types {
+  align-items: stretch;
+  gap: var(--space-3);
 }
-/* Builder vendor picker — a bounded, scrollable row list (vendor sets can grow). */
+@media (min-width: 640px) {
+  .mats-types {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+/* One type: what it is, who makes it, what it does, and the two actions along the bottom edge
+   so they line up across a row of cards of different length. */
+.mats-type {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-4);
+}
+.mats-type .dash-card__head {
+  margin-bottom: 0;
+}
+.mats-type .dash-card__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* The card already sits under this category's heading. */
+.mats-type__cat {
+  display: none;
+}
+.mats-type__cost {
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mats-type .dash-card__row {
+  margin-top: var(--space-2);
+}
+.mats-type .dash-card__row:not(:has(.mats-type__cost, .dash-card__label)) {
+  display: none;
+}
+.mats-type > .mats-type__actions {
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-4);
+}
+/* The one being edited takes the whole row, so its fields are not squeezed into a third of it. */
+.mats-type:has(.accounts__editor) {
+  grid-column: 1 / -1;
+}
+.mats-type .accounts__editor {
+  margin-top: var(--space-4);
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--c-line);
+  border-radius: 0;
+  background: none;
+}
+
+/* ── Purchase Orders (S6) — the few page-specific hooks; everything else reuses the dash system ── */
+/* ── Office pages: directories, RFQs, estimates, PO/SC configuration ── */
+/* The row above a list: the page's one action on the left, what the list shows on the right.
+   An open create form takes the whole row and becomes the card. */
+.office-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--gap);
+}
+.office-bar__form {
+  flex: 1 1 100%;
+}
+.office-bar .field {
+  margin: 0;
+}
+/* A checkbox as a full-height target, not a 13px box beside some words. */
+.office-bar__toggle .field__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  margin: 0;
+  cursor: pointer;
+}
+/* The same filter in the same place on all three procurement tabs (see .po-track__filter). */
+.office-bar__filter {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+.office-bar > .office-bar__filter {
+  margin: 0 0 0 auto;
+}
+.office-bar__filter .field__label {
+  margin: 0;
+}
+.office-bar__filter .field__input {
+  width: 220px;
+}
+@media (max-width: 639px) {
+  .office-bar__filter {
+    flex: 1 1 100%;
+  }
+  .office-bar__filter .field__input {
+    flex: 1;
+    width: auto;
+  }
+}
+/* The fields of one record: full width unless a field says it holds less. Twelfths where
+   there is room; on a phone only the shortest fields share a row. */
+.office-fields {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.office-fields .field {
+  margin: 0;
+}
+.office-fields > * {
+  grid-column: 1 / -1;
+}
+.office-fields > .office-quarter {
+  grid-column: auto;
+}
+@media (min-width: 640px) {
+  .office-fields {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .office-fields > .office-half {
+    grid-column: span 6;
+  }
+  .office-fields > .office-third {
+    grid-column: span 4;
+  }
+  .office-fields > .office-quarter {
+    grid-column: span 3;
+  }
+}
+/* A declaration to tick before something can go ahead: its own box, tappable all over. */
+.office-check {
+  margin: var(--gap) 0 0;
+  border: 1.5px solid var(--c-control);
+  border-radius: var(--radius-sm);
+  background: var(--c-field);
+}
+.office-check .field__label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+/* One surface, ruled between entries, so a long directory reads as a list. */
+.office-list {
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* A document in a list: what it is and where it stands, then the one thing to do with it.
+   The action column is a fixed width so the status pills beside it line up. */
+.office-entry {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3) var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+.office-entry + .office-entry {
+  border-top: 1px solid var(--c-line);
+}
+.office-entry__main {
+  min-width: 0;
+}
+.office-entry__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: 2px;
+}
+.office-entry__head .dash-card__title {
+  min-width: 0;
+  margin: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.office-entry__note {
+  margin-top: var(--space-1);
+  font-size: var(--fs-sm);
+}
+.office-entry__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: var(--space-2);
+}
+.office-entry__actions:empty {
+  display: none;
+}
+.office-entry__due {
+  white-space: nowrap;
+}
+.office-entry__actions .office-entry__note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+@media (min-width: 720px) {
+  .office-entry {
+    padding: var(--space-4) var(--space-6);
+    grid-template-columns: minmax(0, 1fr) 200px;
+  }
+  .office-entry__actions .btn {
+    flex: 1 1 auto;
+  }
+  .office-entry__actions > .btn--secondary:only-child {
+    flex: 0 0 auto;
+  }
+}
+
+/* ── RFQs ── */
+/* Who was asked, and how far each one has got: names in one column, states in the next. */
+.rfq-vendors {
+  display: grid;
+  grid-template-columns: fit-content(70%) auto;
+  justify-content: start;
+  justify-items: start;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm);
+}
+.rfq-vendors__row {
+  display: contents;
+}
+/* One requested line. Numbered, because a request can run to dozens and is read back by
+   number; ruled, because its fields wrap to two rows and would run into the next line's. */
+.rfq-line {
+  counter-increment: rfq-line;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  padding: var(--gap) 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.rfq-line::before {
+  content: counter(rfq-line);
+  grid-column: 1 / -1;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--c-muted);
+}
+.rfq-line .field {
+  margin: 0;
+}
+.rfq-line__catalog,
+.rfq-line__part,
+.rfq-line__desc,
+.rfq-line__note {
+  grid-column: 1 / -1;
+}
+.rfq-line__qty input {
+  text-align: right;
+}
+.rfq-line__remove {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+/* The description gets a full row on a tablet and half the card on a laptop: it is the field
+   the vendor quotes from, and the longest. */
+@media (min-width: 640px) {
+  .rfq-line {
+    grid-template-columns: 24px repeat(24, minmax(0, 1fr));
+  }
+  .rfq-line::before {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    padding-top: 2px;
+  }
+  .rfq-line__part { grid-column: 2 / span 24; }
+  .rfq-line--catalog .rfq-line__catalog { grid-column: 2 / span 13; }
+  .rfq-line--catalog .rfq-line__part { grid-column: span 11; }
+  .rfq-line__desc { grid-column: 2 / span 24; }
+  .rfq-line__qty { grid-column: 2 / span 4; }
+  .rfq-line__unit { grid-column: span 4; }
+  .rfq-line__note { grid-column: span 12; }
+  .rfq-line__remove { grid-column: span 4; justify-self: end; }
+}
+@media (min-width: 900px) {
+  .rfq-line__part { grid-column: 2 / span 7; }
+  .rfq-line__desc { grid-column: span 17; }
+  .rfq-line--catalog .rfq-line__catalog { grid-column: 2 / span 7; }
+  .rfq-line--catalog .rfq-line__part { grid-column: span 5; }
+  .rfq-line--catalog .rfq-line__desc { grid-column: span 12; }
+  .rfq-line__unit { grid-column: span 3; }
+  .rfq-line__note { grid-column: span 14; }
+  .rfq-line__remove { grid-column: span 3; }
+}
+/* The vendors picked so far. The remove target is full height inside its chip, not a second
+   box hanging off it. */
+.rfq-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--gap);
+}
+.rfq-picked__vendor {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-color: var(--c-control);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.rfq-picked__remove {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  margin: calc(-1 * var(--space-1)) 0;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  font-size: var(--fs-lg);
+}
+.rfq-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--gap);
+}
+.rfq-add > .field {
+  flex: 1 1 280px;
+  margin: 0;
+}
+.rfq-add__new {
+  flex: 1 1 100%;
+  padding: var(--gap);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-sm);
+  background: var(--c-sunken);
+}
+.rfq-add__note {
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-sm);
+}
+/* The way forward leads; the way out keeps its distance. */
+.rfq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+.rfq-actions .btn {
+  flex: 1 1 40%;
+}
+.rfq-actions .btn--primary {
+  flex-basis: 100%;
+}
+@media (min-width: 640px) {
+  .rfq-actions .btn,
+  .rfq-actions .btn--primary {
+    flex: 0 0 auto;
+  }
+}
+
+/* ── Vendor estimates ── */
+.estimate-bar {
+  margin-top: var(--space-6);
+}
+/* The browser's button fills the left end of the field instead of floating inside it. */
+.estimate-file {
+  padding: 0;
+  overflow: hidden;
+}
+.estimate-file::file-selector-button {
+  min-height: 45px;
+  border-width: 0 1.5px 0 0;
+  border-radius: 0;
+}
+.estimate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-1);
+}
+.estimate-head .page__heading {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* The auto-bind notice is a few sentences and a table: only its opening statement is bold. */
+.estimate-bind {
+  font-weight: 400;
+}
+.estimate-bind summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.estimate-bind__lines {
+  margin-bottom: var(--space-1);
+  background-color: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-sm);
+  color: var(--c-ink);
+}
+.estimate-bind__lines .dash-table {
+  min-width: 560px;
+}
+.estimate-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.dash-table th.estimate-num,
+.dash-table td.estimate-num {
+  text-align: right;
+}
+/* The check screen: the vendor's page beside the lines read off it. Checking one against the
+   other is the only control there is on a misread price, so on a laptop the two are always in
+   view together: the split takes more width than the page and the source stays put. */
+.estimate-check {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.estimate-check > .dash-section,
+.estimate-check__work > .dash-section {
+  margin-top: 0;
+}
+.estimate-check__work {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+.estimate-source__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.estimate-source__page {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--c-paper-line);
+  background: var(--c-paper);
+}
+@media (min-width: 1100px) {
+  .estimate-check--paged {
+    --estimate-wide: min(1320px, 100vw - 48px);
+    width: var(--estimate-wide);
+    margin-left: calc((100% - var(--estimate-wide)) / 2);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .estimate-check--paged > .estimate-source {
+    position: sticky;
+    top: var(--space-4);
+    max-height: calc(100dvh - var(--space-8));
+    overflow-y: auto;
+  }
+}
+.estimate-check .banner {
+  margin: var(--space-3) 0;
+}
+.estimate-check .dash-section > .banner:last-child {
+  margin-bottom: 0;
+}
+/* Manual entry: the three short fields are as wide as what goes in them. */
+.estimate-manual {
+  margin-bottom: var(--space-3);
+}
+.estimate-manual .dash-table td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  border: 0;
+}
+.estimate-manual .dash-table th {
+  padding: 0 var(--space-3) 0 0;
+  border: 0;
+}
+.estimate-manual :is(.estimate-manual__qty, .estimate-manual__cost) input {
+  text-align: right;
+}
+.estimate-manual .dash-table td:last-child {
+  padding-right: 0;
+}
+.estimate-manual__remove .btn {
+  width: 48px;
+}
+@media (min-width: 640px) {
+  .estimate-manual__qty { width: 96px; }
+  .estimate-manual__unit { width: 88px; }
+  .estimate-manual__cost { width: 132px; }
+  .estimate-manual__remove { width: 48px; }
+}
+/* On a phone a line of the quote is a small block, not a row to be dragged sideways: tick and
+   description, then part, then line number, quantity and money. The words are the column headings. */
+@media (max-width: 639px) {
+  .estimate-lines,
+  .estimate-lines tbody,
+  .estimate-manual .dash-table,
+  .estimate-manual .dash-table tbody {
+    display: block;
+  }
+  .estimate-lines thead,
+  .estimate-manual .dash-table thead {
+    display: none;
+  }
+  .estimate-lines tr {
+    display: grid;
+    grid-template-columns: 36px auto auto minmax(0, 1fr) auto;
+    row-gap: 2px;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .estimate-lines tr:last-child {
+    border-bottom: 0;
+  }
+  .estimate-lines td {
+    padding: 0;
+    border: 0;
+  }
+  .estimate-lines__use { grid-column: 1; grid-row: 1; align-self: start; }
+  .estimate-lines__desc { grid-column: 2 / -1; grid-row: 1; font-weight: 600; }
+  .estimate-lines__desc .muted { font-weight: 400; }
+  .estimate-lines__pos { grid-column: 1; grid-row: 3; color: var(--c-muted); }
+  .estimate-lines__pos::before { content: "#"; }
+  .estimate-lines__part { grid-column: 2 / -1; grid-row: 2; color: var(--c-muted); }
+  .estimate-lines__qty { grid-column: 2; grid-row: 3; }
+  .estimate-lines__unit { grid-column: 3; grid-row: 3; }
+  .estimate-lines__cost { grid-column: 4; grid-row: 3; }
+  .dash-table td:is(.estimate-lines__qty, .estimate-lines__cost) { text-align: left; }
+  .estimate-lines__cost::before { content: "× "; color: var(--c-muted); }
+  .estimate-lines__ext { grid-column: 5; grid-row: 3; font-weight: 600; }
+
+  .estimate-manual .dash-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr 48px;
+    align-items: end;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+  }
+  .estimate-manual .dash-table tr + tr {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--c-line);
+  }
+  .estimate-manual .dash-table td {
+    padding: 0;
+  }
+  .estimate-manual__desc { grid-column: 1 / -1; }
+  .estimate-manual__desc::before { content: "Description"; }
+  .estimate-manual__qty::before { content: "Qty"; }
+  .estimate-manual__unit::before { content: "Unit"; }
+  .estimate-manual__cost::before { content: "Unit cost ($)"; }
+  .estimate-manual td::before {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--c-muted);
+  }
+}
+/* What the import comes to, against what the document says it comes to. */
+.estimate-total {
+  margin-top: var(--gap);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--c-line);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.estimate-total__sum {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+  color: var(--c-heading);
+}
+/* Why the import is not ready yet. A step still to do, so it is marked, not alarming. */
+.estimate-problem {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--c-gold);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--c-note-wash);
+  font-size: var(--fs-sm);
+}
+.estimate-actions {
+  justify-content: space-between;
+}
+
+/* ── Directory entry (vendors, subcontractors) ──
+   Who it is on the left; how to reach them, lined up on the right. */
+.vendor-entry {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3) var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+.vendor-entry + .vendor-entry {
+  border-top: 1px solid var(--c-line);
+}
+.vendor-entry:first-child {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.vendor-entry:last-child {
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.vendor-entry:only-child {
+  border-radius: var(--radius);
+}
+.vendor-entry__name {
+  margin: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.vendor-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 2px 0 var(--space-2);
+}
+.vendor-entry__who {
+  min-width: 0;
+}
+.vendor-entry__facts {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+.vendor-fact {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.vendor-fact .dash-card__label {
+  margin: 0;
+  overflow-wrap: normal;
+}
+.vendor-contact {
+  display: grid;
+}
+.vendor-contact__name {
+  font-weight: 600;
+}
+.vendor-contact__phone {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vendor-entry__actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.vendor-entry__actions .btn {
+  min-width: 88px;
+}
+/* Out of use, not out of reach: the record goes quiet, its buttons do not. */
+.vendor-entry--inactive {
+  background: var(--c-sunken);
+}
+.vendor-entry--inactive .vendor-entry__name,
+.vendor-entry--inactive .vendor-entry__facts,
+.vendor-entry--inactive .dash-chip {
+  color: var(--c-muted);
+}
+.vendor-entry__editor {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--c-line);
+  padding-top: var(--space-4);
+}
+.vendor-tags {
+  margin: 0;
+}
+@media (min-width: 768px) {
+  .vendor-fact {
+    gap: var(--space-2);
+  }
+  .vendor-entry {
+    padding: var(--space-4) var(--space-6);
+    column-gap: var(--space-4);
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) 152px; /* "Confirm deactivate" on one line */
+  }
+  .vendor-entry__actions {
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .vendor-entry--editing {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+@media (min-width: 900px) {
+  .vendor-entry {
+    column-gap: var(--space-6);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) 152px;
+  }
+  .vendor-entry--editing {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+/* Subcontractors by state: the heading sits on the page, its entries are the surface. */
+.subs-group {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin-top: var(--space-6);
+}
+.subs-group__state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* ── The PO list and the subcontract list: one ruled panel, one record per row ──
+   On a laptop the number, status, amount and actions each keep their own column, so any of
+   them can be read straight down the list. On a phone the same row stacks. */
+.po-track__bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 var(--space-4);
+}
+.po-track__start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.po-track__filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+.po-track__filter .field__label {
+  margin: 0;
+}
+.po-track {
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.po-track > .po-track__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.po-track > .po-track__row + .po-track__row {
+  border-top: 1px solid var(--c-line);
+}
+.po-track__no {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+.po-track__what,
+.po-track__money,
+.po-track__meta,
+.po-track__actions {
+  grid-column: 1 / -1;
+}
+.po-track__money {
+  margin-top: var(--space-1);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.po-track__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+.po-track__meta .dash-chip {
+  font-size: inherit;
+}
+.po-track__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.po-track__actions:empty {
+  display: none;
+}
+@media (max-width: 639px) {
+  .po-track__start-actions > .btn {
+    flex: 1 1 100%;
+  }
+}
+@media (min-width: 640px) {
+  .po-track__bar {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .po-track__start--open {
+    flex: 1 1 100%;
+  }
+  .po-track__filter {
+    margin-left: auto;
+  }
+  .po-track__filter .field__input {
+    width: 220px;
+  }
+}
+@media (min-width: 860px) {
+  .po-track > .po-track__row {
+    grid-template-columns: minmax(0, 1fr) 120px 8rem 212px;
+    gap: 2px var(--space-4);
+    padding-block: var(--space-4);
+  }
+  .po-track__no,
+  .po-track__what,
+  .po-track__meta {
+    grid-column: 1;
+  }
+  .po-track__status {
+    grid-column: 2;
+  }
+  .po-track__status,
+  .po-track__money,
+  .po-track__actions {
+    grid-row: 1 / span 3;
+    align-self: center;
+    margin: 0;
+  }
+  .po-track__money {
+    grid-column: 3;
+    font-size: var(--fs-base);
+    text-align: right;
+  }
+  .po-track__actions {
+    grid-column: 4;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+}
+
+/* The vendor estimates waiting to become a PO, opened under the start buttons. */
+.po-from-est__intro {
+  margin: var(--space-4) 0;
+  max-width: 70ch;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+.po-from-est__row {
+  display: grid;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  justify-items: start;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--c-line);
+}
+.po-from-est__row:last-child {
+  padding-bottom: 0;
+}
+.po-from-est__what {
+  display: grid;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+.po-from-est__row > .btn {
+  justify-self: stretch;
+}
+@media (min-width: 640px) {
+  .po-from-est__row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}
+
+/* ── The PO builder and the subcontract builder ───────────────────────────────
+   One layout for both. A line-item grid does not fit the 920px reading well with a readable
+   description in it, so the page takes the wide well (the same 1240px PageShell's `wide`
+   gives) while a builder is what is showing. It is keyed on the builder being visible, not on
+   the page: the PO list and the other two tabs of that page keep the reading well. */
+.page__main:has(> .po-build),
+.page__main:has(> [role="tabpanel"]:not([hidden]) > .po-build) {
+  max-width: 1240px;
+}
+.po-build__intro {
+  max-width: 54rem;
+}
+.po-build .jha__section-title {
+  margin-bottom: var(--space-4);
+}
+/* A group of fields inside a step: "Ship to", "Delivery contact". */
+.po-build__sub {
+  margin: 0 0 var(--space-3);
+  font-size: 1.1875rem;
+}
+.po-build__pair {
+  display: grid;
+  gap: var(--space-6) var(--space-8);
+}
+.po-build__pair,
+.po-build__group {
+  margin-top: var(--space-6);
+}
+.po-build__pair > .po-build__group {
+  margin-top: 0;
+  min-width: 0;
+}
+.po-build__group > :last-child {
+  margin-bottom: 0;
+}
+/* A sentence that explains the control or the figure above it. */
+.po-build__hint {
+  margin: 0 0 var(--space-4);
+  max-width: 80ch;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+.po-build__hint--bad {
+  font-weight: 600;
+  color: var(--c-danger);
+}
+.po-build .field + .po-build__hint,
+.po-fields + .po-build__hint {
+  margin-top: calc(-1 * var(--space-2));
+}
+.po-build__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+.po-build__actions > .btn {
+  flex: 1 1 auto;
+}
+@media (min-width: 640px) {
+  .po-build__actions {
+    justify-content: flex-end;
+  }
+  .po-build__actions > .btn {
+    flex: none;
+  }
+}
+@media (min-width: 900px) {
+  .po-build__pair,
+  .po-build__steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .po-build__steps {
+    display: grid;
+    column-gap: var(--gap);
+  }
+}
+
+/* Fields in columns. The gap is the only spacing, so a pair sits as close as a stack does. */
+.po-fields {
+  display: grid;
+  gap: var(--space-4);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+.po-fields .field {
+  margin: 0;
+  min-width: 0;
+}
+/* One long field and two short ones: job, number, phase; city, state, ZIP. */
+.po-fields--lead {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.po-fields--lead > :first-child {
+  grid-column: 1 / -1;
+}
+.po-fields--dates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .po-fields--2,
+  .po-fields--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .po-fields--3 > :nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+  .po-fields--lead {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .po-fields--lead > :first-child {
+    grid-column: auto;
+  }
+}
+@media (min-width: 900px) {
+  .po-fields--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .po-fields--3 > :nth-last-child(3) {
+    grid-column: auto;
+  }
+  .po-fields--lead {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+/* The box grows with what is typed in it, so a clause never opens with its last line sliced
+   in half. Browsers without field-sizing keep the `rows` height and the drag handle. */
+.po-build .field__textarea {
+  display: block; /* inline, it left a strip of descender space under itself */
+  field-sizing: content;
+  min-height: 5.5rem;
+  max-height: 36rem;
+}
+
+/* A setting with two or three values is a switch, not a row of filters. */
+.po-seg {
+  display: flex;
+  margin-bottom: var(--space-4);
+  border: 1.5px solid var(--c-control);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.po-seg__opt {
+  flex: 1 1 0;
+  min-height: 45px; /* 48px with the frame */
+  padding: 0 var(--space-2);
+  font: 600 var(--fs-base) / 1.2 var(--font-display);
+  color: var(--c-brand);
+  background: var(--c-card);
+  border: 0;
+  cursor: pointer;
+}
+.po-seg__opt + .po-seg__opt {
+  border-left: 1px solid var(--c-control);
+}
+.po-seg__opt:hover {
+  background: var(--c-raised);
+}
+.po-seg__opt:focus-visible {
+  outline-offset: -4px; /* the frame clips an outside ring */
+}
+.po-seg__opt--on,
+.po-seg__opt--on:hover {
+  color: var(--c-on-fill);
+  background: var(--c-fill);
+}
+.po-seg__opt--on:focus-visible {
+  outline-color: var(--c-on-fill);
+}
+@media (min-width: 640px) {
+  .po-seg {
+    width: fit-content;
+  }
+  .po-seg__opt {
+    flex: none;
+    padding: 0 var(--space-4);
+  }
+}
+
+/* The change-order question: two sentences to choose between, so each is a full-width row. */
+.po-choice {
+  padding: 0;
+  border: 0;
+}
+.po-choice__opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.po-choice__opt + .po-choice__opt {
+  margin-top: var(--space-2);
+}
+.po-choice__opt:has(:checked) {
+  border-color: var(--c-brand);
+  background: var(--c-sunken);
+}
+.po-choice > .po-build__hint {
+  margin: var(--space-2) 0 0;
+}
+
+/* ── Who the document is for: vendors on a PO, subcontractors on a subcontract ──
+   A bounded, scrollable list (the sets can grow). */
 .po-vendor-pick {
-  max-height: 340px;
+  max-height: 372px;
   overflow-y: auto;
   border: 1px solid var(--c-line);
   border-radius: var(--radius-sm);
+  background: var(--c-card);
+}
+/* The shadow at the foot of a list says there is more below. It lies over the rows (a heading
+   that sticks would hide one painted behind them) and the last row lies over it, so it goes
+   when the end is in sight. */
+.po-vendor-pick::after,
+.forms-mgr__items::after {
+  content: "";
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: 14px;
+  margin-top: -14px;
+  background: linear-gradient(to top, var(--c-edge), transparent);
+  pointer-events: none;
+}
+.po-vendor-pick > :last-child .po-vendor-pick__row:last-child,
+.po-vendor-pick > .po-vendor-pick__row:last-child,
+.forms-mgr__items > li:last-child {
+  position: relative;
+  z-index: 1;
+}
+.po-vendor-pick__row:not(.po-vendor-pick__row--selected):not(:hover),
+.forms-mgr__items > li:last-child {
+  background: var(--c-card);
+}
+.po-vendor-pick__filters {
+  display: grid;
+  gap: var(--space-4) var(--space-8);
+  margin-bottom: var(--space-4);
+}
+.po-vendor-pick__group {
+  min-width: 0;
+}
+.po-vendor-pick__filters .dash-card__label {
+  margin: 0 0 var(--space-2);
+}
+.po-vendor-pick__filters .mats-cat-filter {
+  margin: 0;
+}
+/* Seventeen chips would fill a phone screen before the first vendor, so there each group is
+   one line that slides, running off the card edge to show that it does. */
+@media (max-width: 639px) {
+  .po-vendor-pick__filters .mats-cat-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: calc(-1 * var(--space-4));
+    padding: 4px var(--space-4); /* room for the focus ring, which the scroller would clip */
+    scrollbar-width: none;
+  }
+  .po-vendor-pick__filters .mats-cat-filter__chip {
+    flex: none;
+  }
+}
+.po-vendor-pick__head {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+  background: var(--c-sunken);
+  border-bottom: 1px solid var(--c-line);
+}
+.po-vendor-pick__row + .po-vendor-pick__row,
+.po-vendor-pick__row + div,
+div + div > .po-vendor-pick__head {
+  border-top: 1px solid var(--c-line);
+}
+.po-vendor-pick__row:hover {
+  background: var(--c-raised);
 }
 .po-vendor-pick__btn {
-  /* A full-row select target: unstyled button, row padding, chips inline. */
+  /* A full-row select target. Name, then what they supply, then the mark if chosen. */
   appearance: none;
   background: none;
   border: none;
@@ -2011,73 +4656,559 @@ h3,
   text-align: left;
   padding: 10px 12px;
   font: inherit;
+  color: var(--c-ink);
   cursor: pointer;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
+  gap: 6px var(--space-3);
+  min-height: 52px;
 }
-.po-vendor-pick__row--selected {
-  background: var(--c-surface-2);
-  box-shadow: inset 3px 0 0 var(--c-gold); /* gold-as-decoration on the selected row */
+.po-vendor-pick__btn:focus-visible {
+  outline-offset: -3px; /* the list clips an outside ring */
 }
-/* Line-item grid — numeric columns tighten; the table scrolls inside its card on phones. */
+.po-vendor-pick__tags {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+.po-vendor-pick__row--selected,
+.po-vendor-pick__row--selected:hover {
+  background: var(--c-ok-wash);
+  box-shadow: inset 4px 0 0 var(--c-gold); /* gold-as-decoration on the selected row */
+}
+@media (min-width: 900px) {
+  .po-vendor-pick__filters:has(> .po-vendor-pick__group + .po-vendor-pick__group) {
+    grid-template-columns: max-content minmax(0, 1fr); /* the four regions, then what they supply */
+  }
+  .po-vendor-pick__btn {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 80px;
+  }
+  .po-vendor-pick__tags {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .po-vendor-pick__btn > .dash-pill {
+    justify-self: end;
+  }
+}
+
+/* ── The line-item grid (PO lines, and a subcontract's schedule of values) ─────
+   The heart of both builders. Every short column has a set width and the description takes
+   all the rest. Cells line up at the foot, so where the catalog list sits above the
+   description, the row still reads along one line of boxes. */
 .po-lines {
-  display: block;
-  overflow-x: auto;
+  table-layout: fixed;
 }
-.po-lines input.field__input {
-  min-width: 64px;
+.po-lines th,
+.po-lines td {
+  padding: var(--space-2) var(--space-1);
+  vertical-align: bottom;
 }
-/* Totals panel — right-rail alignment of the money rows. */
+.po-lines th:not(.po-lines__no, .po-lines__ext) {
+  padding-inline: 17px; /* over the words in the box, not over its edge */
+}
+.po-lines__no { width: 34px; }
+.po-lines__part { width: 140px; }
+.po-lines__num { width: 96px; }
+.po-lines__unit { width: 80px; }
+.po-lines__cost { width: 116px; }
+.po-lines__ext { width: 128px; }
+.po-lines__x { width: 60px; }
+/* Figures sit under figures, and under the word that names them. */
+.po-lines :is(.po-lines__num, .po-lines__cost, .po-lines__ext),
+.po-lines :is(.po-lines__num, .po-lines__cost) .field__input {
+  text-align: right;
+}
+.po-lines .field__input {
+  font-variant-numeric: tabular-nums;
+}
+.po-lines td.po-lines__no,
+.po-lines td.po-lines__ext {
+  line-height: var(--tap); /* a bare figure centres on the box beside it */
+}
+.po-lines td.po-lines__no {
+  color: var(--c-muted);
+}
+.po-lines td.po-lines__x {
+  text-align: right;
+}
+.po-lines__x .btn {
+  width: var(--tap);
+  padding: 0;
+}
+/* The catalog list is a shortcut that fills in the boxes beside it, once per line. Boxed like
+   them it was the loudest thing in the grid, so it is a quiet line over the description,
+   which keeps the full width of the column. */
+.po-lines__pick {
+  display: grid;
+  justify-items: start;
+}
+.po-lines__pick > select {
+  field-sizing: content; /* else it is as wide as its longest part, with the arrow far off */
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  color: var(--c-brand);
+  background-color: transparent;
+  border-color: transparent;
+}
+.po-lines__pick > select:hover {
+  background-color: var(--c-raised);
+}
+.po-lines__add {
+  margin-top: var(--space-4);
+}
+/* Below a laptop there is no room for eight columns, and a price that has scrolled away from
+   its description cannot be checked. Each line becomes a labelled block instead. */
+@media (max-width: 1099px) {
+  .po-lines,
+  .po-lines tbody {
+    display: block;
+  }
+  .po-lines thead {
+    display: none;
+  }
+  .po-lines tr {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-2);
+    align-items: end;
+    padding: var(--space-3) 0 var(--space-4);
+    border-bottom: 1px solid var(--c-line);
+  }
+  .po-lines tr:first-child {
+    padding-top: 0;
+  }
+  .po-lines td {
+    grid-column: span 12;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .po-lines td[data-cell]::before {
+    content: attr(data-cell);
+    display: block;
+    margin-bottom: var(--space-1);
+    font: 600 var(--fs-xs) / 1.4 var(--font-display);
+    color: var(--c-muted);
+    text-align: left;
+  }
+  .po-lines .field__input {
+    font-size: var(--fs-base);
+  }
+  .po-lines td.po-lines__no {
+    grid-area: 1 / 1 / auto / span 9;
+    font: 600 var(--fs-base) / var(--tap) var(--font-display);
+    color: var(--c-heading);
+  }
+  .po-lines td.po-lines__no::before {
+    content: "Line ";
+  }
+  .po-lines td.po-lines__x {
+    grid-area: 1 / 10 / auto / span 3;
+  }
+  /* The catalog list goes up on the line's own heading, beside the remove button. */
+  .po-lines tr {
+    position: relative;
+  }
+  .po-lines__pick > select {
+    position: absolute;
+    top: var(--space-3);
+    right: calc(var(--tap) + var(--space-2));
+    max-width: calc(100% - 116px); /* clear of "Line 10" */
+    min-height: var(--tap);
+    padding-left: var(--space-1);
+    font-size: 1rem; /* 16px: any smaller and an iPhone zooms the page on focus */
+  }
+  .po-lines tr:first-child .po-lines__pick > select {
+    top: 0;
+  }
+  .po-lines td.po-lines__num {
+    grid-column: span 4;
+  }
+  .po-lines td.po-lines__unit {
+    grid-column: span 3;
+  }
+  .po-lines td.po-lines__cost {
+    grid-column: span 5;
+  }
+  .po-lines--watt td.po-lines__num {
+    grid-column: span 6;
+  }
+  .po-lines td.po-lines__ext {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 1.1875rem;
+    line-height: 1.4;
+  }
+  /* A lump-sum line has one amount, so its extended figure fits on the same row. */
+  .po-lines td.po-lines__desc + td.po-lines__cost + td.po-lines__ext {
+    grid-column: 6 / -1;
+    display: block;
+    line-height: var(--tap);
+  }
+  .po-lines td.po-lines__desc + td.po-lines__cost + td.po-lines__ext::before {
+    text-align: right;
+  }
+}
+@media (min-width: 640px) and (max-width: 1099px) {
+  .po-lines td.po-lines__part {
+    grid-column: span 3;
+  }
+  .po-lines td.po-lines__part + td.po-lines__desc {
+    grid-column: span 9;
+  }
+  .po-lines td.po-lines__num,
+  .po-lines td.po-lines__unit {
+    grid-column: span 2;
+  }
+  .po-lines td.po-lines__cost {
+    grid-column: span 3;
+  }
+  .po-lines td.po-lines__ext {
+    display: block;
+    grid-column: 9 / -1;
+    line-height: var(--tap);
+  }
+  .po-lines td.po-lines__ext::before {
+    text-align: right;
+  }
+}
+
+/* ── The money ────────────────────────────────────────────────────────────────
+   What you set on the left, what it comes to on the right. The last figure is the one that
+   gets signed, so it is the biggest thing in the step. */
+.po-totals__split {
+  display: grid;
+  gap: var(--space-4) var(--space-12);
+  align-items: start;
+}
+.po-totals__split .po-fields {
+  margin-bottom: 0;
+}
+.po-totals__split .po-seg {
+  margin: var(--space-4) 0 0;
+}
 .po-totals {
-  margin-top: var(--space-3);
-  border-top: 1px solid var(--c-line);
-  padding-top: var(--space-3);
-  max-width: 420px;
+  padding: var(--space-4);
+  background: var(--c-sunken);
+  border-radius: var(--radius-sm);
 }
 .po-totals .dash-card__row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-1) 0;
+}
+.po-totals .dash-card__label {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.po-totals .dash-table__name {
+  font-size: var(--fs-base);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.po-totals .po-totals__grand {
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 2px solid var(--c-control);
+}
+.po-totals__grand .dash-card__label {
+  font-size: 1.1875rem;
+  color: var(--c-heading);
+}
+.po-totals__grand .dash-table__name {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--c-heading);
+}
+.po-totals .po-build__hint {
+  margin: var(--space-3) 0 0;
+}
+.po-totals > .po-build__hint:first-child {
+  margin-top: 0;
+}
+/* Whether a subcontract's schedule of values adds up to its price. */
+.po-totals__gate {
+  display: block;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-brand);
+  background: var(--c-ok-wash);
+  border: 1px solid var(--c-ok-line);
+  border-radius: var(--radius-sm);
+}
+.po-totals__gate--off {
+  color: var(--c-danger);
+  background: var(--c-danger-wash);
+  border-color: var(--c-danger-line);
+}
+@media (min-width: 900px) {
+  .po-totals__split {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
 }
 
-/* ── PO Configuration (read-only admin view) — a few hooks; everything else reuses the dash system ── */
-.po-config__intro {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-  max-width: 60ch;
+/* ── PO attachments ───────────────────────────────────────────────────────── */
+.po-attach {
+  margin-bottom: var(--space-4);
 }
-.po-config__block + .po-config__block {
-  margin-top: var(--space-3);
+.po-attach td {
+  vertical-align: middle;
+}
+.po-attach th:first-child,
+.po-attach td:first-child {
+  padding-left: 0;
+}
+.po-attach__file {
+  overflow-wrap: anywhere;
+}
+.po-attach .po-attach__size {
+  width: 88px;
+  text-align: right;
+}
+.po-attach__status {
+  width: 160px;
+}
+.po-attach .po-attach__x {
+  width: var(--tap);
+  padding-right: 0;
+  text-align: right;
+}
+.po-attach__x .btn {
+  width: var(--tap);
+  padding: 0;
+}
+@media (max-width: 639px) {
+  .po-attach,
+  .po-attach tbody {
+    display: block;
+  }
+  .po-attach thead {
+    display: none;
+  }
+  .po-attach tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--c-line);
+  }
+  .po-attach tr:last-child {
+    border-bottom: 0;
+  }
+  .po-attach td {
+    padding: 0;
+    border: 0;
+  }
+  .po-attach .po-attach__file {
+    grid-column: 1 / 3;
+  }
+  .po-attach .po-attach__size,
+  .po-attach .po-attach__status {
+    grid-row: 2;
+    width: auto;
+  }
+  .po-attach .po-attach__x {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* ── Review ───────────────────────────────────────────────────────────────────
+   The facts, laid out to be checked at a glance; under a rule, the blanks still to fill. */
+.po-review {
+  display: grid;
+  gap: var(--space-4); /* the same columns as the .po-fields under it */
+}
+.po-review .dash-card__row {
+  min-width: 0;
+  margin: 0;
+  padding-right: var(--space-4);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+/* Scope and terms are typed with line breaks, so they are read back with them. */
+.po-review .po-review__text {
+  grid-column: 1 / -1;
+  max-width: 80ch;
+  white-space: pre-line;
+}
+.po-review .po-review__sum {
+  font-weight: 400;
+}
+.po-review__total {
+  font-size: 1.1875rem;
+  white-space: nowrap;
+}
+.po-review .po-review__off {
+  color: var(--c-danger);
+}
+.po-review__sign {
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--c-line);
+}
+@media (min-width: 640px) {
+  .po-review {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) {
+  .po-review {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ── PO/SC Configuration ── what prints on every order, then the forms that change it ── */
+.po-config__intro {
+  margin: 0 0 var(--gap);
+}
+/* Who we are beside where it goes. */
+.po-config__pair {
+  display: grid;
+  gap: var(--gap) var(--space-6);
 }
 .po-config__entity {
   font-weight: 600;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 .po-config__line {
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-/* Tax card — the rate reads as the headline number, state chips beneath. */
+/* The tax table: state on the left, rate on the right, one rule per state. */
+.po-config__taxes {
+  display: grid;
+  gap: 0 var(--space-8);
+  grid-template-columns: minmax(0, 1fr);
+}
+.po-config__tax {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.po-config__tax-code {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--c-muted);
+}
 .po-config__tax-rate {
-  font-weight: 700;
-  font-size: 1.35rem;
+  grid-column: 3;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.po-config__terms-head {
+/* A state with a name and no rate: an order shipped there has no tax to work from. */
+.po-config__tax-rate--none {
+  min-width: 48px;
+  text-align: center;
+  color: var(--c-danger);
+  background: var(--c-danger-wash);
+  border-radius: var(--radius-sm);
+}
+.po-config__contact {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}
+.po-config__contact-name {
+  font-weight: 600;
+}
+.po-config__contact-phone {
+  font-variant-numeric: tabular-nums;
+}
+.po-config__contacts > :last-child,
+.po-config__entries > :last-child {
+  border-bottom: 0;
+}
+/* A terms profile or an exhibit template: what it is and its version, then what is in it. */
+.po-config__entry {
+  display: grid;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--gap) 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.po-config__entries > :first-child {
+  padding-top: var(--space-2);
+}
+.po-config__entry-title {
+  display: block;
   margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
 }
-.po-config__terms-desc {
-  margin: var(--space-2) 0;
+.po-config__entry .dash-chips {
+  align-items: center;
+}
+/* Ids and tokens the system reads letter for letter. */
+.po-config__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.dash-chip.po-config__code {
+  font-size: var(--fs-xs);
+}
+.po-config__entry p {
+  margin: 0 0 var(--space-2);
   line-height: 1.5;
 }
-/* ── PO Configuration EDITOR (slice 3) — a few edit-form hooks on top of the read view ── */
-/* Terms legal-review gate callout — a gold-bordered note above the clause-text field. */
+.po-config__entry p:last-child {
+  margin-bottom: 0;
+}
+@media (min-width: 640px) {
+  .po-config__pair,
+  .po-config__taxes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .po-config__contact {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 6fr);
+    gap: var(--space-4);
+  }
+  .po-config__entry {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+/* Several edits per section. On a phone they stack at one width, not three. */
+@media (max-width: 639px) {
+  .po-config__actions {
+    display: grid;
+  }
+}
+
+/* ── the forms ── */
+.po-config__editor {
+  margin-top: var(--space-6);
+  padding: var(--gap);
+}
+.po-config__editor > p {
+  margin: 0;
+}
+.po-config__editor .jha__actions {
+  margin-top: var(--space-2);
+}
+@media (min-width: 640px) {
+  .po-config__editor {
+    padding: var(--space-6);
+  }
+}
+/* Terms legal-review gate callout — a gold-ruled note above the clause text. */
 .po-config__legal-note {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border-left: 3px solid var(--c-gold);
-  background: #fff8e1;
-  border-radius: 4px;
+  background: var(--c-note-wash);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: var(--fs-sm);
   line-height: 1.5;
 }
@@ -2085,22 +5216,100 @@ h3,
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9em;
 }
-/* One editable tax row: state | name | rate% | remove — wraps on a narrow viewport. */
+/* One editable row (tax: state, name, rate; contact: name, phone, email) and its remove. Where
+   a row fits on one line the rows read as a table, so only the first shows its labels; the
+   rest keep theirs for a screen reader. Where it does not, each row is its own ruled block. */
 .po-config__tax-edit-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: flex-end;
-  margin-bottom: var(--space-2);
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: end;
+  padding-bottom: var(--gap);
+  border-bottom: 1px solid var(--c-line);
 }
-.po-config__tax-edit-row .field {
-  margin: 0;
+.po-config__tax-edit-row .btn {
+  justify-self: end;
 }
-.po-config__tax-edit-row .field--state {
-  max-width: 6rem;
+.po-config__tax-edit-row--contact {
+  grid-template-columns: minmax(0, 1fr);
 }
-.po-config__tax-edit-row .field--rate {
-  max-width: 8rem;
+@media (min-width: 640px) {
+  .po-config__tax-edit-row {
+    grid-template-columns: 88px minmax(0, 1fr) 112px auto;
+  }
+  .po-config__tax-edit-row--contact {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .po-config__tax-edit-row:not(.po-config__tax-edit-row--contact) {
+    padding: 0;
+    border: 0;
+  }
+  .po-config__tax-edit-row:not(.po-config__tax-edit-row--contact) + .po-config__tax-edit-row {
+    margin-top: calc(-1 * var(--space-2));
+  }
+  .po-config__tax-edit-row:not(.po-config__tax-edit-row--contact) + .po-config__tax-edit-row .field__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 900px) {
+  .po-config__tax-edit-row--contact {
+    grid-template-columns: minmax(0, 4fr) 144px minmax(0, 6fr) auto;
+    padding: 0;
+    border: 0;
+  }
+  .po-config__tax-edit-row--contact + .po-config__tax-edit-row {
+    margin-top: calc(-1 * var(--space-2));
+  }
+  .po-config__tax-edit-row--contact + .po-config__tax-edit-row .field__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.po-config__tax-edit-row .field--rate input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── the change log ── the publish monitor's rows, sized as one section among these. */
+.po-config__monitor .page__heading {
+  font-size: var(--fs-lg);
+}
+@media (max-width: 639px) {
+  .po-config__monitor .form-editor__req-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "op status clear"
+      "target target clear"
+      "time time clear";
+    gap: 2px var(--space-2);
+  }
+  .po-config__monitor .form-editor__req-op { grid-area: op; }
+  .po-config__monitor .form-editor__req-target { grid-area: target; font-size: var(--fs-xs); }
+  .po-config__monitor .form-editor__req-status { grid-area: status; justify-self: start; }
+  .po-config__monitor .form-editor__req-time { grid-area: time; margin: 0; }
+  .po-config__monitor .form-editor__req-clear { grid-area: clear; }
+  .po-config__monitor .form-editor__stepper {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+  .po-config__monitor .form-editor__step {
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--fs-xs);
+  }
 }
 
 /* ── Modal (ConfirmTypedModal, Track 6) ───────────────────────────────────────────────────────
@@ -2110,34 +5319,67 @@ h3,
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--c-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
-  z-index: 100;
+  padding: var(--space-4);
+  z-index: var(--z-modal);
+}
+/* The page stays where it was while the question is open. */
+html:has(.modal-backdrop) {
+  overflow: hidden;
 }
 .modal {
-  background: var(--c-white);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
   max-width: 34rem;
   width: 100%;
-  /* A long "what moves" list must scroll INSIDE the dialog rather than pushing the confirm
-     controls off-screen on a laptop. */
+  /* A long "what moves" list scrolls by itself, between the title and the confirm controls, so
+     neither is ever pushed off the screen. When there is no room even for that (a phone on its
+     side) the whole dialog scrolls. */
   max-height: 85vh;
   overflow-y: auto;
-  padding: 1.25rem;
+  padding: var(--space-6);
 }
-.modal__title { margin: 0 0 0.75rem; font-size: 1.1rem; }
-.modal__body { font-size: 0.92rem; line-height: 1.5; }
-.modal__body p { margin: 0 0 0.6rem; }
-.modal__list { margin: 0.3rem 0 0.7rem 1.1rem; padding: 0; }
-.modal__list li { margin: 0.15rem 0; }
-.modal__field { display: block; margin: 0.9rem 0 0.4rem; }
-.modal__field input { width: 100%; margin-top: 0.3rem; }
+.modal__title { flex: none; margin: 0 0 var(--space-3); font-size: var(--fs-lg); color: var(--c-heading); overflow-wrap: anywhere; }
+.modal__body { flex: 0 1 auto; min-height: 8rem; overflow-y: auto; font-size: var(--fs-sm); line-height: 1.5; }
+.modal__body p { margin: 0 0 var(--space-3); }
+.modal__list { margin: var(--space-1) 0 var(--space-3); padding-left: var(--space-6); }
+.modal__list li { margin: var(--space-1) 0; }
+.modal > form { flex: none; padding-top: var(--space-4); border-top: 1px solid var(--c-line); }
+.modal__field { display: block; margin: 0; }
+.modal__field input {
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: 6px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-family: var(--font);
+  font-weight: 400;
+  font-size: var(--fs-base);
+  color: var(--c-ink);
+  background: var(--c-field);
+  border: 1.5px solid var(--c-control);
+  border-radius: var(--radius-sm);
+}
+/* The phrase to type back, exactly as it has to be typed. */
+.modal__field code {
+  padding: 2px 6px;
+  font-size: var(--fs-sm);
+  color: var(--c-ink);
+  background: var(--c-raised);
+  border-radius: 4px;
+}
 .modal__actions { justify-content: flex-end; }
+@media (max-width: 480px) {
+  .modal { padding: var(--space-4); max-height: calc(100dvh - 2 * var(--space-4)); }
+  .modal__actions > * { flex: 1 1 auto; }
+}
 
 /* ══ Select controls (2026-08 kit pass) — the 44px floor that actually binds ══
    Safari/WebKit ignores height/min-height on `appearance:auto` menulist selects, so the
@@ -2155,29 +5397,29 @@ h3,
       screens). Heights stay harmonized WITHIN each row family.
 
    2. The chevron rule is deliberately (0,3,1): the family rules set the `background`
-      SHORTHAND (background: var(--c-white)), which expands to background-image:none —
+      SHORTHAND (background: var(--c-field)), which expands to background-image:none —
       at anything lower the chevron would be silently erased by cascade. `:not(.btn)`
       exempts the one select dressed as a button (AccountsPage role changer), which
       keeps its native arrow and .btn skin; the :not([multiple]):not([size]) guards are
       free insurance (no such select exists today — appearance:none would break them).
 
-   Chevron ink is BRG (#013d2b — 12.33:1 on white, tokens.css ledger); a data: URI can't
-   resolve var(), so the hex is hardcoded here and tracks --c-brg by convention. */
+   The chevron itself is a token, --img-chevron, with one drawing per theme: a data: URI
+   cannot read a custom property, so its ink has to be baked in where the theme is chosen. */
 select {
   min-height: 44px;
   padding: 8px 12px;
-  border: 1.5px solid var(--c-line);
+  border: 1.5px solid var(--c-control);
   border-radius: var(--radius-sm);
-  background-color: var(--c-white);
-  color: var(--c-black);
+  background-color: var(--c-field);
+  color: var(--c-ink);
   font: inherit;
 }
 
-select:not([multiple]):not([size]):not(.btn) {
+select:not([multiple]):not([size]) {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 36px;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23013d2b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(--img-chevron);
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
@@ -2187,5 +5429,21 @@ select:not([multiple]):not([size]):not(.btn) {
 select:focus-visible {
   outline: 3px solid var(--c-focus);
   outline-offset: 1px;
-  border-color: var(--c-brg);
+  border-color: var(--c-brand);
+}
+
+/* ── Small corrections that belong to no one page ── */
+.login__error { border: 1px solid var(--c-danger-line); }
+.dash-section:has(> .job-time) { overflow-x: auto; } /* with enlarged text the table outgrows a laptop */
+.dash-section > .muted { overflow-wrap: anywhere; } /* an e-mail address has nowhere else to break */
+.estimate-check__work > * { min-width: 0; }
+.fr__cell > .field__input:not(:focus) { text-overflow: ellipsis; } /* "(EQ-01" is another machine */
+/* In the daily report every panel's title is the same green, however the form was built. */
+.fr:has(> .fr__guidance--rail) > .fr__section .fr__group:first-child > .fr__group-title { color: var(--c-brand); }
+form.dash-row.mytasks__form > :is(input, select) { min-height: var(--tap); }
+.jha__section-title > :is(.dash-pill, .forms-mgr__count) { vertical-align: 2px; line-height: 1.35; }
+@media (max-width: 639px) {
+  .equip-head { display: flex; flex-wrap: wrap; row-gap: var(--space-2); }
+  .equip-head .page__heading { flex: 1 1 auto; }
+  .equip-head .dash__intro { order: 1; flex: 1 0 100%; margin-top: 0; }
 }

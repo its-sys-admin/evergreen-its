@@ -95,7 +95,7 @@ export function TaskRow({
         ) : null}
         <span className="sched-task__name">{t.name}</span>
         {t.is_contract_milestone ? (
-          <span className="dash-pill dash-pill--warn">Contract milestone</span>
+          <span className="dash-pill">Contract milestone</span>
         ) : t.is_milestone ? (
           <span className="dash-pill">Milestone</span>
         ) : null}
@@ -104,7 +104,7 @@ export function TaskRow({
         {/* Slip is measured against the baseline anchor stamped at the task's first commit —
             the one field that records that a revision moved this date. Never shown before. */}
         {slip !== null ? (
-          <span className="dash-pill">
+          <span className={slip > 0 ? "dash-pill dash-pill--warn" : "dash-pill"}>
             {slip > 0 ? `Slipped ${slip}d` : `Pulled in ${Math.abs(slip)}d`}
           </span>
         ) : null}
@@ -149,40 +149,44 @@ export function TaskRow({
 
           {!t.is_milestone ? (
             <>
-              {PERCENT_CHIPS.map((p) => (
+              <div className="sched-mark__chips">
+                {PERCENT_CHIPS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    className="sched-mark__chip"
+                    aria-label={`Mark ${t.name} ${p}%`}
+                    aria-pressed={t.percent_done === p}
+                    disabled={markBusy !== null || t.percent_done === p}
+                    onClick={() => void markPercent(t, p)}
+                  >
+                    {p}%
+                  </button>
+                ))}
+              </div>
+              <div className="sched-mark__pair">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  inputMode="numeric"
+                  className="sched-mark__exact"
+                  aria-label={`Exact percent for ${t.name}`}
+                  placeholder="%"
+                  value={exactPct[t.id] ?? ""}
+                  disabled={markBusy !== null}
+                  onChange={(e) => setExactPct((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                />
                 <button
-                  key={p}
                   type="button"
-                  className="sched-mark__chip"
-                  aria-label={`Mark ${t.name} ${p}%`}
-                  aria-pressed={t.percent_done === p}
-                  disabled={markBusy !== null || t.percent_done === p}
-                  onClick={() => void markPercent(t, p)}
+                  className="btn btn--secondary"
+                  aria-label={`Set exact percent for ${t.name}`}
+                  disabled={markBusy !== null || !(exactPct[t.id] ?? "").trim().length}
+                  onClick={() => markExact(t)}
                 >
-                  {p}%
+                  Set
                 </button>
-              ))}
-              <input
-                type="number"
-                min={0}
-                max={100}
-                inputMode="numeric"
-                className="sched-mark__exact"
-                aria-label={`Exact percent for ${t.name}`}
-                placeholder="%"
-                value={exactPct[t.id] ?? ""}
-                disabled={markBusy !== null}
-                onChange={(e) => setExactPct((prev) => ({ ...prev, [t.id]: e.target.value }))}
-              />
-              <button
-                type="button"
-                className="btn btn--secondary"
-                aria-label={`Set exact percent for ${t.name}`}
-                disabled={markBusy !== null || !(exactPct[t.id] ?? "").trim().length}
-                onClick={() => markExact(t)}
-              >
-                Set
-              </button>
+              </div>
             </>
           ) : null}
 
@@ -201,25 +205,27 @@ export function TaskRow({
 
           {t.is_delivery ? (
             <>
-              <input
-                type="date"
-                className="sched-mark__date"
-                aria-label={`Delivered date for ${t.name}`}
-                value={deliveredDraft[t.id] ?? t.delivered_date ?? today}
-                disabled={markBusy !== null}
-                onChange={(e) =>
-                  setDeliveredDraft((prev) => ({ ...prev, [t.id]: e.target.value }))
-                }
-              />
-              <button
-                type="button"
-                className="btn btn--secondary"
-                aria-label={`Mark ${t.name} delivered`}
-                disabled={markBusy !== null}
-                onClick={() => void markDelivered(t)}
-              >
-                {t.delivered_date ? "Update date" : "Delivered"}
-              </button>
+              <div className="sched-mark__pair">
+                <input
+                  type="date"
+                  className="sched-mark__date"
+                  aria-label={`Delivered date for ${t.name}`}
+                  value={deliveredDraft[t.id] ?? t.delivered_date ?? today}
+                  disabled={markBusy !== null}
+                  onChange={(e) =>
+                    setDeliveredDraft((prev) => ({ ...prev, [t.id]: e.target.value }))
+                  }
+                />
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  aria-label={`Mark ${t.name} delivered`}
+                  disabled={markBusy !== null}
+                  onClick={() => void markDelivered(t)}
+                >
+                  {t.delivered_date ? "Update date" : "Delivered"}
+                </button>
+              </div>
               {/* Marking this task delivered records that the SCHEDULE line is done. It does
                   not record WHAT arrived — that is a receipt against the material ledger, on
                   the materials page, and the two are separate acts with separate records.
@@ -233,7 +239,7 @@ export function TaskRow({
             </>
           ) : null}
 
-          {provenance ? <span className="sched-mark__label">{provenance}</span> : null}
+          {provenance ? <span className="sched-mark__note">{provenance}</span> : null}
         </div>
       ) : null}
 

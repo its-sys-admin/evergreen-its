@@ -153,10 +153,10 @@ function CcEditor({
   const suggestions = (contacts ?? []).filter((c) => c.email && c.email.trim());
   const listId = suggestions.length > 0 ? `${label.replace(/\s+/g, "-").toLowerCase()}-options` : undefined;
   return (
-    <div className="dash-row" role="group" aria-label={label}>
-      <span className="dash-card__label">{label} (≤{MAX_CC}):</span>{" "}
+    <div className="dash-row job-form__cc" role="group" aria-label={label}>
+      <span className="dash-card__label job-form__cc-label">{label} (≤{MAX_CC}):</span>{" "}
       {ccs.map((cc, i) => (
-        <span key={i}>
+        <span key={i} className="job-form__cc-item">
           <input
             aria-label={`${label} ${i + 1}`}
             value={cc}
@@ -173,7 +173,7 @@ function CcEditor({
       ))}
       <button
         type="button"
-        className="btn btn--secondary"
+        className="btn btn--secondary btn--sm job-form__cc-add"
         aria-label={`Add ${label}`}
         disabled={ccs.length >= MAX_CC}
         onClick={() => onChange([...ccs, ""])}
@@ -215,78 +215,97 @@ function RoutingFields({
     <>
       {showName && (
         <>
-          <div className="dash-row">
-            <input
-              aria-label="Project name"
-              value={routing.project_name}
-              onChange={(e) => set({ project_name: e.target.value })}
-              placeholder="Project name"
-              maxLength={256}
-            />
+          <div className="dash-row job-form__row">
+            <label className="dash-card__label">Project name{" "}
+              <input
+                aria-label="Project name"
+                value={routing.project_name}
+                onChange={(e) => set({ project_name: e.target.value })}
+                placeholder="Project name"
+                className="job-echo"
+                maxLength={256}
+              />
+            </label>
           </div>
-          <p className="muted">
+          <p className="muted job-form__hint">
             Renaming a job changes which per-job folder future filings open (folders are keyed
             by name) — existing folders keep the old name.
           </p>
         </>
       )}
-      <div className="dash-row">
-        <input
-          aria-label="Evergreen job number"
-          value={routing.job_no}
-          onChange={(e) => set({ job_no: e.target.value })}
-          placeholder="Evergreen job # (YYYY.NNN or YYYY.NNN.S, e.g. 2026.384.1)"
-          maxLength={JOB_NUMBER_MAX_LENGTH}
-        />
+      <div className="dash-row job-form__row">
+        <label className="dash-card__label">Evergreen job number{" "}
+          <input
+            aria-label="Evergreen job number"
+            value={routing.job_no}
+            onChange={(e) => set({ job_no: e.target.value })}
+            placeholder="Evergreen job # (YYYY.NNN or YYYY.NNN.S, e.g. 2026.384.1)"
+            maxLength={JOB_NUMBER_MAX_LENGTH}
+          />
+        </label>
       </div>
       {/* 0057 — structured address: street stays in `address`; city/state/zip are their own
           columns so the PO/RFQ ship-to autofill stops dumping everything into one line. */}
-      <div className="dash-row">
-        <input
-          aria-label="Job street address"
-          value={routing.address}
-          onChange={(e) => set({ address: e.target.value })}
-          placeholder="Street address (optional)"
-          maxLength={512}
-        />
+      <div className="dash-row job-form__row">
+        <label className="dash-card__label">Job street address{" "}
+          <input
+            aria-label="Job street address"
+            value={routing.address}
+            onChange={(e) => set({ address: e.target.value })}
+            placeholder="Street address (optional)"
+            maxLength={512}
+          />
+        </label>
       </div>
-      <div className="dash-row">
-        <input
-          aria-label="Job city"
-          value={routing.address_city}
-          onChange={(e) => set({ address_city: e.target.value })}
-          placeholder="City"
-          maxLength={256}
-        />{" "}
-        <input
-          aria-label="Job state"
-          value={routing.address_state}
-          onChange={(e) => set({ address_state: e.target.value.toUpperCase() })}
-          placeholder="State (2-letter)"
-          maxLength={2}
-        />{" "}
-        <input
-          aria-label="Job ZIP"
-          value={routing.address_zip}
-          onChange={(e) => set({ address_zip: e.target.value })}
-          placeholder="ZIP"
-          maxLength={16}
-        />
+      <div className="dash-row job-form__row job-form__row--place">
+        <label className="dash-card__label">Job city{" "}
+          <input
+            aria-label="Job city"
+            value={routing.address_city}
+            onChange={(e) => set({ address_city: e.target.value })}
+            placeholder="City"
+            maxLength={256}
+          />
+        </label>{" "}
+        <label className="dash-card__label">Job state{" "}
+          <input
+            aria-label="Job state"
+            value={routing.address_state}
+            onChange={(e) => set({ address_state: e.target.value.toUpperCase() })}
+            placeholder="State (2-letter)"
+            maxLength={2}
+          />
+        </label>{" "}
+        <label className="dash-card__label">Job ZIP{" "}
+          <input
+            aria-label="Job ZIP"
+            value={routing.address_zip}
+            onChange={(e) => set({ address_zip: e.target.value })}
+            placeholder="ZIP"
+            maxLength={16}
+          />
+        </label>
       </div>
-      <fieldset className="dash-section" aria-label="Stakeholder">
-        <legend className="dash-card__label">Stakeholder</legend>
-        <div className="dash-row">
-          <input value={routing.stakeholder_name} onChange={(e) => set({ stakeholder_name: e.target.value })} placeholder="Stakeholder name" maxLength={256} />{" "}
-          <input value={routing.stakeholder_email} onChange={(e) => set({ stakeholder_email: e.target.value })} placeholder="Stakeholder email" maxLength={320} />{" "}
-          <input value={routing.stakeholder_phone} onChange={(e) => set({ stakeholder_phone: e.target.value })} placeholder="Stakeholder phone" maxLength={40} />
+      <fieldset className="job-form__group" aria-label="Stakeholder">
+        <legend className="job-form__legend">Stakeholder</legend>
+        <div className="dash-row job-form__row job-form__row--contact">
+          <label className="dash-card__label">Stakeholder name{" "}
+            <input value={routing.stakeholder_name} onChange={(e) => set({ stakeholder_name: e.target.value })} placeholder="Stakeholder name" className="job-echo" maxLength={256} />
+          </label>{" "}
+          <label className="dash-card__label">Stakeholder email{" "}
+            <input value={routing.stakeholder_email} onChange={(e) => set({ stakeholder_email: e.target.value })} placeholder="Stakeholder email" className="job-echo" maxLength={320} />
+          </label>{" "}
+          <label className="dash-card__label">Stakeholder phone{" "}
+            <input value={routing.stakeholder_phone} onChange={(e) => set({ stakeholder_phone: e.target.value })} placeholder="Stakeholder phone" className="job-echo" maxLength={40} />
+          </label>
         </div>
       </fieldset>
-      <fieldset className="dash-section" aria-label="Safety Reports">
-        <legend className="dash-card__label">Safety Reports</legend>
-        <div className="dash-row">
+      <fieldset className="job-form__group" aria-label="Safety Reports">
+        <legend className="job-form__legend">Safety Reports</legend>
+        <div className="dash-row job-form__copy">
           <button
             type="button"
-            className="btn btn--secondary"
+            className="btn btn--secondary btn--sm"
             onClick={() =>
               set({
                 safety_contact_name: routing.stakeholder_name,
@@ -297,18 +316,22 @@ function RoutingFields({
             Same as stakeholder
           </button>
         </div>
-        <div className="dash-row">
-          <input value={routing.safety_contact_name} onChange={(e) => set({ safety_contact_name: e.target.value })} placeholder="Safety contact name" maxLength={256} />{" "}
-          <input value={routing.safety_contact_email} onChange={(e) => set({ safety_contact_email: e.target.value })} placeholder="Safety contact email" maxLength={320} />
+        <div className="dash-row job-form__row job-form__row--contact">
+          <label className="dash-card__label">Safety contact name{" "}
+            <input value={routing.safety_contact_name} onChange={(e) => set({ safety_contact_name: e.target.value })} placeholder="Safety contact name" className="job-echo" maxLength={256} />
+          </label>{" "}
+          <label className="dash-card__label">Safety contact email{" "}
+            <input value={routing.safety_contact_email} onChange={(e) => set({ safety_contact_email: e.target.value })} placeholder="Safety contact email" className="job-echo" maxLength={320} />
+          </label>
         </div>
         <CcEditor label="Safety CC" ccs={routing.safety_cc} onChange={(safety_cc) => set({ safety_cc })} contacts={safetyCcContacts} />
       </fieldset>
-      <fieldset className="dash-section" aria-label="Progress Reports">
-        <legend className="dash-card__label">Progress Reports</legend>
-        <div className="dash-row">
+      <fieldset className="job-form__group" aria-label="Progress Reports">
+        <legend className="job-form__legend">Progress Reports</legend>
+        <div className="dash-row job-form__copy">
           <button
             type="button"
-            className="btn btn--secondary"
+            className="btn btn--secondary btn--sm"
             onClick={() =>
               set({
                 progress_contact_name: routing.safety_contact_name,
@@ -320,9 +343,13 @@ function RoutingFields({
             Same as safety
           </button>
         </div>
-        <div className="dash-row">
-          <input value={routing.progress_contact_name} onChange={(e) => set({ progress_contact_name: e.target.value })} placeholder="Progress contact name" maxLength={256} />{" "}
-          <input value={routing.progress_contact_email} onChange={(e) => set({ progress_contact_email: e.target.value })} placeholder="Progress contact email" maxLength={320} />
+        <div className="dash-row job-form__row job-form__row--contact">
+          <label className="dash-card__label">Progress contact name{" "}
+            <input value={routing.progress_contact_name} onChange={(e) => set({ progress_contact_name: e.target.value })} placeholder="Progress contact name" className="job-echo" maxLength={256} />
+          </label>{" "}
+          <label className="dash-card__label">Progress contact email{" "}
+            <input value={routing.progress_contact_email} onChange={(e) => set({ progress_contact_email: e.target.value })} placeholder="Progress contact email" className="job-echo" maxLength={320} />
+          </label>
         </div>
         <CcEditor label="Progress CC" ccs={routing.progress_cc} onChange={(progress_cc) => set({ progress_cc })} />
       </fieldset>
@@ -1246,7 +1273,7 @@ export function FieldOpsJobTracker({
               pill COLOUR is a two-state open/closed signal and is unchanged. */}
           <span className={jobPillClass(job.status)}>{lifecycleLabel(job.lifecycle)}</span>
         </div>
-        <p className="dash-card__sub muted">{(job.client?.name ?? "No client")} · {job.job_id}</p>
+        <p className="dash-card__sub muted">{(job.client?.name ?? "No client")} · <span className="job-id">{job.job_id}</span></p>
 
         {/* HERO — what this job IS, before nineteen sections of controls. Counts, plus the
             MEASURED schedule state when one is committed: the old ban on a completion number
@@ -1255,9 +1282,9 @@ export function FieldOpsJobTracker({
             own tasks (ADR-0006), the same number page 3 of the weekly report prints. A job
             with no schedule shows NO figure (the honest state) — and still deliberately NOT
             .dash-progress (the detail view asserts that class is absent; sched-hero is the
-            schedule family). Open tasks and Late read DANGER because those are the numbers
-            that ask somebody to do something. */}
-        <div className="job-hero">
+            schedule family). Only Late reads DANGER: having open tasks is a job under way,
+            and two red figures side by side made neither one a warning. */}
+        <div className="card job-hero">
           <ul className="job-hero__stats">
             {job.schedule !== null && (
               <li className="job-hero__stat sched-hero__stat">
@@ -1276,11 +1303,7 @@ export function FieldOpsJobTracker({
               <span className="job-hero__label">On crew</span>
             </li>
             <li className="job-hero__stat">
-              <span
-                className={`job-hero__figure${openTasks > 0 ? " job-hero__figure--alert" : ""}`}
-              >
-                {openTasks}
-              </span>
+              <span className="job-hero__figure">{openTasks}</span>
               <span className="job-hero__label">Open tasks</span>
             </li>
             <li className="job-hero__stat">
@@ -1292,20 +1315,25 @@ export function FieldOpsJobTracker({
               <span className="job-hero__label">Hours logged</span>
             </li>
           </ul>
+          {job.schedule !== null && (
+            <span className="job-meter" aria-hidden="true">
+              <span className="job-meter__fill" style={{ width: `${job.schedule.percent}%` }} />
+            </span>
+          )}
           {job.schedule?.next_milestone && (
             <p className="dash-card__sub sched-hero__next">
-              Next milestone: {job.schedule.next_milestone.name} · {job.schedule.next_milestone.date}
+              Next milestone: {job.schedule.next_milestone.name} · <span className="job-id">{job.schedule.next_milestone.date}</span>
             </p>
           )}
         </div>
 
         {setupBanner === job.job_id && (
-          <section className="wpr-banner wpr-banner--ok" aria-label="Finish setting up job">
+          <section className="wpr-banner wpr-banner--ok job-banner" aria-label="Finish setting up job">
             <span>
               <strong>Finish setting up {job.job_id}</strong> — assign crew, equipment, tasks, and the
               expected materials below to get this job ready.{" "}
-              <button type="button" className="btn btn--secondary" onClick={() => setSetupBanner(null)}>Done</button>
             </span>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => setSetupBanner(null)}>Done</button>
           </section>
         )}
 
@@ -1341,13 +1369,16 @@ export function FieldOpsJobTracker({
               <h2 className="job-sec__title">Manage job</h2>
             </header>
             <form onSubmit={submitAddTask} className="dash-row" aria-label="Add a task">
-              <input
-                value={taskDesc}
-                onChange={(e) => setTaskDesc(e.target.value)}
-                placeholder="New task description"
-                maxLength={256}
-              />{" "}
-              <label className="dash-card__label">
+              <label className="dash-card__label job-addtask__what">New task description{" "}
+                <input
+                  value={taskDesc}
+                  onChange={(e) => setTaskDesc(e.target.value)}
+                  placeholder="New task description"
+                  className="job-echo"
+                  maxLength={256}
+                />
+              </label>{" "}
+              <label className="dash-card__label job-addtask__who">
                 Assign to:{" "}
                 <select value={taskPerson} onChange={(e) => setTaskPerson(e.target.value)} aria-label="Assign new task to">
                   <option value="">— unassigned —</option>
@@ -1377,7 +1408,7 @@ export function FieldOpsJobTracker({
             {/* Lifecycle + routing are job-lifecycle authority — admin-only (cap.jobtracker.manage).
                 A manager (cap.tasks.assign) gets the add-task control above but NOT these. */}
             {canManage && (
-              <>
+              <div className="job-manage__foot">
                 {/* "Archived" is NO LONGER an option here. Selecting it used to trigger a
                     four-sheet cross-workspace relocation on the next mirror cycle — unconfirmed,
                     un-retryable, and invisible afterwards because the pill re-derived from the
@@ -1410,11 +1441,11 @@ export function FieldOpsJobTracker({
                     <span className="dash-card__sub muted">Un-archive this job to change its state.</span>
                   )}
                 </form>
-                <div className="dash-row">
+                <div className={editContactsOpen ? "job-manage__edit" : "dash-row"}>
                   {editContactsOpen ? (
-                    <form onSubmit={submitEditContacts} aria-label="Edit routing and contacts">
+                    <form onSubmit={submitEditContacts} aria-label="Edit routing and contacts" className="job-form">
                       <RoutingFields routing={editRouting} onChange={setEditRouting} />
-                      <div className="dash-row">
+                      <div className="dash-row job-form__actions">
                         <button type="submit" disabled={actionBusy} className="btn btn--primary">Save routing</button>{" "}
                         <button type="button" onClick={() => setEditContactsOpen(false)} className="btn btn--secondary">Cancel</button>
                       </div>
@@ -1432,7 +1463,7 @@ export function FieldOpsJobTracker({
                     </button>
                   )}
                 </div>
-              </>
+              </div>
             )}
           </section>
         )}
@@ -1442,7 +1473,7 @@ export function FieldOpsJobTracker({
             <header className="job-sec__head">
               <h2 className="job-sec__title">Client</h2>
             </header>
-            <div>{job.client.name}</div>
+            <div className="job-client__name">{job.client.name}</div>
             <div className="muted">
               {[job.client.contact, job.client.phone, job.client.email].filter(Boolean).join(" · ") || "—"}
             </div>
@@ -1458,10 +1489,10 @@ export function FieldOpsJobTracker({
             )}
           </header>
           {job.crew.length ? (
-            <div className="dash-chips">
+            <div className="dash-chips job-roster">
               {job.crew.map((p) => (
                 <span className="dash-chip" key={p.id}>
-                  {p.name}{p.trade ? ` · ${p.trade}` : ""}
+                  <span>{p.name}{p.trade ? <><span className="job-sep"> · </span><span className="job-roster__what">{p.trade}</span></> : ""}</span>
                   {canAssignCrew && (
                     <>
                       {" "}
@@ -1486,7 +1517,7 @@ export function FieldOpsJobTracker({
             </div>
           )}
           {canAssignCrew && (
-            <form onSubmit={submitAssignCrew} className="dash-row" aria-label="Assign crew to job">
+            <form onSubmit={submitAssignCrew} className="dash-row job-pick" aria-label="Assign crew to job">
               <select
                 value={crewToAdd}
                 onChange={(ev) => setCrewToAdd(ev.target.value)}
@@ -1511,20 +1542,24 @@ export function FieldOpsJobTracker({
             <span className="job-sec__count">{openTasks} open · {job.tasks.length} shown</span>
           </header>
           {job.tasks.length ? (
-            <ul className="dash-tasklist">
+            <ul className={`dash-tasklist job-tasks${canAssignTasks ? " job-tasks--assign" : ""}`}>
               {job.tasks.map((t) => {
                 const rowBusy = taskBusyIds.has(t.id);
                 const assignLocked = taskAssignLocked(t);
                 return (
                   <li key={t.id}>
-                    <span className={taskPillClass(t.status)}>{statusLabel(t.status)}</span> {t.description}
-                    {/* (G2.6) deadline + the shared Overdue pill (not-done AND due < Pacific-today). */}
-                    <TaskDue dueDate={t.due_date} status={t.status} />
-                    {t.personnel_name && !canAssignTasks ? <span className="muted"> — {t.personnel_name}</span> : null}
+                    <span className={taskPillClass(t.status)}>{statusLabel(t.status)}</span>{" "}
+                    <span className="job-task__text">
+                      {t.description}
+                      {/* (G2.6) deadline + the shared Overdue pill (not-done AND due < Pacific-today). */}
+                      <TaskDue dueDate={t.due_date} status={t.status} />
+                      {t.personnel_name && !canAssignTasks ? <span className="muted"> — {t.personnel_name}</span> : null}
+                    </span>
                     {canTouchStatus(t) && (
                       <>
                         {" "}
                         <select
+                          className="job-task__status"
                           aria-label={`Set status for task ${t.id}`}
                           value={t.status}
                           disabled={rowBusy}
@@ -1540,6 +1575,7 @@ export function FieldOpsJobTracker({
                       <>
                         {" "}
                         <select
+                          className="job-task__who"
                           aria-label={`Assign task ${t.id}`}
                           value={t.personnel_id != null ? String(t.personnel_id) : ""}
                           disabled={actionBusy || rowBusy || assignLocked}
@@ -1566,7 +1602,7 @@ export function FieldOpsJobTracker({
                         </select>
                       </>
                     )}
-                    {taskRowMsgs[t.id] ? <> <InlineRowMsg msg={taskRowMsgs[t.id]} /></> : null}
+                    {taskRowMsgs[t.id] ? <> <span className="job-task__msg"><InlineRowMsg msg={taskRowMsgs[t.id]} /></span></> : null}
                   </li>
                 );
               })}
@@ -1604,28 +1640,33 @@ export function FieldOpsJobTracker({
                   <SectionError message={myCrewError} onRetry={loadMyCrew} what="loading your crew" />
                 )}
                 {amendTarget && (
-                  <div className="wpr-banner wpr-banner--ok" role="status">
-                    Correcting the {fmtHours(amendTarget.hours)}h entry for {amendTarget.personnel_name ?? "Job-level"} recorded{" "}
-                    {fmtDateTime(amendTarget.recorded_at)} — saving creates a corrected copy; the original stays in the record.{" "}
-                    <button type="button" className="btn btn--secondary" onClick={resetTimeForm}>
+                  <div className="wpr-banner wpr-banner--ok job-banner" role="status">
+                    <span>
+                      Correcting the {fmtHours(amendTarget.hours)}h entry for {amendTarget.personnel_name ?? "Job-level"} recorded{" "}
+                      {fmtDateTime(amendTarget.recorded_at)} — saving creates a corrected copy; the original stays in the record.{" "}
+                    </span>
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={resetTimeForm}>
                       Cancel
                     </button>
                   </div>
                 )}
-                <form onSubmit={submitLogTime} className="dash-row" aria-label={amendTarget ? "Correct time entry" : "Log time"}>
-                  <input
-                    value={logHours}
-                    onChange={(e) => {
-                      setLogHours(e.target.value);
-                      if (hoursError) setHoursError(null);
-                    }}
-                    placeholder="Hours"
-                    inputMode="decimal"
-                    size={5}
-                    aria-invalid={hoursError ? true : undefined}
-                  />{" "}
+                <form onSubmit={submitLogTime} className="dash-row job-log" aria-label={amendTarget ? "Correct time entry" : "Log time"}>
+                  <label className="dash-card__label">Hours{" "}
+                    <input
+                      value={logHours}
+                      onChange={(e) => {
+                        setLogHours(e.target.value);
+                        if (hoursError) setHoursError(null);
+                      }}
+                      placeholder="Hours"
+                      className="job-echo"
+                      inputMode="decimal"
+                      size={5}
+                      aria-invalid={hoursError ? true : undefined}
+                    />
+                  </label>{" "}
                   {hoursError && (
-                    <span className="dash-pill dash-pill--danger" role="alert">
+                    <span className="dash-pill dash-pill--danger job-log__err" role="alert">
                       {hoursError}
                     </span>
                   )}{" "}
@@ -1661,11 +1702,11 @@ export function FieldOpsJobTracker({
                     </select>
                   </label>{" "}
                   {!viewerPersonnel && (
-                    <span className="muted">
+                    <span className="muted job-log__hint">
                       Your account isn't linked to a roster person — this logs job-level unless you pick someone.
                     </span>
                   )}{" "}
-                  <label className="dash-card__label">
+                  <label className="dash-card__label job-log__task">
                     Task:{" "}
                     <select value={logTask} onChange={(e) => setLogTask(e.target.value)} aria-label="Log time task">
                       <option value="">— job-level —</option>
@@ -1677,12 +1718,15 @@ export function FieldOpsJobTracker({
                       ))}
                     </select>
                   </label>{" "}
-                  <input
-                    value={logNotes}
-                    onChange={(e) => setLogNotes(e.target.value)}
-                    placeholder="Notes (optional)"
-                    maxLength={2000}
-                  />{" "}
+                  <label className="dash-card__label job-log__notes">Notes (optional){" "}
+                    <input
+                      value={logNotes}
+                      onChange={(e) => setLogNotes(e.target.value)}
+                      placeholder="Notes (optional)"
+                      className="job-echo"
+                      maxLength={2000}
+                    />
+                  </label>{" "}
                   <button type="submit" disabled={actionBusy} className="btn btn--primary">
                     {amendTarget ? "Save correction" : "Log time"}
                   </button>
@@ -1690,7 +1734,7 @@ export function FieldOpsJobTracker({
               </>
             )}
           {job.time_entries.length ? (
-            <table className="dash-table dash-table--stack">
+            <table className="dash-table dash-table--stack job-time">
               <thead>
                 <tr>
                   <th>Who</th>
@@ -1735,7 +1779,7 @@ export function FieldOpsJobTracker({
                           <>
                             <button
                               type="button"
-                              className="btn btn--secondary"
+                              className="btn btn--secondary btn--sm"
                               disabled={timeRowBusy !== null || actionBusy}
                               aria-label={`Edit time entry ${t.uuid}`}
                               onClick={() => startAmend(t)}
@@ -1747,7 +1791,7 @@ export function FieldOpsJobTracker({
                                 {" "}
                                 <button
                                   type="button"
-                                  className="btn btn--secondary"
+                                  className="btn btn--secondary btn--sm"
                                   disabled={timeRowBusy !== null || actionBusy}
                                   aria-label={`Void time entry ${t.uuid}`}
                                   onClick={() => {
@@ -1761,7 +1805,7 @@ export function FieldOpsJobTracker({
                               </>
                             )}
                             {voidUuid === t.uuid && !t.voided && (
-                              <>
+                              <span className="job-time__void">
                                 {" "}
                                 <input
                                   value={voidReason}
@@ -1772,14 +1816,14 @@ export function FieldOpsJobTracker({
                                 />{" "}
                                 <button
                                   type="button"
-                                  className="btn btn--danger"
+                                  className="btn btn--danger btn--sm"
                                   disabled={timeRowBusy !== null}
                                   aria-label={`Confirm void ${t.uuid}`}
                                   onClick={() => void submitVoid(t)}
                                 >
                                   {timeRowBusy === t.uuid ? "Voiding…" : "Confirm void"}
                                 </button>
-                              </>
+                              </span>
                             )}
                             {timeRowMsgs[t.uuid] && (
                               <>
@@ -1817,9 +1861,11 @@ export function FieldOpsJobTracker({
             )}
           </header>
           {job.equipment_on_site.length ? (
-            <div className="dash-chips">
+            <div className="dash-chips job-roster">
               {job.equipment_on_site.map((e) => (
-                <span className="dash-chip" key={e.id}>{e.name}{e.identifier ? ` · ${e.identifier}` : ""}</span>
+                <span className="dash-chip" key={e.id}>
+                  <span>{e.name}{e.identifier ? <><span className="job-sep"> · </span><span className="job-roster__what">{e.identifier}</span></> : ""}</span>
+                </span>
               ))}
             </div>
           ) : (
@@ -1833,7 +1879,7 @@ export function FieldOpsJobTracker({
             </div>
           )}
           {canFieldEquip && (
-            <form onSubmit={submitAssignEquip} className="dash-row" aria-label="Assign equipment to job">
+            <form onSubmit={submitAssignEquip} className="dash-row job-pick" aria-label="Assign equipment to job">
               <select
                 value={equipToAdd}
                 onChange={(ev) => setEquipToAdd(ev.target.value)}
@@ -2018,82 +2064,89 @@ export function FieldOpsJobTracker({
   return (
     <PageShell onHome={onBack}>
 
-      <h2 className="page__heading">Job Tracker</h2>
-      <div className="dash-row">
-        <label className="dash-card__label">Status:{" "}
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as api.JobStatusFilter)}
-          >
-            {STATUS_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {canManage && (
-        <div className="dash-row">
-          {newJobOpen ? (
-            <form onSubmit={submitNewJob} aria-label="Create job">
-              <p className="dash-card__sub muted">A Job ID (JOB-######) is assigned automatically on create.</p>
-              <div className="dash-row">
-                <input
-                  value={newJobName}
-                  onChange={(e) => setNewJobName(e.target.value)}
-                  placeholder="Project name"
-                  maxLength={256}
-                />{" "}
-                <select
-                  aria-label="Client"
-                  value={newJobClientId}
-                  onChange={(e) => {
-                    setNewJobClientId(e.target.value);
-                    if (e.target.value !== "new") setNewJobClient("");
-                  }}
-                >
-                  <option value="">No client</option>
-                  {api.collapseClients(clientOptions).map((cl) => (
-                    <option key={cl.id} value={String(cl.id)}>{cl.name}</option>
-                  ))}
-                  <option value="new">+ New client…</option>
-                </select>
-                {newJobClientId === "new" && (
-                  <>
-                    {" "}
-                    <input
-                      aria-label="New client name"
-                      value={newJobClient}
-                      onChange={(e) => setNewJobClient(e.target.value)}
-                      placeholder="New client name"
-                      maxLength={256}
-                    />
-                  </>
-                )}
-              </div>
-              <RoutingFields routing={createRouting} onChange={setCreateRouting} showName={false} safetyCcContacts={deliveryContacts} />
-              <div className="dash-row">
-                <button type="submit" disabled={actionBusy} className="btn btn--primary">Create</button>{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewJobOpen(false);
-                    setCreateRouting(EMPTY_ROUTING);
-                    // Clear the client selection too — a cancelled form that reopens still
-                    // holding the last pick would silently attach the NEXT job to it.
-                    setNewJobClientId("");
-                    setNewJobClient("");
-                  }}
-                  className="btn btn--secondary"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : (
+      <div className="job-list__bar">
+        <h2 className="page__heading">Job Tracker</h2>
+        <div className="dash-row job-list__tools">
+          <label className="dash-card__label">Status:{" "}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as api.JobStatusFilter)}
+            >
+              {STATUS_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </label>
+          {canManage && !newJobOpen && (
             <button onClick={() => setNewJobOpen(true)} className="btn btn--primary">+ New job</button>
           )}
         </div>
+      </div>
+
+      {canManage && newJobOpen && (
+        <form onSubmit={submitNewJob} aria-label="Create job" className="card job-form">
+          <p className="dash-card__sub muted">A Job ID (JOB-######) is assigned automatically on create.</p>
+          <div className="dash-row job-form__row job-form__row--pair">
+            <label className="dash-card__label">Project name{" "}
+              <input
+                value={newJobName}
+                onChange={(e) => setNewJobName(e.target.value)}
+                placeholder="Project name"
+                className="job-echo"
+                maxLength={256}
+              />
+            </label>{" "}
+            <label className="dash-card__label">Client{" "}
+              <select
+                aria-label="Client"
+                value={newJobClientId}
+                onChange={(e) => {
+                  setNewJobClientId(e.target.value);
+                  if (e.target.value !== "new") setNewJobClient("");
+                }}
+              >
+                <option value="">No client</option>
+                {api.collapseClients(clientOptions).map((cl) => (
+                  <option key={cl.id} value={String(cl.id)}>{cl.name}</option>
+                ))}
+                <option value="new">+ New client…</option>
+              </select>
+            </label>
+            {newJobClientId === "new" && (
+              <>
+                {" "}
+                <label className="dash-card__label">New client name{" "}
+                  <input
+                    aria-label="New client name"
+                    value={newJobClient}
+                    onChange={(e) => setNewJobClient(e.target.value)}
+                    placeholder="New client name"
+                    className="job-echo"
+                    maxLength={256}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+          <RoutingFields routing={createRouting} onChange={setCreateRouting} showName={false} safetyCcContacts={deliveryContacts} />
+          <div className="dash-row job-form__actions">
+            <button type="submit" disabled={actionBusy} className="btn btn--primary">Create</button>{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setNewJobOpen(false);
+                setCreateRouting(EMPTY_ROUTING);
+                // Clear the client selection too — a cancelled form that reopens still
+                // holding the last pick would silently attach the NEXT job to it.
+                setNewJobClientId("");
+                setNewJobClient("");
+              }}
+              className="btn btn--secondary"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
       )}
       {actionMsg && (
         <p className={`wpr-banner ${actionMsg.ok ? "wpr-banner--ok" : "wpr-banner--warn"}`} role="status">
@@ -2108,7 +2161,7 @@ export function FieldOpsJobTracker({
         loading ? (
           <div className="muted">Loading jobs…</div>
         ) : listError ? null : (
-          <div className="dash-unavail">No jobs for this status.</div>
+          <div className="dash-empty dash-unavail">No jobs for this status.</div>
         )
       ) : (
         <>
@@ -2123,13 +2176,14 @@ export function FieldOpsJobTracker({
                   .filter((j) => j.late_count > 0 || j.deliveries_due > 0 || j.materials_due > 0 || j.milestones_at_risk > 0)
                   .map((j) => (
                     <li key={j.job_id}>
-                      <button type="button" className="btn btn--secondary sched-portfolio__job"
+                      <button type="button" className="btn btn--secondary btn--sm sched-portfolio__job"
                               onClick={() => { const job = jobs.find((x) => x.job_id === j.job_id); if (job) handleCardClick(job); }}>
                         {j.project_name}
                       </button>{" "}
-                      <span className="dash-card__sub">
+                      <span className="dash-card__sub sched-portfolio__facts">
+                        {j.late_count > 0 && <span className="job-late">{j.late_count} late</span>}
+                        {j.late_count > 0 && (j.deliveries_due > 0 || j.materials_due > 0 || j.milestones_at_risk > 0) ? " · " : ""}
                         {[
-                          j.late_count > 0 ? `${j.late_count} late` : null,
                           j.deliveries_due > 0 ? `${j.deliveries_due} deliveries due` : null,
                           j.materials_due > 0 ? `${j.materials_due} materials expected` : null,
                           j.milestones_at_risk > 0 ? `${j.milestones_at_risk} milestone(s) at risk` : null,
@@ -2140,50 +2194,75 @@ export function FieldOpsJobTracker({
               </ul>
             </section>
           )}
-          <div className="dash-grid">
+          <div className="dash-grid job-list">
             {jobs.map((job) => (
               <div
                 key={job.job_id}
                 onClick={() => handleCardClick(job)}
-                className="dash-card--click"
+                className="dash-card--click job-card"
                 role="button"
               >
-                <div className="dash-card__head">
+                <div className="dash-card__head job-card__head">
                   <h3 className="dash-card__title">{job.project_name}</h3>
-                  {/* R7 — "Your job": the viewer's own placement, their direct path to log time. */}
-                  {viewerCurrentJob === job.job_id && <span className="dash-pill dash-pill--ok">Your job</span>}
-                  {/* Lifecycle, not status — an archived job must be legible from the list without
-                      opening it. Pill colour still keys off `status` (open vs closed). */}
-                  <span className={jobPillClass(job.status)}>{lifecycleLabel(job.lifecycle)}</span>
+                  <span className="job-card__pills">
+                    {/* R7 — "Your job": the viewer's own placement, their direct path to log time. */}
+                    {viewerCurrentJob === job.job_id && <span className="dash-pill dash-pill--ok">Your job</span>}
+                    {/* Lifecycle, not status — an archived job must be legible from the list without
+                        opening it. Pill colour still keys off `status` (open vs closed). */}
+                    <span className={jobPillClass(job.status)}>{lifecycleLabel(job.lifecycle)}</span>
+                  </span>
                 </div>
-                <div className="dash-card__sub">{(job.client_name ?? "No client")} · {job.job_id}</div>
+                <div className="dash-card__sub">{(job.client_name ?? "No client")} · <span className="job-id">{job.job_id}</span></div>
+
+                <div className="job-card__now">
+                  {/* Schedule health before the crew: "is this job on track" is what the list is for. */}
+                  {job.schedule !== null && (
+                    <div className="job-card__sched">
+                      <span className="job-meter" aria-hidden="true">
+                        <span className="job-meter__fill" style={{ width: `${job.schedule.percent}%` }} />
+                      </span>
+                      <p className="dash-card__sub sched-card__line">
+                        <span><span className="job-card__pct">{job.schedule.percent}%</span> of schedule</span>
+                        {job.schedule.late_count > 0 && (
+                          <>
+                            <span className="job-sep"> · </span>
+                            <span className="job-late">{job.schedule.late_count} late</span>
+                          </>
+                        )}
+                        {job.schedule.next_milestone && (
+                          <>
+                            <span className="job-sep"> · </span>
+                            <span className="job-card__next">
+                              Next: {job.schedule.next_milestone.name} <span className="job-id">{job.schedule.next_milestone.date}</span>
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  )}
+
+                  {job.open_tasks.length > 0 && (
+                    <ul className="dash-tasklist job-card__tasks">
+                      {job.open_tasks.map((t) => (
+                        <li key={t.id}>
+                          <span className={taskPillClass(t.status)}>{statusLabel(t.status)}</span>{" "}
+                          <span className="job-task__text">
+                            {t.description}
+                            {/* (G2.6) the card preview carries the same due/Overdue signal. */}
+                            <TaskDue dueDate={t.due_date} status={t.status} />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
 
                 {job.crew.length > 0 && (
-                  <div className="dash-chips">
+                  <div className="dash-chips job-card__crew">
                     {job.crew.map((p) => (
                       <span className="dash-chip" key={p.id}>{p.name}</span>
                     ))}
                   </div>
-                )}
-
-                {job.schedule !== null && (
-                  <p className="dash-card__sub sched-card__line">
-                    {job.schedule.percent}% of schedule
-                    {job.schedule.late_count > 0 ? ` · ${job.schedule.late_count} late` : ""}
-                    {job.schedule.next_milestone ? ` · Next: ${job.schedule.next_milestone.name} ${job.schedule.next_milestone.date}` : ""}
-                  </p>
-                )}
-
-                {job.open_tasks.length > 0 && (
-                  <ul className="dash-tasklist">
-                    {job.open_tasks.map((t) => (
-                      <li key={t.id}>
-                        <span className={taskPillClass(t.status)}>{statusLabel(t.status)}</span> {t.description}
-                        {/* (G2.6) the card preview carries the same due/Overdue signal. */}
-                        <TaskDue dueDate={t.due_date} status={t.status} />
-                      </li>
-                    ))}
-                  </ul>
                 )}
               </div>
             ))}

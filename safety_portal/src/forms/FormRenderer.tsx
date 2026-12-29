@@ -634,7 +634,7 @@ function TableView({ section, rows, onCell, onAdd, onRemove, onDraftDirty }: {
   return (
     <section className="fr__section">
       {section.title ? <h2 className="fr__section-title">{section.title}</h2> : null}
-      <div className="fr__rows">
+      <div className={`fr__rows${section.columns.length > 4 ? " fr__rows--wide" : ""}`}>
         {rows.map((row, i) => (
           <div className="fr__row" key={i}>
             {rows.length > 1 ? (
@@ -642,7 +642,7 @@ function TableView({ section, rows, onCell, onAdd, onRemove, onDraftDirty }: {
                 onClick={() => onRemove(i)}>✕</button>
             ) : null}
             {section.columns.map((c) => (
-              <div className="fr__cell" key={c.key}>
+              <div className={`fr__cell${c.input === "number" ? " fr__cell--num" : ""}`} key={c.key}>
                 <span className="fr__cell-label">{c.label}</span>
                 {c.input === "signature" ? (
                   /* CONTROLLED — mirrors the sibling <input value=...> below. Rows are
@@ -681,6 +681,16 @@ function ChecklistView({ section, state, onChange }: {
   );
 }
 
+// How a SELECTED answer is drawn: a failing one in the danger fill, one that is neither good nor
+// bad news in grey, anything else green. Exact labels from the shipped definitions only
+// (forms/*.json), so a new wording stays green until someone decides. Capitals matter: "NO" is
+// used only on equipment and crane checks, where it always means the check failed; "No" answers
+// ordinary questions, where it can be the good answer ("Any injuries?"), so it claims neither.
+const FAILING_ANSWERS = ["NOT OK", "NO", "Defective", "Hazardous", "Needs Improvement"];
+const NEUTRAL_ANSWERS = ["N/A", "N/A today", "No", "Impact"];
+const answerTone = (opt: string) =>
+  FAILING_ANSWERS.includes(opt) ? " fr__scale-opt--bad" : NEUTRAL_ANSWERS.includes(opt) ? " fr__scale-opt--na" : "";
+
 function GroupView({ group, state, onChange }: {
   group: Group; state: ChecklistState; onChange: (item: string, patch: { response?: string; comment?: string }) => void;
 }) {
@@ -691,7 +701,7 @@ function GroupView({ group, state, onChange }: {
         const cur = state[it.key] ?? {};
         const showComment = it.comment ?? group.comment_per_item ?? false;
         return (
-          <div className="fr__item" key={it.key}>
+          <div className={`fr__item${it.kind === "text" ? " fr__item--text" : ""}`} key={it.key}>
             <span className="fr__item-label">{it.label}</span>
             <div>
               {it.kind === "numeric" ? (
@@ -712,7 +722,7 @@ function GroupView({ group, state, onChange }: {
                       confirmed ↔ neutral visual states revert for free. */}
                   {(it.scale ?? (it.kind === "circle_one" ? it.options : group.scale) ?? []).map((opt) => (
                     <button type="button" key={opt}
-                      className={`fr__scale-opt${cur.response === opt ? " fr__scale-opt--on" : ""}`}
+                      className={`fr__scale-opt${cur.response === opt ? ` fr__scale-opt--on${answerTone(opt)}` : ""}`}
                       aria-pressed={cur.response === opt}
                       onClick={() => onChange(it.key, { response: cur.response === opt ? "" : opt })}>{opt}</button>
                   ))}

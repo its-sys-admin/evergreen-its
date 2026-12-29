@@ -136,74 +136,100 @@ export function ExpectationForm({
   const orphanId =
     draft.materialId !== "" && !catalog.some((m) => String(m.id) === draft.materialId) ? draft.materialId : null;
   return (
-    <form onSubmit={onSubmit} className="dash-row" aria-label={label}>
-      <select
-        aria-label={`${label} source`}
-        value={draft.source}
-        onChange={(e) => set({ source: e.target.value as FormState["source"] })}
-      >
-        <option value="catalog">From catalog</option>
-        <option value="custom">Custom (free text)</option>
-      </select>{" "}
-      {draft.source === "catalog" && (
+    <form onSubmit={onSubmit} className="dash-row job-exp-form" aria-label={label}>
+      <label className="dash-card__label job-exp-form__source">
+        Source{" "}
         <select
-          aria-label={`${label} material`}
-          value={draft.materialId}
-          onChange={(e) => set({ materialId: e.target.value })}
+          aria-label={`${label} source`}
+          value={draft.source}
+          onChange={(e) => set({ source: e.target.value as FormState["source"] })}
         >
-          <option value="">— pick a material —</option>
-          {orphanId !== null && <option value={orphanId}>#{orphanId} (not in catalog)</option>}
-          {catalog.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.model_id}
-              {m.manufacturer ? ` · ${m.manufacturer}` : ""}
-            </option>
-          ))}
+          <option value="catalog">From catalog</option>
+          <option value="custom">Custom (free text)</option>
         </select>
+      </label>{" "}
+      {draft.source === "catalog" && (
+        <label className="dash-card__label job-exp-form__wide">
+          Material{" "}
+          <select
+            aria-label={`${label} material`}
+            value={draft.materialId}
+            onChange={(e) => set({ materialId: e.target.value })}
+          >
+            <option value="">— pick a material —</option>
+            {orphanId !== null && <option value={orphanId}>#{orphanId} (not in catalog)</option>}
+            {catalog.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.model_id}
+                {m.manufacturer ? ` · ${m.manufacturer}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
       )}{" "}
-      <input
-        aria-label={`${label} description`}
-        value={draft.description}
-        onChange={(e) => set({ description: e.target.value })}
-        placeholder={draft.source === "catalog" ? "Note (optional)" : "Description (required)"}
-        maxLength={256}
-      />{" "}
-      <input
-        aria-label={`${label} quantity`}
-        value={draft.qty}
-        onChange={(e) => set({ qty: e.target.value })}
-        placeholder="Qty"
-        inputMode="decimal"
-        size={6}
-      />{" "}
-      <input
-        aria-label={`${label} unit`}
-        value={draft.unit}
-        onChange={(e) => set({ unit: e.target.value })}
-        placeholder="Unit"
-        maxLength={32}
-        size={8}
-      />{" "}
-      <input
-        aria-label={`${label} part number`}
-        value={draft.partNumber}
-        onChange={(e) => set({ partNumber: e.target.value })}
-        placeholder="Part #"
-        maxLength={64}
-        size={10}
-      />{" "}
-      <input
-        aria-label={`${label} category`}
-        value={draft.category}
-        onChange={(e) => set({ category: e.target.value })}
-        placeholder="Category"
-        maxLength={64}
-        size={10}
-      />{" "}
+      <label className="dash-card__label job-exp-form__wide">
+        {draft.source === "catalog" ? "Note (optional)" : "Description (required)"}{" "}
+        <input
+          className="job-echo"
+          aria-label={`${label} description`}
+          value={draft.description}
+          onChange={(e) => set({ description: e.target.value })}
+          placeholder={draft.source === "catalog" ? "Note (optional)" : "Description (required)"}
+          maxLength={256}
+        />
+      </label>{" "}
+      <label className="dash-card__label job-exp-form__short">
+        Qty{" "}
+        <input
+          className="job-echo"
+          aria-label={`${label} quantity`}
+          value={draft.qty}
+          onChange={(e) => set({ qty: e.target.value })}
+          placeholder="Qty"
+          inputMode="decimal"
+          size={6}
+        />
+      </label>{" "}
+      <label className="dash-card__label job-exp-form__short">
+        Unit{" "}
+        <input
+          className="job-echo"
+          aria-label={`${label} unit`}
+          value={draft.unit}
+          onChange={(e) => set({ unit: e.target.value })}
+          placeholder="Unit"
+          maxLength={32}
+          size={8}
+        />
+      </label>{" "}
+      <label className="dash-card__label job-exp-form__part">
+        Part #{" "}
+        <input
+          className="job-echo"
+          aria-label={`${label} part number`}
+          value={draft.partNumber}
+          onChange={(e) => set({ partNumber: e.target.value })}
+          placeholder="Part #"
+          maxLength={64}
+          size={10}
+        />
+      </label>{" "}
+      <label className="dash-card__label job-exp-form__part">
+        Category{" "}
+        <input
+          className="job-echo"
+          aria-label={`${label} category`}
+          value={draft.category}
+          onChange={(e) => set({ category: e.target.value })}
+          placeholder="Category"
+          maxLength={64}
+          size={10}
+        />
+      </label>{" "}
       {/* Ship vs delivery. `expectedDate` keeps its stored 0031 name but IS the delivery date —
           the label says so, because that is what the office and the field both mean by it. */}
-      <label className="field__inline">
-        <span className="field__label">Expected ship</span>
+      <label className="dash-card__label job-exp-form__part">
+        Expected ship{" "}
         <input
           aria-label={`${label} expected ship date`}
           type="date"
@@ -211,8 +237,8 @@ export function ExpectationForm({
           onChange={(e) => set({ expectedShipDate: e.target.value })}
         />
       </label>{" "}
-      <label className="field__inline">
-        <span className="field__label">Expected delivery</span>
+      <label className="dash-card__label job-exp-form__part">
+        Expected delivery{" "}
         <input
           aria-label={`${label} expected date`}
           type="date"
@@ -220,15 +246,17 @@ export function ExpectationForm({
           onChange={(e) => set({ expectedDate: e.target.value })}
         />
       </label>{" "}
-      <button type="submit" disabled={busy} className="btn btn--primary">{submitLabel}</button>
-      {onCancel && (
-        <>
-          {" "}
-          <button type="button" className="btn btn--secondary" aria-label={`${label} cancel`} onClick={onCancel}>
-            Cancel
-          </button>
-        </>
-      )}
+      <span className="job-exp-form__go">
+        <button type="submit" disabled={busy} className="btn btn--primary">{submitLabel}</button>
+        {onCancel && (
+          <>
+            {" "}
+            <button type="button" className="btn btn--secondary" aria-label={`${label} cancel`} onClick={onCancel}>
+              Cancel
+            </button>
+          </>
+        )}
+      </span>
     </form>
   );
 }
@@ -390,11 +418,11 @@ export function ExpectedMaterialsSection({
     })();
 
   return (
-    <section className="card dash-section" aria-label="Expected materials">
+    <section className="card dash-section job-exp" aria-label="Expected materials">
       <h3 className="dash-detail__h2">Expected materials ({list.length})</h3>
       {onOpenMaterials && (
-        <div className="dash-row">
-          <button type="button" className="btn btn--secondary" onClick={onOpenMaterials}>
+        <div className="dash-row job-exp__out">
+          <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenMaterials}>
             Materials tracking →
           </button>
         </div>
@@ -435,46 +463,51 @@ export function ExpectedMaterialsSection({
               {group.items.map(({ row: r, index: i }) => {
             const pill = statusPill(r.status);
             return (
-              <li key={r.id}>
-                <span className={pill.className}>{pill.label}</span> <strong>{rowTitle(r)}</strong>
-                {r.material_name && r.description ? <span className="muted"> — {r.description}</span> : null}
-                {r.qty != null ? (
-                  <span className="dash-chip">
-                    {r.qty}
-                    {r.unit ? ` ${r.unit}` : ""}
-                  </span>
-                ) : r.unit ? (
-                  <span className="dash-chip">{r.unit}</span>
-                ) : null}
-                {r.expected_date ? <span className="dash-chip">expected {r.expected_date}</span> : null}
-                {/* What this line still OWES. NOT a .dash-pill: the first .dash-pill--ok
-                    and .dash-pill--danger on a row are pinned by test to carry the status
-                    pill's own copy, so a second pill here would shadow them. */}
-                {(() => {
-                  const label = owedLabel(r);
-                  if (label === null) return null;
-                  return (
-                    <>
-                      {" "}
-                      <span className={`mat-owed${lineOwed(r).settled ? " mat-owed--settled" : ""}`}>
-                        {label}
+              <li key={r.id} className="job-exp__row">
+                <span className={pill.className}>{pill.label}</span>{" "}
+                <div className="job-exp__what">
+                  <strong>{rowTitle(r)}</strong>
+                  {r.material_name && r.description ? <span className="muted"> — {r.description}</span> : null}
+                  <div className="job-exp__facts">
+                    {r.qty != null ? (
+                      <span>
+                        {r.qty}
+                        {r.unit ? ` ${r.unit}` : ""}
                       </span>
-                    </>
-                  );
-                })()}
-                {r.status !== "expected" && (
-                  <div className="dash-card__sub muted">
-                    {r.status === "received" ? "Received" : "Flagged"} {fmtDateTime(r.received_at)}
-                    {r.received_by_name ? ` by ${r.received_by_name}` : ""}
-                    {r.qty_received != null ? ` · qty received ${r.qty_received}` : ""}
-                    {r.note ? ` · ${r.note}` : ""}
+                    ) : r.unit ? (
+                      <span>{r.unit}</span>
+                    ) : null}{" "}
+                    {r.expected_date ? <span>expected {r.expected_date}</span> : null}
+                    {/* What this line still OWES. NOT a .dash-pill: the first .dash-pill--ok
+                        and .dash-pill--danger on a row are pinned by test to carry the status
+                        pill's own copy, so a second pill here would shadow them. */}
+                    {(() => {
+                      const label = owedLabel(r);
+                      if (label === null) return null;
+                      return (
+                        <>
+                          {" "}
+                          <span className={`mat-owed${lineOwed(r).settled ? " mat-owed--settled" : ""}`}>
+                            {label}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
-                )}
+                  {r.status !== "expected" && (
+                    <div className="dash-card__sub muted">
+                      {r.status === "received" ? "Received" : "Flagged"} {fmtDateTime(r.received_at)}
+                      {r.received_by_name ? ` by ${r.received_by_name}` : ""}
+                      {r.qty_received != null ? ` · qty received ${r.qty_received}` : ""}
+                      {r.note ? ` · ${r.note}` : ""}
+                    </div>
+                  )}
+                </div>
                 {canManage && editId !== r.id && (
-                  <div className="dash-row">
+                  <div className="job-rowtools">
                     <button
                       type="button"
-                      className="btn btn--secondary"
+                      className="btn btn--secondary btn--sm"
                       aria-label={`Move expected material ${r.id} up`}
                       disabled={busy || i === 0}
                       onClick={() => move(i, -1)}
@@ -483,7 +516,7 @@ export function ExpectedMaterialsSection({
                     </button>{" "}
                     <button
                       type="button"
-                      className="btn btn--secondary"
+                      className="btn btn--secondary btn--sm"
                       aria-label={`Move expected material ${r.id} down`}
                       disabled={busy || i === list.length - 1}
                       onClick={() => move(i, 1)}
@@ -493,7 +526,7 @@ export function ExpectedMaterialsSection({
                     {r.status === "expected" && (
                       <button
                         type="button"
-                        className="btn btn--edit"
+                        className="btn btn--edit btn--sm"
                         aria-label={`Edit expected material ${r.id}`}
                         disabled={busy}
                         onClick={() => {
@@ -540,7 +573,7 @@ export function ExpectedMaterialsSection({
             return o.outstanding !== null && !o.settled;
           }).length;
           return (
-            <details key={group.name} className="sched-drawer" aria-label={group.name}>
+            <details key={group.name} className="job-exp__group" aria-label={group.name}>
               <summary>
                 {group.name}
                 <span className="sched-drawer__note">
@@ -548,7 +581,7 @@ export function ExpectedMaterialsSection({
                   {owed > 0 ? ` · ${owed} still owed` : ""}
                 </span>
               </summary>
-              <div className="sched-drawer__body">{body}</div>
+              {body}
             </details>
           );
         })

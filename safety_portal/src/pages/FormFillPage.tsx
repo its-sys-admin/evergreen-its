@@ -456,9 +456,11 @@ export function FormFillPage({
         </section>
 
         {prefillable ? (
-          <div className="jha__notice" role="status">
-            <strong>A submission already exists</strong> for this job, form, and date.{" "}
-            <button className="btn btn--secondary" onClick={loadAmend}>Load & amend it</button>
+          <div className="jha__notice mytasks__say" role="status">
+            <span>
+              <strong>A submission already exists</strong> for this job, form, and date.
+            </span>{" "}
+            <button className="btn btn--secondary btn--sm" onClick={loadAmend}>Load & amend it</button>
           </div>
         ) : null}
 
@@ -487,7 +489,7 @@ export function FormFillPage({
             </div>
           </>
         ) : (
-          <p className="muted">Pick a job and form to begin.</p>
+          <p className="dash-empty">Pick a job and form to begin.</p>
         )}
       </main>
     </div>

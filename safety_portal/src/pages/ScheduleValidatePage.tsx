@@ -333,13 +333,15 @@ export function ScheduleValidatePage({
 
   return (
     <>
-      <div className="dash-row">
+      <div className="dash-back-btn">
         <button type="button" className="btn btn--secondary" onClick={() => onClose()}>
           ← Back to schedule
         </button>
+      </div>
+      <div className="sched-check__head">
+        <h3 className="page__heading">{schedule.filename}</h3>
         <span className="dash-pill">{schedule.status}</span>
       </div>
-      <h3 className="page__heading">{schedule.filename}</h3>
 
       {msg ? (
         <p className={msg.ok ? "dash-ok" : "dash-error"} role="status">
@@ -371,28 +373,11 @@ export function ScheduleValidatePage({
         // a phone. It now stacks below 1024px and sticks beside the grid above it.
         <div className="schedule-validate__split">
           {/* ── LEFT: the source — the ONLY fidelity control this lane has ─────────── */}
-          <section className="card dash-section" style={{ minWidth: 0 }} aria-label="Source document">
-            <h4>Source</h4>
-            {previewPages.length === 0 ? (
-              <>
-                <p className="dash__intro">
-                  No page preview came back for this file. The grid below is an OCR read of a
-                  document you cannot see here — check it against your own copy of the PDF
-                  before importing.
-                </p>
-                <label className="dash-row">
-                  <input
-                    type="checkbox"
-                    checked={reviewedElsewhere}
-                    aria-label="I reviewed the source PDF elsewhere"
-                    onChange={(e) => setReviewedElsewhere(e.target.checked)}
-                  />{" "}
-                  I reviewed the source PDF elsewhere
-                </label>
-              </>
-            ) : (
-              <>
-                <div className="dash-row" role="tablist" aria-label="Source pages">
+          <section className="card dash-section sched-check__source" aria-label="Source document">
+            <div className="sched-check__source-head">
+              <h4>Source</h4>
+              {previewPages.length > 0 ? (
+                <div className="sched-check__pages" role="tablist" aria-label="Source pages">
                   {previewPages.map((p) => (
                     <button
                       key={p}
@@ -406,19 +391,42 @@ export function ScheduleValidatePage({
                     </button>
                   ))}
                 </div>
+              ) : null}
+            </div>
+            {previewPages.length === 0 ? (
+              <>
+                <p className="dash__intro">
+                  No page preview came back for this file. The grid below is an OCR read of a
+                  document you cannot see here — check it against your own copy of the PDF
+                  before importing.
+                </p>
+                <label className="dash-row sched-check__attest">
+                  <input
+                    type="checkbox"
+                    checked={reviewedElsewhere}
+                    aria-label="I reviewed the source PDF elsewhere"
+                    onChange={(e) => setReviewedElsewhere(e.target.checked)}
+                  />{" "}
+                  I reviewed the source PDF elsewhere
+                </label>
+              </>
+            ) : (
+              <>
                 {previewSrc ? (
-                  <img
-                    key={page}
-                    src={previewSrc}
-                    alt={`${schedule.filename} page ${page}`}
-                    onLoad={() => setPreviewLoaded(true)}
-                    className="sched-check__page"
-                  />
+                  <div className="sched-check__mat">
+                    <img
+                      key={page}
+                      src={previewSrc}
+                      alt={`${schedule.filename} page ${page}`}
+                      onLoad={() => setPreviewLoaded(true)}
+                      className="sched-check__page"
+                    />
+                  </div>
                 ) : (
                   <p className="dash__intro">Loading page {page}…</p>
                 )}
                 {!previewLoaded ? (
-                  <label className="dash-row">
+                  <label className="dash-row sched-check__attest">
                     <input
                       type="checkbox"
                       checked={reviewedElsewhere}
@@ -434,7 +442,7 @@ export function ScheduleValidatePage({
             {notes.length > 0 ? (
               <>
                 <h4>What the reader found</h4>
-                <ul aria-label="Parser notes">
+                <ul className="sched-check__notes" aria-label="Parser notes">
                   {notes.map((n) => (
                     <li key={n}>{n}</li>
                   ))}
@@ -444,7 +452,7 @@ export function ScheduleValidatePage({
           </section>
 
           {/* ── RIGHT: the editable proposal + the commit ──────────────────────────── */}
-          <div style={{ minWidth: 0, display: "grid", gap: "1rem" }}>
+          <div className="sched-check__side">
             <section className="card dash-section" aria-label="Proposed tasks">
               <h4>
                 Tasks ({resolvedRows.length} selected)
@@ -455,7 +463,7 @@ export function ScheduleValidatePage({
                 each task's section, not tasks of their own.
               </p>
               {problems.length > 0 ? (
-                <div className="dash-error" role="alert">
+                <div className="dash-error sched-check__alert" role="alert">
                   <p>
                     {problems.length} selected row{problems.length === 1 ? " needs" : "s need"} fixing
                     before the import can run:
@@ -470,8 +478,8 @@ export function ScheduleValidatePage({
                   </ul>
                 </div>
               ) : null}
-              <div style={{ overflowX: "auto", maxHeight: "30rem" }}>
-                <table className="dash-table">
+              <div className="sched-check__grid">
+                <table className="sched-check__table">
                   <thead>
                     <tr>
                       <th scope="col">Import</th>
@@ -490,7 +498,7 @@ export function ScheduleValidatePage({
                     {display.map((item) => {
                       if (item.type === "section") {
                         return (
-                          <tr key={item.row_index}>
+                          <tr key={item.row_index} className="sched-check__section">
                             <td colSpan={10}>
                               <strong aria-label={`Section ${item.label}`}>— {item.label} —</strong>
                             </td>
@@ -499,8 +507,8 @@ export function ScheduleValidatePage({
                       }
                       if (item.type === "other") {
                         return (
-                          <tr key={item.row_index}>
-                            <td colSpan={10} className="dash-unavail">
+                          <tr key={item.row_index} className="sched-check__other">
+                            <td colSpan={10}>
                               ({item.kind}) {item.text}
                             </td>
                           </tr>
@@ -509,8 +517,17 @@ export function ScheduleValidatePage({
                       const d = drafts[item.row_index];
                       if (!d) return null;
                       return (
-                        <tr key={item.row_index}>
-                          <td>
+                        <tr
+                          key={item.row_index}
+                          className={`sched-check__row${
+                            problems.some((p) => p.row_index === item.row_index)
+                              ? " sched-check__row--error"
+                              : d.flags.length > 0
+                                ? " sched-check__row--flagged"
+                                : ""
+                          }`}
+                        >
+                          <td className="sched-check__keep">
                             <input
                               type="checkbox"
                               checked={d.keep}
@@ -518,10 +535,11 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { keep: e.target.checked })}
                             />
                           </td>
-                          <td>
+                          <td className="sched-check__no">
                             {d.row_index}
                             {d.flags.length > 0 ? (
                               <span
+                                className="sched-check__flag"
                                 role="img"
                                 aria-label={`Row ${d.row_index} warnings: ${d.flags.map((f) => FLAG_COPY[f] ?? f).join("; ")}`}
                                 title={d.flags.map((f) => FLAG_COPY[f] ?? f).join("; ")}
@@ -530,7 +548,7 @@ export function ScheduleValidatePage({
                               </span>
                             ) : null}
                           </td>
-                          <td>
+                          <td data-cell="Task">
                             <input
                               type="text"
                               value={d.name}
@@ -538,7 +556,7 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { name: e.target.value })}
                             />
                           </td>
-                          <td>
+                          <td data-cell="Section">
                             <input
                               type="text"
                               value={d.section}
@@ -547,7 +565,7 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { section: e.target.value })}
                             />
                           </td>
-                          <td>
+                          <td data-cell="Duration">
                             <input
                               type="text"
                               value={d.duration}
@@ -556,7 +574,7 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { duration: e.target.value })}
                             />
                           </td>
-                          <td>
+                          <td data-cell="Start">
                             <input
                               type="text"
                               value={d.start}
@@ -565,7 +583,7 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { start: e.target.value })}
                             />
                           </td>
-                          <td>
+                          <td data-cell="Finish">
                             <input
                               type="text"
                               value={d.finish}
@@ -574,7 +592,7 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { finish: e.target.value })}
                             />
                           </td>
-                          <td>
+                          <td data-cell="%">
                             <input
                               type="text"
                               value={d.percent}
@@ -583,7 +601,7 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { percent: e.target.value })}
                             />
                           </td>
-                          <td>
+                          <td data-cell="Preds">
                             <input
                               type="text"
                               value={d.predecessors}
@@ -592,7 +610,7 @@ export function ScheduleValidatePage({
                               onChange={(e) => setDraft(d.row_index, { predecessors: e.target.value })}
                             />
                           </td>
-                          <td style={{ whiteSpace: "nowrap" }}>
+                          <td data-cell="Marks">
                             <label>
                               <input
                                 type="checkbox"
@@ -634,7 +652,7 @@ export function ScheduleValidatePage({
             <section className="card dash-section" aria-label="Add a missing task">
               <h4>Add a task the document missed</h4>
               {added.map((a, i) => (
-                <div className="dash-row" key={a.key}>
+                <div className="sched-added" key={a.key}>
                   <input
                     type="text"
                     placeholder="Task name"
@@ -725,7 +743,7 @@ export function ScheduleValidatePage({
 
               {plan ? (
                 plan.degenerate ? (
-                  <p aria-label="Preview result">
+                  <p className="sched-check__summary" aria-label="Preview result">
                     {plan.counts.incoming} task{plan.counts.incoming === 1 ? "" : "s"} → all new. This
                     becomes the job&apos;s task list.
                   </p>

@@ -128,7 +128,7 @@ safety_portal/
     pages/                # LoginPage, HomePage, JhaStubPage
     components/           # AppHeader, SignaturePad (SVG-vector capture)
     lib/                  # api.ts (fetch wrappers), auth.tsx (AuthContext)
-    styles/               # tokens.css (design system), global.css, schedule-report.css (design-pass layer)
+    styles/               # tokens.css (every colour, light + dark), global.css, schedule-report.css (design-pass layer)
   worker/                 # Cloudflare Worker (Hono): /api/login, /api/session, /api/logout
   migrations/             # D1 schema + seed (0001 users, 0002 validation user)
   public/                 # static assets (evergreen-logo.svg)
@@ -137,6 +137,19 @@ safety_portal/
   vite.config.ts · package.json · tsconfig*.json
   .dev.vars.example       # local secret template (copy to .dev.vars, gitignored)
 ```
+
+### Look, and the light and dark themes
+
+- Every colour lives in `src/styles/tokens.css`, as a role (`--c-card`, `--c-brand`) with a light
+  and a dark value. Component rules use the role and never a raw colour. That file's header explains
+  the roles and lists the contrast each pair has to keep.
+- The app follows the device's setting. The sun / moon button in the header switches to the other
+  theme and remembers it on that device (`src/lib/theme.ts`; `public/theme-init.js` applies it
+  before the first paint, so keep the two in step).
+- Printouts are always ink on white, whichever theme is on screen.
+- `tests/test_portal_theme_tokens.py` fails on a raw colour, a role missing from one theme, or a pair
+  below WCAG AA. `test_portal_css_classes.py` and `test_portal_button_variants.py` cover class names
+  and the button language.
 
 ---
 

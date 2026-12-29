@@ -143,7 +143,7 @@ export function ChecklistItemForm({
   const orphanCode =
     draft.form_code && !catalog.some((p) => p.parent_form_code === draft.form_code) ? draft.form_code : null;
   return (
-    <form onSubmit={onSubmit} className="dash-row" aria-label={label}>
+    <form onSubmit={onSubmit} className="dash-row mytasks__form" aria-label={label}>
       <input
         aria-label={`${label} label`}
         value={draft.label}
@@ -205,7 +205,7 @@ export function ChecklistItemForm({
           </button>
         </>
       )}
-      <span className="dash-card__sub muted" style={{ display: "block", width: "100%" }}>
+      <span className="dash-card__sub muted mytasks__form-help">
         {TYPE_HELP[draft.item_type]}
       </span>
     </form>

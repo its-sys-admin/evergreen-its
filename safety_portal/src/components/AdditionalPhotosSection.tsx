@@ -207,9 +207,9 @@ export function AdditionalPhotosSection({ title, jobId, workDate, amendsUuid, re
         filing ({refs.length}/{POOL_CAP_PER_DAY}).
       </p>
       {statusWarn ? (
-        <p className="dash-unavail" role="status">
-          {statusWarn}{" "}
-          <button type="button" className="btn btn--secondary" onClick={() => void refreshStatuses(refs)}>
+        <p className="jha__notice mytasks__say" role="status">
+          <span>{statusWarn}</span>{" "}
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => void refreshStatuses(refs)}>
             Retry
           </button>
         </p>
@@ -219,7 +219,7 @@ export function AdditionalPhotosSection({ title, jobId, workDate, amendsUuid, re
           {refs.map((r, i) => {
             const status = statusById[r.pool_id] ?? null;
             return (
-              <li key={r.pool_id}>
+              <li className="additional-photos__item" key={r.pool_id}>
                 <span className="dash-chip" data-status={status ?? "unknown"}>
                   {status ? CHIP_COPY[status] : "Status unknown"}
                 </span>{" "}
@@ -235,7 +235,7 @@ export function AdditionalPhotosSection({ title, jobId, workDate, amendsUuid, re
                 </label>
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary btn--sm"
                   aria-label={`Remove additional photo ${i + 1}`}
                   onClick={() => void removeRef(r)}
                 >
@@ -257,7 +257,7 @@ export function AdditionalPhotosSection({ title, jobId, workDate, amendsUuid, re
           void onFiles(e.target.files);
         }}
       />
-      <div className="dash-row">
+      <div className="additional-photos__more">
         <button
           type="button"
           className="btn btn--secondary"

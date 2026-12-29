@@ -453,32 +453,32 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
           {/* ── Purchaser identity (D5) ─────────────────────────────────────────────── */}
           <section className="card dash-section" aria-label="Purchaser identity">
             <h3 className="jha__section-title">Purchaser</h3>
-            <div className="po-config__block">
-              <div className="po-config__entity">{config.purchaser.entity}</div>
-              {config.purchaser.address_lines.map((line, i) => (
-                <div key={i} className="po-config__line muted">
-                  {line}
-                </div>
-              ))}
-              {config.purchaser.phone && (
-                <div className="po-config__line muted">{config.purchaser.phone}</div>
-              )}
-            </div>
-            <div className="po-config__block">
-              <div className="field__label">Invoice routing</div>
-              <div className="dash-chips">
-                <span className="dash-chip">To: {config.purchaser.invoice_routing.to}</span>
+            <div className="po-config__pair">
+              <div>
+                <div className="po-config__entity">{config.purchaser.entity}</div>
+                {config.purchaser.address_lines.map((line, i) => (
+                  <div key={i} className="po-config__line muted">
+                    {line}
+                  </div>
+                ))}
+                {config.purchaser.phone && (
+                  <div className="po-config__line muted">{config.purchaser.phone}</div>
+                )}
+              </div>
+              <div>
+                <div className="field__label">Invoice routing</div>
+                <div className="po-config__line">To: {config.purchaser.invoice_routing.to}</div>
                 {config.purchaser.invoice_routing.cc.map((cc) => (
-                  <span key={cc} className="dash-chip">
+                  <div key={cc} className="po-config__line">
                     CC: {cc}
-                  </span>
+                  </div>
                 ))}
               </div>
             </div>
 
             {canManage &&
               (purchaserOpen ? (
-                <form className="accounts__editor" onSubmit={submitPurchaser}>
+                <form className="accounts__editor po-config__editor office-fields" onSubmit={submitPurchaser}>
                   <FieldInput label="Entity (required)" value={pf.entity} onChange={(v) => setPf({ ...pf, entity: v })} />
                   <FieldTextarea
                     label="Address lines (one per line)"
@@ -487,8 +487,8 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                     maxLength={1000}
                     onChange={(v) => setPf({ ...pf, address_lines: v })}
                   />
-                  <FieldInput label="Phone" value={pf.phone} onChange={(v) => setPf({ ...pf, phone: v })} />
-                  <FieldInput label="Invoice routing — To (required)" value={pf.to} onChange={(v) => setPf({ ...pf, to: v })} />
+                  <FieldInput className="office-half" label="Phone" value={pf.phone} onChange={(v) => setPf({ ...pf, phone: v })} />
+                  <FieldInput className="office-half" label="Invoice routing — To (required)" value={pf.to} onChange={(v) => setPf({ ...pf, to: v })} />
                   <FieldTextarea
                     label="Invoice routing — CC (one email per line)"
                     value={pf.cc}
@@ -507,7 +507,7 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                 </form>
               ) : (
                 <div className="jha__actions">
-                  <button className="btn btn--edit" type="button" onClick={openPurchaser}>
+                  <button className="btn btn--edit btn--sm" type="button" onClick={openPurchaser}>
                     Edit purchaser
                   </button>
                 </div>
@@ -522,17 +522,15 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
             {taxStates.length === 0 ? (
               <p className="muted">No tax states configured.</p>
             ) : (
-              <div className="dash-grid">
+              <div className="po-config__taxes">
                 {taxStates.map((st) => {
                   const bp = config.tax.rates_bp[st];
                   return (
-                    <section key={st} className="card">
-                      <div className="po-config__tax-rate">{bp == null ? "—" : bpToPct(bp)}</div>
-                      <div className="dash-chips">
-                        <span className="dash-chip">{st}</span>
-                        {config.tax.state_names[st] && (
-                          <span className="dash-chip">{config.tax.state_names[st]}</span>
-                        )}
+                    <section key={st} className="po-config__tax">
+                      <span className="po-config__tax-code">{st}</span>
+                      {config.tax.state_names[st] && <span>{config.tax.state_names[st]}</span>}
+                      <div className={`po-config__tax-rate${bp == null ? " po-config__tax-rate--none" : ""}`}>
+                        {bp == null ? "—" : bpToPct(bp)}
                       </div>
                     </section>
                   );
@@ -542,13 +540,12 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
 
             {canManage &&
               (taxOpen ? (
-                <form className="accounts__editor" onSubmit={submitTax}>
+                <form className="accounts__editor po-config__editor office-fields" onSubmit={submitTax}>
                   <p className="muted">Enter each rate as a percent (e.g. 9.25) — it is stored as integer basis points.</p>
                   {taxRows.map((row, i) => (
                     <div className="po-config__tax-edit-row" key={i}>
                       <FieldInput
                         label="State"
-                        className="field--state"
                         value={row.state}
                         placeholder="IL"
                         onChange={(v) => setTaxRows(taxRows.map((r, j) => (j === i ? { ...r, state: v } : r)))}
@@ -567,7 +564,7 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                         onChange={(v) => setTaxRows(taxRows.map((r, j) => (j === i ? { ...r, rate: v } : r)))}
                       />
                       <button
-                        className="btn btn--retire"
+                        className="btn btn--retire btn--sm"
                         type="button"
                         aria-label={`Remove ${row.state || "row"}`}
                         onClick={() => setTaxRows(taxRows.filter((_, j) => j !== i))}
@@ -576,9 +573,9 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                       </button>
                     </div>
                   ))}
-                  <div className="jha__actions">
+                  <div>
                     <button
-                      className="btn btn--secondary"
+                      className="btn btn--secondary btn--sm"
                       type="button"
                       onClick={() => setTaxRows([...taxRows, { state: "", name: "", rate: "" }])}
                     >
@@ -596,7 +593,7 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                 </form>
               ) : (
                 <div className="jha__actions">
-                  <button className="btn btn--edit" type="button" onClick={openTax}>
+                  <button className="btn btn--edit btn--sm" type="button" onClick={openTax}>
                     Edit tax table
                   </button>
                 </div>
@@ -615,14 +612,12 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
             {config.delivery_contacts.length === 0 ? (
               <p className="muted">No delivery contacts configured.</p>
             ) : (
-              <div className="dash-grid">
+              <div className="po-config__contacts">
                 {config.delivery_contacts.map((ct) => (
-                  <section key={ct.name} className="card">
-                    <div className="po-config__entity">{ct.name}</div>
-                    <div className="dash-chips">
-                      {ct.phone && <span className="dash-chip">{ct.phone}</span>}
-                      {ct.email && <span className="dash-chip">{ct.email}</span>}
-                    </div>
+                  <section key={ct.name} className="po-config__contact">
+                    <div className="po-config__contact-name">{ct.name}</div>
+                    <div className="po-config__contact-phone">{ct.phone && <span>{ct.phone}</span>}</div>
+                    <div>{ct.email && <span>{ct.email}</span>}</div>
                   </section>
                 ))}
               </div>
@@ -630,10 +625,10 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
 
             {canManage &&
               (deliveryOpen ? (
-                <form className="accounts__editor" onSubmit={submitDelivery}>
+                <form className="accounts__editor po-config__editor office-fields" onSubmit={submitDelivery}>
                   <p className="muted">Name is required; phone and email are optional (an exact name pick fills them in the builder).</p>
                   {deliveryRows.map((row, i) => (
-                    <div className="po-config__tax-edit-row" key={i}>
+                    <div className="po-config__tax-edit-row po-config__tax-edit-row--contact" key={i}>
                       <FieldInput
                         label="Name"
                         value={row.name}
@@ -653,7 +648,7 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                         onChange={(v) => setDeliveryRows(deliveryRows.map((r, j) => (j === i ? { ...r, email: v } : r)))}
                       />
                       <button
-                        className="btn btn--retire"
+                        className="btn btn--retire btn--sm"
                         type="button"
                         aria-label={`Remove ${row.name || "contact"}`}
                         onClick={() => setDeliveryRows(deliveryRows.filter((_, j) => j !== i))}
@@ -662,9 +657,9 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                       </button>
                     </div>
                   ))}
-                  <div className="jha__actions">
+                  <div>
                     <button
-                      className="btn btn--secondary"
+                      className="btn btn--secondary btn--sm"
                       type="button"
                       onClick={() => setDeliveryRows([...deliveryRows, { name: "", phone: "", email: "" }])}
                     >
@@ -682,7 +677,7 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                 </form>
               ) : (
                 <div className="jha__actions">
-                  <button className="btn btn--edit" type="button" onClick={openDelivery}>
+                  <button className="btn btn--edit btn--sm" type="button" onClick={openDelivery}>
                     Edit delivery contacts
                   </button>
                 </div>
@@ -716,26 +711,26 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                 <h3 className="jha__section-title">Contractor (subcontracts)</h3>
                 {subConfig ? (
                   <>
-                    <div className="po-config__block">
-                      <div className="po-config__entity">{subConfig.contractor.entity}</div>
-                      {subConfig.contractor.address_lines.map((line, i) => (
-                        <div key={i} className="po-config__line muted">
-                          {line}
-                        </div>
-                      ))}
-                      {subConfig.contractor.phone && (
-                        <div className="po-config__line muted">{subConfig.contractor.phone}</div>
-                      )}
-                    </div>
-                    <div className="po-config__block">
-                      <div className="field__label">Signature &amp; prime</div>
-                      <div className="dash-chips">
-                        <span className="dash-chip">Signs as: {subConfig.contractor.signature_entity}</span>
-                        <span className="dash-chip">Default prime: {subConfig.contractor.prime_contractor_default}</span>
+                    <div className="po-config__pair">
+                      <div>
+                        <div className="po-config__entity">{subConfig.contractor.entity}</div>
+                        {subConfig.contractor.address_lines.map((line, i) => (
+                          <div key={i} className="po-config__line muted">
+                            {line}
+                          </div>
+                        ))}
+                        {subConfig.contractor.phone && (
+                          <div className="po-config__line muted">{subConfig.contractor.phone}</div>
+                        )}
+                      </div>
+                      <div>
+                        <div className="field__label">Signature &amp; prime</div>
+                        <div className="po-config__line">Signs as: {subConfig.contractor.signature_entity}</div>
+                        <div className="po-config__line">Default prime: {subConfig.contractor.prime_contractor_default}</div>
                       </div>
                     </div>
                     {contractorOpen ? (
-                      <form className="accounts__editor" onSubmit={submitContractor}>
+                      <form className="accounts__editor po-config__editor office-fields" onSubmit={submitContractor}>
                         <FieldInput label="Entity (required)" value={cf.entity} onChange={(v) => setCf({ ...cf, entity: v })} />
                         <FieldTextarea
                           label="Address lines (one per line)"
@@ -744,8 +739,9 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                           maxLength={1000}
                           onChange={(v) => setCf({ ...cf, address_lines: v })}
                         />
-                        <FieldInput label="Phone" value={cf.phone} onChange={(v) => setCf({ ...cf, phone: v })} />
+                        <FieldInput className="office-half" label="Phone" value={cf.phone} onChange={(v) => setCf({ ...cf, phone: v })} />
                         <FieldInput
+                          className="office-half"
                           label="Signature entity (required)"
                           value={cf.signature_entity}
                           onChange={(v) => setCf({ ...cf, signature_entity: v })}
@@ -766,7 +762,7 @@ export function PoConfigPage({ onBack }: { onBack: () => void }) {
                       </form>
                     ) : (
                       <div className="jha__actions">
-                        <button className="btn btn--edit" type="button" onClick={openContractor}>
+                        <button className="btn btn--edit btn--sm" type="button" onClick={openContractor}>
                           Edit contractor
                         </button>
                       </div>
@@ -904,11 +900,11 @@ export function ConfigStatusMonitor({ refreshSignal }: { refreshSignal?: number 
   }, [refreshSignal, load]);
 
   return (
-    <section className="card form-editor__monitor" aria-label="Config change status">
+    <section className="card form-editor__monitor po-config__monitor" aria-label="Config change status">
       <div className="form-editor__monitor-head">
         <h2 className="page__heading">Config change status</h2>
-        <div className="jha__actions" style={{ marginTop: 0 }}>
-          <button type="button" className="btn btn--secondary" onClick={() => void load()}>
+        <div>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => void load()}>
             Refresh
           </button>
         </div>

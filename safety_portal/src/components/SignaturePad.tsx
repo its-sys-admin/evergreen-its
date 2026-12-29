@@ -437,7 +437,7 @@ export function SignaturePad({
   const isEmpty = committed.length === 0;
 
   return (
-    <div className="sig">
+    <div className={`sig${isEmpty ? " sig--empty" : ""}`}>
       {/* A real <button>: the preview is the only route to signing, so it must be
           keyboard- and screen-reader-reachable. Its accessible name is set
           explicitly so it does not inherit the inner svg's. */}
@@ -470,7 +470,7 @@ export function SignaturePad({
       </button>
       <div className="sig__bar">
         <span className="sig__hint">{isEmpty ? "Tap to sign" : "Tap to edit"}</span>
-        <button type="button" className="btn btn--secondary" onClick={clear} disabled={isEmpty}>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={clear} disabled={isEmpty}>
           Clear
         </button>
       </div>

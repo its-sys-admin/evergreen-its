@@ -81,7 +81,7 @@ const STATUS_PILL: Record<api.PoStatus, string> = {
   approved: "dash-pill dash-pill--ok",
   sent: "dash-pill dash-pill--ok",
   superseded: "dash-pill",
-  canceled: "dash-pill dash-pill--danger",
+  canceled: "dash-pill",
 };
 
 const VARIANTS: [api.LineColumnVariant, string][] = [
@@ -922,45 +922,51 @@ export function PoBuilderPage({
     filed: "Filed ✓",
     refused: "Refused — see review",
   };
+  const ATTACHMENT_STATUS_PILL: Record<api.PoAttachment["status"], string> = {
+    pending: "dash-pill dash-pill--warn",
+    claimed: "dash-pill dash-pill--warn",
+    filed: "dash-pill dash-pill--ok",
+    refused: "dash-pill dash-pill--danger",
+  };
 
   // ── Render: line grid columns per variant ──────────────────────────────────────────────────────
   function lineHeaders() {
     if (variant === "per_watt") {
       return (
         <tr>
-          <th>#</th>
-          <th>Part #</th>
+          <th className="po-lines__no">#</th>
+          <th className="po-lines__part">Part #</th>
           <th>Description</th>
-          <th>Watts</th>
-          <th>Panels</th>
-          <th>Pallets</th>
-          <th>$/W</th>
-          <th>Extended</th>
-          <th />
+          <th className="po-lines__num">Watts</th>
+          <th className="po-lines__num">Panels</th>
+          <th className="po-lines__num">Pallets</th>
+          <th className="po-lines__num">$/W</th>
+          <th className="po-lines__ext">Extended</th>
+          <th className="po-lines__x" />
         </tr>
       );
     }
     if (variant === "lump_sum") {
       return (
         <tr>
-          <th>#</th>
+          <th className="po-lines__no">#</th>
           <th>Description</th>
-          <th>Amount</th>
-          <th>Extended</th>
-          <th />
+          <th className="po-lines__cost">Amount</th>
+          <th className="po-lines__ext">Extended</th>
+          <th className="po-lines__x" />
         </tr>
       );
     }
     return (
       <tr>
-        <th>#</th>
-        <th>Part #</th>
+        <th className="po-lines__no">#</th>
+        <th className="po-lines__part">Part #</th>
         <th>Description</th>
-        <th>Qty</th>
-        <th>Unit</th>
-        <th>Unit cost</th>
-        <th>Extended</th>
-        <th />
+        <th className="po-lines__num">Qty</th>
+        <th className="po-lines__unit">Unit</th>
+        <th className="po-lines__cost">Unit cost</th>
+        <th className="po-lines__ext">Extended</th>
+        <th className="po-lines__x" />
       </tr>
     );
   }
@@ -978,60 +984,83 @@ export function PoBuilderPage({
             }),
           )
         : "—";
-    const cell = (field: keyof LineForm, label: string, width?: number) => (
+    const cell = (field: keyof LineForm, label: string) => (
       <input
         className="field__input"
         aria-label={`Line ${i + 1} ${label}`}
         value={l[field]}
-        style={width ? { width } : undefined}
         onChange={(e) => setLine(i, { [field]: e.target.value })}
       />
     );
     return (
       <tr key={i}>
-        <td>{i + 1}</td>
-        {variant !== "lump_sum" ? <td>{cell("part_number", "part number", 110)}</td> : null}
-        <td>
-          {catalog.length > 0 ? (
-            <select
-              className="field__input"
-              aria-label={`Line ${i + 1} pick from catalog`}
-              value=""
-              onChange={(e) => {
-                const id = parseInt(e.target.value, 10);
-                if (Number.isSafeInteger(id)) applyCatalog(i, id);
-              }}
-            >
-              <option value="">— pick from catalog —</option>
-              {catalog.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.manufacturer ? `${m.manufacturer} · ` : ""}
-                  {m.model_id}
-                  {m.category ? ` (${m.category})` : ""}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          {cell("description", "description")}
+        <td className="po-lines__no">{i + 1}</td>
+        {variant !== "lump_sum" ? (
+          <td className="po-lines__part" data-cell="Part #">
+            {cell("part_number", "part number")}
+          </td>
+        ) : null}
+        <td className="po-lines__desc" data-cell="Description">
+          <div className="po-lines__pick">
+            {catalog.length > 0 ? (
+              <select
+                className="field__input"
+                aria-label={`Line ${i + 1} pick from catalog`}
+                value=""
+                onChange={(e) => {
+                  const id = parseInt(e.target.value, 10);
+                  if (Number.isSafeInteger(id)) applyCatalog(i, id);
+                }}
+              >
+                <option value="">— pick from catalog —</option>
+                {catalog.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.manufacturer ? `${m.manufacturer} · ` : ""}
+                    {m.model_id}
+                    {m.category ? ` (${m.category})` : ""}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {cell("description", "description")}
+          </div>
         </td>
         {variant === "per_watt" ? (
           <>
-            <td>{cell("watts", "watts", 90)}</td>
-            <td>{cell("panels", "panels", 80)}</td>
-            <td>{cell("pallets", "pallets", 80)}</td>
-            <td>{cell("ppw", "price per watt", 90)}</td>
+            <td className="po-lines__num" data-cell="Watts">
+              {cell("watts", "watts")}
+            </td>
+            <td className="po-lines__num" data-cell="Panels">
+              {cell("panels", "panels")}
+            </td>
+            <td className="po-lines__num" data-cell="Pallets">
+              {cell("pallets", "pallets")}
+            </td>
+            <td className="po-lines__num" data-cell="$/W">
+              {cell("ppw", "price per watt")}
+            </td>
           </>
         ) : variant === "lump_sum" ? (
-          <td>{cell("unit_cost", "amount", 110)}</td>
+          <td className="po-lines__cost" data-cell="Amount">
+            {cell("unit_cost", "amount")}
+          </td>
         ) : (
           <>
-            <td>{cell("qty", "quantity", 80)}</td>
-            <td>{cell("unit", "unit", 70)}</td>
-            <td>{cell("unit_cost", "unit cost", 110)}</td>
+            <td className="po-lines__num" data-cell="Qty">
+              {cell("qty", "quantity")}
+            </td>
+            <td className="po-lines__unit" data-cell="Unit">
+              {cell("unit", "unit")}
+            </td>
+            <td className="po-lines__cost" data-cell="Unit cost">
+              {cell("unit_cost", "unit cost")}
+            </td>
           </>
         )}
-        <td className="dash-table__name">{extended}</td>
-        <td>
+        <td className="dash-table__name po-lines__ext" data-cell="Extended">
+          {extended}
+        </td>
+        <td className="po-lines__x">
           <button
             type="button"
             className="btn btn--secondary"
@@ -1054,26 +1083,24 @@ export function PoBuilderPage({
   function trackerRow(p: api.PoListRow) {
     const vendor = vendorByKey.get(p.vendor_key);
     return (
-      <section key={p.id} className="card">
-        <div className="dash-card__head">
-          <h3 className="dash-card__title">{p.po_number ?? `Draft #${p.id}`}</h3>
+      <section key={p.id} className="card po-track__row">
+        <h3 className="dash-card__title po-track__no">{p.po_number ?? `Draft #${p.id}`}</h3>
+        <div className="po-track__status">
           <span className={STATUS_PILL[p.status] ?? "dash-pill"}>{STATUS_LABEL[p.status] ?? p.status}</span>
         </div>
-        <div className="dash-card__sub">
+        <div className="dash-card__sub po-track__what">
           {p.job_no} · {p.job_name || p.job_id || "—"} · {vendor?.vendor_name ?? p.vendor_key}
         </div>
-        <div className="dash-card__row">
-          <div className="dash-chips">
-            <span className="dash-chip">{formatCents(p.total_cents)}</span>
-            <span className="dash-chip">Updated {fmtDate(p.updated_at)}</span>
-            {p.supersedes_po_id !== null ? <span className="dash-chip">Supersedes #{p.supersedes_po_id}</span> : null}
-            {p.change_order_of !== null ? <span className="dash-chip">Change order of #{p.change_order_of}</span> : null}
-          </div>
+        <div className="po-track__money">{formatCents(p.total_cents)}</div>
+        <div className="po-track__meta">
+          <span>Updated {fmtDate(p.updated_at)}</span>
+          {p.supersedes_po_id !== null ? <span className="dash-chip">Supersedes #{p.supersedes_po_id}</span> : null}
+          {p.change_order_of !== null ? <span className="dash-chip">Change order of #{p.change_order_of}</span> : null}
         </div>
         {canManage ? (
-          <div className="dash-row">
+          <div className="po-track__actions">
             {p.status === "draft" ? (
-              <button className="btn btn--edit" disabled={busy} onClick={() => void openDraft(p.id)}>
+              <button className="btn btn--sm btn--edit" disabled={busy} onClick={() => void openDraft(p.id)}>
                 Open
               </button>
             ) : null}
@@ -1081,32 +1108,32 @@ export function PoBuilderPage({
                 A generated queued/pending_review record exits via the soft Cancel below, never a hard delete. */}
             {p.status === "draft" ? (
               armedDeleteId === p.id ? (
-                <button className="btn btn--retire" disabled={busy} onClick={() => void onDelete(p.id)}>
+                <button className="btn btn--sm btn--retire is-armed" disabled={busy} onClick={() => void onDelete(p.id)}>
                   Confirm delete
                 </button>
               ) : (
-                <button className="btn btn--retire" disabled={busy} onClick={() => setArmedDeleteId(p.id)}>
+                <button className="btn btn--sm btn--retire" disabled={busy} onClick={() => setArmedDeleteId(p.id)}>
                   Delete
                 </button>
               )
             ) : null}
             {p.status === "queued" || p.status === "pending_review" ? (
               armedCancelId === p.id ? (
-                <button className="btn btn--retire" disabled={busy} onClick={() => void onCancel(p.id)}>
+                <button className="btn btn--sm btn--retire is-armed" disabled={busy} onClick={() => void onCancel(p.id)}>
                   Confirm cancel
                 </button>
               ) : (
-                <button className="btn btn--retire" disabled={busy} onClick={() => setArmedCancelId(p.id)}>
+                <button className="btn btn--sm btn--retire" disabled={busy} onClick={() => setArmedCancelId(p.id)}>
                   Cancel PO
                 </button>
               )
             ) : null}
             {p.status === "sent" && p.change_order_of === null ? (
               <>
-                <button className="btn btn--primary" disabled={busy} onClick={() => void onSupersede(p.id)}>
+                <button className="btn btn--sm btn--primary" disabled={busy} onClick={() => void onSupersede(p.id)}>
                   Supersede
                 </button>{" "}
-                <button className="btn btn--secondary" disabled={busy} onClick={() => void onChangeOrder(p.id)}>
+                <button className="btn btn--sm btn--secondary" disabled={busy} onClick={() => void onChangeOrder(p.id)}>
                   Change order
                 </button>
               </>
@@ -1121,13 +1148,19 @@ export function PoBuilderPage({
   function fromEstimateRow(r: est.EstimateRow) {
     const vendor = r.vendor_key ? vendorByKey.get(r.vendor_key) : undefined;
     return (
-      <div key={r.id} className="dash-row">
-        <span className="dash-table__name">{r.filename}</span>
-        <span className="dash-chip">{r.job_no}</span>
-        {r.job_name ? <span className="dash-chip">{r.job_name}</span> : null}
-        <span className="dash-chip">{vendor?.vendor_name ?? r.vendor_key ?? "vendor unconfirmed"}</span>
-        <span className="dash-pill dash-pill--warn">{est.ESTIMATE_STATUS_LABEL[r.status] ?? r.status}</span>
-        <button className="btn btn--primary" disabled={busy} onClick={() => onReviewEstimate(r.id)}>
+      <div key={r.id} className="po-from-est__row">
+        <span className="po-from-est__what">
+          <span className="dash-table__name">{r.filename}</span>
+          <span className="dash-chips">
+            <span className="dash-chip">{r.job_no}</span>
+            {r.job_name ? <span className="dash-chip">{r.job_name}</span> : null}
+            <span className="dash-chip">{vendor?.vendor_name ?? r.vendor_key ?? "vendor unconfirmed"}</span>
+          </span>
+        </span>
+        <span>
+          <span className="dash-pill dash-pill--warn">{est.ESTIMATE_STATUS_LABEL[r.status] ?? r.status}</span>
+        </span>
+        <button className="btn btn--sm btn--primary" disabled={busy} onClick={() => onReviewEstimate(r.id)}>
           Review &amp; import
         </button>
       </div>
@@ -1136,89 +1169,91 @@ export function PoBuilderPage({
 
   const tracker = (
     <>
-      {canManage ? (
-        <section className="card dash-section" aria-label="Start a purchase order">
-          <div className="jha__actions">
-            <button
-              className="btn btn--primary"
-              onClick={() => {
-                resetForm();
-                setView("builder");
-              }}
-            >
-              + New purchase order
-            </button>
-            {fromEstOpen ? (
-              <button className="btn btn--secondary" onClick={() => setFromEstOpen(false)}>
-                Hide vendor estimates
+      <div className="po-track__bar">
+        {canManage ? (
+          <section className={fromEstOpen ? "card po-track__start--open" : undefined} aria-label="Start a purchase order">
+            <div className="po-track__start-actions">
+              <button
+                className="btn btn--primary"
+                onClick={() => {
+                  resetForm();
+                  setView("builder");
+                }}
+              >
+                + New purchase order
               </button>
-            ) : (
-              <button className="btn btn--secondary" onClick={() => void onOpenFromEstimate()}>
-                New PO from a vendor estimate
-              </button>
-            )}
-          </div>
-          {fromEstOpen ? (
-            fromEstRows === null ? (
-              <p className="muted">Loading estimates…</p>
-            ) : fromEstRows.length === 0 ? (
-              <>
-                <p className="muted">
-                  No estimates are ready to import. Upload a vendor quote on the Vendor Estimates
-                  tab — once screened, it appears here for review.
-                </p>
-                <button className="btn btn--secondary" onClick={onOpenEstimatesTab}>
-                  Open Vendor Estimates
+              {fromEstOpen ? (
+                <button className="btn btn--secondary" onClick={() => setFromEstOpen(false)}>
+                  Hide vendor estimates
                 </button>
-              </>
-            ) : (
-              <>
-                <p className="muted">
-                  Pick an estimate to review side-by-side against the source document — accepted
-                  lines become an editable draft PO that opens right back here.
-                </p>
-                {fromEstRows.map(fromEstimateRow)}
-              </>
-            )
-          ) : null}
-        </section>
-      ) : null}
+              ) : (
+                <button className="btn btn--secondary" onClick={() => void onOpenFromEstimate()}>
+                  New PO from a vendor estimate
+                </button>
+              )}
+            </div>
+            {fromEstOpen ? (
+              fromEstRows === null ? (
+                <p className="po-from-est__intro">Loading estimates…</p>
+              ) : fromEstRows.length === 0 ? (
+                <>
+                  <p className="po-from-est__intro">
+                    No estimates are ready to import. Upload a vendor quote on the Vendor Estimates
+                    tab — once screened, it appears here for review.
+                  </p>
+                  <button className="btn btn--secondary" onClick={onOpenEstimatesTab}>
+                    Open Vendor Estimates
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="po-from-est__intro">
+                    Pick an estimate to review side-by-side against the source document — accepted
+                    lines become an editable draft PO that opens right back here.
+                  </p>
+                  {fromEstRows.map(fromEstimateRow)}
+                </>
+              )
+            ) : null}
+          </section>
+        ) : null}
 
-      <label className="field">
-        <span className="field__label">Status</span>
-        <select
-          className="field__input"
-          aria-label="Status filter"
-          value={statusFilter}
-          onChange={(e) => {
-            const s = e.target.value as "all" | api.PoStatus;
-            setStatusFilter(s);
-            reloadPos(s === "all" ? undefined : s);
-          }}
-        >
-          <option value="all">All</option>
-          {(Object.keys(STATUS_LABEL) as api.PoStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
-      </label>
+        <label className="field po-track__filter">
+          <span className="field__label">Status</span>
+          <select
+            className="field__input"
+            aria-label="Status filter"
+            value={statusFilter}
+            onChange={(e) => {
+              const s = e.target.value as "all" | api.PoStatus;
+              setStatusFilter(s);
+              reloadPos(s === "all" ? undefined : s);
+            }}
+          >
+            <option value="all">All</option>
+            {(Object.keys(STATUS_LABEL) as api.PoStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {loading && pos.length === 0 ? (
         <p className="muted">Loading…</p>
       ) : pos.length === 0 ? (
         <div className="dash-empty">No purchase orders yet.</div>
       ) : (
-        <div className="dash-grid">{pos.map(trackerRow)}</div>
+        <div className="po-track">{pos.map(trackerRow)}</div>
       )}
     </>
   );
 
   // ── Render: the builder wizard ─────────────────────────────────────────────────────────────────
   const builder = (
-    <>
-      <div className="dash-row">
+    <div className="po-build">
+      <div className="dash-back-btn">
         <button
           className="btn btn--secondary"
           onClick={() => {
@@ -1228,64 +1263,74 @@ export function PoBuilderPage({
         >
           ← Back to the list
         </button>
-        {draftId !== null ? <span className="dash-pill">Editing draft #{draftId}</span> : null}
-        {supersedesPoId !== null ? <span className="dash-pill dash-pill--warn">Supersedes PO #{supersedesPoId}</span> : null}
-        {changeOrderOf !== null ? <span className="dash-pill dash-pill--warn">Change order CO{changeOrderOf.seq ?? "?"} of PO #{changeOrderOf.id}</span> : null}
+        <span className="dash-chips">
+          {draftId !== null ? <span className="dash-pill">Editing draft #{draftId}</span> : null}
+          {supersedesPoId !== null ? <span className="dash-pill dash-pill--warn">Supersedes PO #{supersedesPoId}</span> : null}
+          {changeOrderOf !== null ? <span className="dash-pill dash-pill--warn">Change order CO{changeOrderOf.seq ?? "?"} of PO #{changeOrderOf.id}</span> : null}
+        </span>
       </div>
 
       {/* 1 — Job */}
       <section className="card dash-section" aria-label="Step 1 — Job">
         <h3 className="jha__section-title">1 · Job</h3>
-        <label className="field">
-          <span className="field__label">Job</span>
-          <select className="field__input" aria-label="Job" value={jobId} onChange={(e) => void onJobSelect(e.target.value)}>
-            <option value="">— job —</option>
-            {jobs.map((j) => (
-              <option key={j.job_id} value={j.job_id}>
-                {j.project_name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="jha__grid">
+        <div className="po-fields po-fields--lead">
+          <label className="field">
+            <span className="field__label">Job</span>
+            <select className="field__input" aria-label="Job" value={jobId} onChange={(e) => void onJobSelect(e.target.value)}>
+              <option value="">— job —</option>
+              {jobs.map((j) => (
+                <option key={j.job_id} value={j.job_id}>
+                  {j.project_name}
+                </option>
+              ))}
+            </select>
+          </label>
           <FieldInput label="Job number (YYYY.NNN)" value={jobNo} onChange={(v) => setJobNo(v)} maxLength={8} />
           <FieldInput label="Site / phase" value={sitePhase} onChange={(v) => setSitePhase(v)} maxLength={4} />
         </div>
         {jobNo && !JOB_NO_RE.test(jobNo.trim()) ? (
-          <p className="muted">The job number must look like 2023.126 (year.number).</p>
+          <p className="po-build__hint po-build__hint--bad">The job number must look like 2023.126 (year.number).</p>
         ) : null}
-        <h4 className="dash-card__label">Ship to</h4>
-        <FieldInput label="Site / receiving name" value={shipToName} onChange={setShipToName} maxLength={256} />
-        <FieldInput label="Address" value={shipToAddress} onChange={setShipToAddress} maxLength={512} />
-        <div className="jha__grid">
-          <FieldInput label="City" value={shipToCity} onChange={setShipToCity} maxLength={256} />
-          <label className="field">
-            <span className="field__label">State (2-letter)</span>
-            <input
-              className="field__input"
-              aria-label="Ship-to state"
-              value={shipToState}
-              maxLength={2}
-              onChange={(e) => {
-                touchMoney();
-                setShipToState(e.target.value.toUpperCase());
-              }}
-            />
-          </label>
-          <FieldInput label="ZIP" value={shipToZip} onChange={setShipToZip} maxLength={16} />
-        </div>
-        {taxBadge ? <span className={taxBadge.cls}>{taxBadge.text}</span> : null}
-        <h4 className="dash-card__label">Delivery contact</h4>
-        <div className="jha__grid">
-          <FieldInput
-            label="Name"
-            value={deliveryName}
-            onChange={onDeliveryNameChange}
-            maxLength={256}
-            listId={deliveryContacts.length > 0 ? "po-delivery-contact-options" : undefined}
-          />
-          <FieldInput label="Phone" value={deliveryPhone} onChange={setDeliveryPhone} maxLength={40} />
-          <FieldInput label="Email" value={deliveryEmail} onChange={setDeliveryEmail} maxLength={320} />
+        <div className="po-build__pair">
+          <div className="po-build__group">
+            <h4 className="po-build__sub">Ship to</h4>
+            <div className="po-fields">
+              <FieldInput label="Site / receiving name" value={shipToName} onChange={setShipToName} maxLength={256} />
+              <FieldInput label="Address" value={shipToAddress} onChange={setShipToAddress} maxLength={512} />
+            </div>
+            <div className="po-fields po-fields--lead">
+              <FieldInput label="City" value={shipToCity} onChange={setShipToCity} maxLength={256} />
+              <label className="field">
+                <span className="field__label">State (2-letter)</span>
+                <input
+                  className="field__input"
+                  aria-label="Ship-to state"
+                  value={shipToState}
+                  maxLength={2}
+                  onChange={(e) => {
+                    touchMoney();
+                    setShipToState(e.target.value.toUpperCase());
+                  }}
+                />
+              </label>
+              <FieldInput label="ZIP" value={shipToZip} onChange={setShipToZip} maxLength={16} />
+            </div>
+            {taxBadge ? <span className={taxBadge.cls}>{taxBadge.text}</span> : null}
+          </div>
+          <div className="po-build__group">
+            <h4 className="po-build__sub">Delivery contact</h4>
+            <div className="po-fields">
+              <FieldInput
+                label="Name"
+                value={deliveryName}
+                onChange={onDeliveryNameChange}
+                maxLength={256}
+                listId={deliveryContacts.length > 0 ? "po-delivery-contact-options" : undefined}
+              />
+              <FieldInput label="Phone" value={deliveryPhone} onChange={setDeliveryPhone} maxLength={40} />
+              <FieldInput label="Email" value={deliveryEmail} onChange={setDeliveryEmail} maxLength={320} />
+            </div>
+          </div>
         </div>
         {/* The configured-contact suggestions (Feature C). A pick fills phone/email via
             onDeliveryNameChange's exact-match; free text stays fully accepted. */}
@@ -1301,31 +1346,39 @@ export function PoBuilderPage({
       {/* 2 — Vendor */}
       <section className="card dash-section" aria-label="Step 2 — Vendor">
         <h3 className="jha__section-title">2 · Vendor</h3>
-        <div className="mats-cat-filter" role="group" aria-label="Filter vendors by region">
-          {REGIONS.map((r) => (
-            <button
-              key={r}
-              type="button"
-              className={`mats-cat-filter__chip${regionFilter === r ? " mats-cat-filter__chip--active" : ""}`}
-              aria-pressed={regionFilter === r}
-              onClick={() => setRegionFilter(regionFilter === r ? null : r)}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-        <div className="mats-cat-filter" role="group" aria-label="Filter vendors by supply category">
-          {SUPPLY_CATEGORIES.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={`mats-cat-filter__chip${categoryFilter === key ? " mats-cat-filter__chip--active" : ""}`}
-              aria-pressed={categoryFilter === key}
-              onClick={() => setCategoryFilter(categoryFilter === key ? null : key)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="po-vendor-pick__filters">
+          <div className="po-vendor-pick__group">
+            <span className="dash-card__label" aria-hidden="true">Filter vendors by region</span>
+            <div className="mats-cat-filter" role="group" aria-label="Filter vendors by region">
+              {REGIONS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={`mats-cat-filter__chip${regionFilter === r ? " mats-cat-filter__chip--active" : ""}`}
+                  aria-pressed={regionFilter === r}
+                  onClick={() => setRegionFilter(regionFilter === r ? null : r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="po-vendor-pick__group">
+            <span className="dash-card__label" aria-hidden="true">Filter vendors by supply category</span>
+            <div className="mats-cat-filter" role="group" aria-label="Filter vendors by supply category">
+              {SUPPLY_CATEGORIES.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`mats-cat-filter__chip${categoryFilter === key ? " mats-cat-filter__chip--active" : ""}`}
+                  aria-pressed={categoryFilter === key}
+                  onClick={() => setCategoryFilter(categoryFilter === key ? null : key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
         {filteredVendors.length === 0 ? (
           <div className="dash-empty">No active vendors match the filters.</div>
@@ -1334,7 +1387,7 @@ export function PoBuilderPage({
             {filteredVendors.map((v) => (
               <div
                 key={v.vendor_key}
-                className={`dash-row dash-row--click${v.vendor_key === vendorKey ? " po-vendor-pick__row--selected" : ""}`}
+                className={`po-vendor-pick__row${v.vendor_key === vendorKey ? " po-vendor-pick__row--selected" : ""}`}
               >
                 <button
                   type="button"
@@ -1343,12 +1396,14 @@ export function PoBuilderPage({
                   onClick={() => onVendorSelect(v)}
                 >
                   <span className="dash-table__name">{v.vendor_name}</span>{" "}
-                  {v.region ? <span className="dash-chip">{v.region}</span> : null}
-                  {v.supply_categories.slice(0, 4).map((c) => (
-                    <span key={c} className="dash-chip">
-                      {categoryLabel(c)}
-                    </span>
-                  ))}
+                  <span className="dash-chips po-vendor-pick__tags">
+                    {v.region ? <span className="dash-chip">{v.region}</span> : null}
+                    {v.supply_categories.slice(0, 4).map((c) => (
+                      <span key={c} className="dash-chip">
+                        {categoryLabel(c)}
+                      </span>
+                    ))}
+                  </span>
                   {v.vendor_key === vendorKey ? <span className="dash-pill dash-pill--ok">Selected</span> : null}
                 </button>
               </div>
@@ -1360,12 +1415,12 @@ export function PoBuilderPage({
       {/* 3 — Line items */}
       <section className="card dash-section" aria-label="Step 3 — Line items">
         <h3 className="jha__section-title">3 · Line items</h3>
-        <div className="mats-cat-filter" role="group" aria-label="Line-item layout">
+        <div className="po-seg" role="group" aria-label="Line-item layout">
           {VARIANTS.map(([key, label]) => (
             <button
               key={key}
               type="button"
-              className={`mats-cat-filter__chip${variant === key ? " mats-cat-filter__chip--active" : ""}`}
+              className={`po-seg__opt${variant === key ? " po-seg__opt--on" : ""}`}
               aria-pressed={variant === key}
               onClick={() => {
                 touchMoney();
@@ -1376,11 +1431,11 @@ export function PoBuilderPage({
             </button>
           ))}
         </div>
-        <table className="dash-table po-lines">
+        <table className={`dash-table po-lines${variant === "per_watt" ? " po-lines--watt" : ""}`}>
           <thead>{lineHeaders()}</thead>
           <tbody>{lines.map(lineRow)}</tbody>
         </table>
-        <div className="jha__actions">
+        <div className="po-lines__add">
           <button type="button" className="btn btn--secondary" onClick={addLine}>
             + Add a line
           </button>
@@ -1390,78 +1445,80 @@ export function PoBuilderPage({
       {/* 4 — Totals */}
       <section className="card dash-section" aria-label="Step 4 — Totals">
         <h3 className="jha__section-title">4 · Totals</h3>
-        <div className="jha__grid">
-          <label className="field">
-            <span className="field__label">Tax</span>
-            <select
-              className="field__input"
-              aria-label="Tax mode"
-              value={taxMode}
-              onChange={(e) => {
-                touchMoney();
-                setTaxMode(e.target.value as api.TaxMode);
-              }}
-            >
-              {TAX_MODES.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {taxMode === "override" ? (
+        <div className="po-totals__split">
+          <div className="po-fields po-fields--2">
             <label className="field">
-              <span className="field__label">Override rate (%)</span>
-              <input
+              <span className="field__label">Tax</span>
+              <select
                 className="field__input"
-                aria-label="Tax override percent"
-                value={taxOverridePct}
-                maxLength={6}
+                aria-label="Tax mode"
+                value={taxMode}
                 onChange={(e) => {
                   touchMoney();
-                  setTaxOverridePct(e.target.value);
+                  setTaxMode(e.target.value as api.TaxMode);
+                }}
+              >
+                {TAX_MODES.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {taxMode === "override" ? (
+              <label className="field">
+                <span className="field__label">Override rate (%)</span>
+                <input
+                  className="field__input"
+                  aria-label="Tax override percent"
+                  value={taxOverridePct}
+                  maxLength={6}
+                  onChange={(e) => {
+                    touchMoney();
+                    setTaxOverridePct(e.target.value);
+                  }}
+                />
+              </label>
+            ) : null}
+            <label className="field">
+              <span className="field__label">Shipping ($)</span>
+              <input
+                className="field__input"
+                aria-label="Shipping dollars"
+                value={shipping}
+                maxLength={14}
+                onChange={(e) => {
+                  touchMoney();
+                  setShipping(e.target.value);
                 }}
               />
             </label>
-          ) : null}
-          <label className="field">
-            <span className="field__label">Shipping ($)</span>
-            <input
-              className="field__input"
-              aria-label="Shipping dollars"
-              value={shipping}
-              maxLength={14}
-              onChange={(e) => {
-                touchMoney();
-                setShipping(e.target.value);
-              }}
-            />
-          </label>
-        </div>
-        <div className="po-totals" aria-label="Totals panel">
-          {displayTotals ? (
-            <>
-              <div className="dash-card__row">
-                <span className="dash-card__label">Subtotal</span>
-                <span className="dash-table__name">{formatCents(displayTotals.subtotal_cents)}</span>
-              </div>
-              <div className="dash-card__row">
-                <span className="dash-card__label">Tax ({bpToInput(displayTotals.tax_rate_bp)}%)</span>
-                <span className="dash-table__name">{formatCents(displayTotals.tax_cents)}</span>
-              </div>
-              <div className="dash-card__row">
-                <span className="dash-card__label">Shipping</span>
-                <span className="dash-table__name">{formatCents(shippingCents ?? 0)}</span>
-              </div>
-              <div className="dash-card__row">
-                <span className="dash-card__label">Total</span>
-                <span className="dash-table__name">{formatCents(displayTotals.total_cents)}</span>
-              </div>
-              {serverTotals ? <p className="muted">Totals confirmed by the server for the saved draft.</p> : null}
-            </>
-          ) : (
-            <p className="muted">Totals appear once every line and the tax basis are valid.</p>
-          )}
+          </div>
+          <div className="po-totals" aria-label="Totals panel">
+            {displayTotals ? (
+              <>
+                <div className="dash-card__row">
+                  <span className="dash-card__label">Subtotal</span>
+                  <span className="dash-table__name">{formatCents(displayTotals.subtotal_cents)}</span>
+                </div>
+                <div className="dash-card__row">
+                  <span className="dash-card__label">Tax ({bpToInput(displayTotals.tax_rate_bp)}%)</span>
+                  <span className="dash-table__name">{formatCents(displayTotals.tax_cents)}</span>
+                </div>
+                <div className="dash-card__row">
+                  <span className="dash-card__label">Shipping</span>
+                  <span className="dash-table__name">{formatCents(shippingCents ?? 0)}</span>
+                </div>
+                <div className="dash-card__row po-totals__grand">
+                  <span className="dash-card__label">Total</span>
+                  <span className="dash-table__name">{formatCents(displayTotals.total_cents)}</span>
+                </div>
+                {serverTotals ? <p className="po-build__hint">Totals confirmed by the server for the saved draft.</p> : null}
+              </>
+            ) : (
+              <p className="po-build__hint">Totals appear once every line and the tax basis are valid.</p>
+            )}
+          </div>
         </div>
       </section>
 
@@ -1472,13 +1529,13 @@ export function PoBuilderPage({
           // Operator-ratified Q3: every CO declares delta vs restatement semantics as the
           // scope text's FIRST LINE (seeded delta at clone; swapped here). The sentence
           // rides sow_text — signed by the po:v1 canonical, rendered on the document.
-          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }} role="radiogroup" aria-label="Change-order scope declaration">
+          <fieldset className="field po-choice" role="radiogroup" aria-label="Change-order scope declaration">
             <span className="field__label">What this change order's pricing covers</span>
             {[
               { s: CO_SCOPE_PO_DELTA, label: "The change only — the original order otherwise stands" },
               { s: CO_SCOPE_PO_RESTATEMENT, label: "The complete order, restated as revised" },
             ].map((opt) => (
-              <label key={opt.label} style={{ display: "block" }}>
+              <label key={opt.label} className="po-choice__opt">
                 <input type="radio" name="co-scope" checked={sow.startsWith(opt.s)}
                        onChange={() => {
                          let rest = sow;
@@ -1491,7 +1548,7 @@ export function PoBuilderPage({
               </label>
             ))}
             {!sow.startsWith(CO_SCOPE_PO_DELTA) && !sow.startsWith(CO_SCOPE_PO_RESTATEMENT) && (
-              <p className="muted">
+              <p className="po-build__hint po-build__hint--bad">
                 Choose one — it becomes the first line of the scope text, and Generate requires
                 it. (If the scope text is at its length limit, trim it first.)
               </p>
@@ -1502,104 +1559,108 @@ export function PoBuilderPage({
           <span className="field__label">Scope of work</span>
           <textarea className="field__textarea" aria-label="Scope of work" value={sow} maxLength={8192} rows={5} onChange={(e) => setSow(e.target.value)} />
         </label>
-        <label className="field">
-          <span className="field__label">Delivery instructions</span>
-          <textarea
-            className="field__textarea"
-            aria-label="Delivery instructions"
-            value={deliveryInstructions}
-            maxLength={4000}
-            rows={3}
-            onChange={(e) => setDeliveryInstructions(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span className="field__label">Payment terms (invoice routing pre-filled)</span>
-          <textarea
-            className="field__textarea"
-            aria-label="Payment terms"
-            value={paymentTerms}
-            maxLength={2000}
-            rows={3}
-            onChange={(e) => setPaymentTerms(e.target.value)}
-          />
-        </label>
-      </section>
-
-      {/* 6 — Terms */}
-      <section className="card dash-section" aria-label="Step 6 — Terms">
-        <h3 className="jha__section-title">6 · Terms &amp; conditions</h3>
-        <label className="field">
-          <span className="field__label">Terms profile{selectedVendor?.default_terms_profile ? " (vendor default preselected)" : ""}</span>
-          <select
-            className="field__input"
-            aria-label="Terms profile"
-            value={termsProfileId}
-            onChange={(e) => setTermsProfileId(e.target.value)}
-          >
-            <option value="">— terms profile —</option>
-            {terms.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-                {t.current_version ? ` (v${t.current_version})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        {selectedTerms ? (
-          <>
-            <p className="muted">{selectedTerms.description}</p>
-            {selectedTerms.kind === "attach" && selectedTerms.render_line ? (
-              <div className="dash-card__row">
-                <span className="dash-card__label">Rendered reference line</span>
-                <span>{selectedTerms.render_line}</span>
-              </div>
-            ) : null}
-            {selectedTerms.kind === "attach" && selectedVendor?.gtc_reference ? (
-              <div className="dash-card__row">
-                <span className="dash-card__label">Vendor GTC</span>
-                <span>{selectedVendor.gtc_reference}</span>
-              </div>
-            ) : null}
-          </>
-        ) : null}
-      </section>
-
-      {/* 7 — Supersedes (optional) */}
-      <section className="card dash-section" aria-label="Step 7 — Supersedes">
-        <h3 className="jha__section-title">7 · Supersedes (optional)</h3>
-        {changeOrderOf !== null ? (
-          <p className="muted">
-            This draft is change order CO{changeOrderOf.seq ?? "?"} of PO #{changeOrderOf.id} — the
-            original PO stays in force; this document carries the change. Its number is minted at
-            generate as the original&apos;s number + -CO{changeOrderOf.seq ?? "n"}.
-          </p>
-        ) : supersedesPoId !== null ? (
-          <p className="muted">This draft supersedes PO #{supersedesPoId} — the old PO stays in force until this one is sent.</p>
-        ) : sentPos.length === 0 ? (
-          <p className="muted">No sent POs to supersede.</p>
-        ) : (
+        <div className="po-fields po-fields--2">
           <label className="field">
-            <span className="field__label">Replace a sent PO (clones it into a fresh draft)</span>
+            <span className="field__label">Delivery instructions</span>
+            <textarea
+              className="field__textarea"
+              aria-label="Delivery instructions"
+              value={deliveryInstructions}
+              maxLength={4000}
+              rows={3}
+              onChange={(e) => setDeliveryInstructions(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span className="field__label">Payment terms (invoice routing pre-filled)</span>
+            <textarea
+              className="field__textarea"
+              aria-label="Payment terms"
+              value={paymentTerms}
+              maxLength={2000}
+              rows={3}
+              onChange={(e) => setPaymentTerms(e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <div className="po-build__steps">
+        {/* 6 — Terms */}
+        <section className="card dash-section" aria-label="Step 6 — Terms">
+          <h3 className="jha__section-title">6 · Terms &amp; conditions</h3>
+          <label className="field">
+            <span className="field__label">Terms profile{selectedVendor?.default_terms_profile ? " (vendor default preselected)" : ""}</span>
             <select
               className="field__input"
-              aria-label="Supersede a sent PO"
-              value=""
-              onChange={(e) => {
-                const id = parseInt(e.target.value, 10);
-                if (Number.isSafeInteger(id)) void onSupersede(id);
-              }}
+              aria-label="Terms profile"
+              value={termsProfileId}
+              onChange={(e) => setTermsProfileId(e.target.value)}
             >
-              <option value="">— sent PO —</option>
-              {sentPos.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.po_number ?? `#${p.id}`} · {p.job_name || p.job_no} · {formatCents(p.total_cents)}
+              <option value="">— terms profile —</option>
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                  {t.current_version ? ` (v${t.current_version})` : ""}
                 </option>
               ))}
             </select>
           </label>
-        )}
-      </section>
+          {selectedTerms ? (
+            <>
+              <p className="po-build__hint">{selectedTerms.description}</p>
+              {selectedTerms.kind === "attach" && selectedTerms.render_line ? (
+                <div className="dash-card__row">
+                  <span className="dash-card__label">Rendered reference line</span>
+                  <span>{selectedTerms.render_line}</span>
+                </div>
+              ) : null}
+              {selectedTerms.kind === "attach" && selectedVendor?.gtc_reference ? (
+                <div className="dash-card__row">
+                  <span className="dash-card__label">Vendor GTC</span>
+                  <span>{selectedVendor.gtc_reference}</span>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+
+        {/* 7 — Supersedes (optional) */}
+        <section className="card dash-section" aria-label="Step 7 — Supersedes">
+          <h3 className="jha__section-title">7 · Supersedes (optional)</h3>
+          {changeOrderOf !== null ? (
+            <p className="po-build__hint">
+              This draft is change order CO{changeOrderOf.seq ?? "?"} of PO #{changeOrderOf.id} — the
+              original PO stays in force; this document carries the change. Its number is minted at
+              generate as the original&apos;s number + -CO{changeOrderOf.seq ?? "n"}.
+            </p>
+          ) : supersedesPoId !== null ? (
+            <p className="po-build__hint">This draft supersedes PO #{supersedesPoId} — the old PO stays in force until this one is sent.</p>
+          ) : sentPos.length === 0 ? (
+            <p className="po-build__hint">No sent POs to supersede.</p>
+          ) : (
+            <label className="field">
+              <span className="field__label">Replace a sent PO (clones it into a fresh draft)</span>
+              <select
+                className="field__input"
+                aria-label="Supersede a sent PO"
+                value=""
+                onChange={(e) => {
+                  const id = parseInt(e.target.value, 10);
+                  if (Number.isSafeInteger(id)) void onSupersede(id);
+                }}
+              >
+                <option value="">— sent PO —</option>
+                {sentPos.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.po_number ?? `#${p.id}`} · {p.job_name || p.job_no} · {formatCents(p.total_cents)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </section>
+      </div>
 
       {/* 8 — Attachments (Feature B — the "end of the workflow" attachment field). Files ride
           the SAVED draft in the send-free D1 pool and are §34-screened on the Mac after the PO
@@ -1608,28 +1669,28 @@ export function PoBuilderPage({
       <section className="card dash-section" aria-label="Step 8 — Attachments">
         <h3 className="jha__section-title">8 · Attachments (specs, drawings, docs)</h3>
         {draftId === null ? (
-          <p className="muted">Save the draft first — attachments ride the saved draft and file with the PO.</p>
+          <p className="po-build__hint">Save the draft first — attachments ride the saved draft and file with the PO.</p>
         ) : (
           <>
             {attachments.length > 0 ? (
-              <table className="dash-table">
+              <table className="dash-table po-attach">
                 <thead>
                   <tr>
                     <th>File</th>
-                    <th>Size</th>
-                    <th>Status</th>
-                    <th />
+                    <th className="po-attach__size">Size</th>
+                    <th className="po-attach__status">Status</th>
+                    <th className="po-attach__x" />
                   </tr>
                 </thead>
                 <tbody>
                   {attachments.map((a) => (
                     <tr key={a.id}>
-                      <td className="dash-table__name">{a.filename}</td>
-                      <td>{formatBytes(a.size_bytes)}</td>
-                      <td>
-                        <span className="dash-pill">{ATTACHMENT_STATUS_LABEL[a.status] ?? a.status}</span>
+                      <td className="dash-table__name po-attach__file">{a.filename}</td>
+                      <td className="po-attach__size">{formatBytes(a.size_bytes)}</td>
+                      <td className="po-attach__status">
+                        <span className={ATTACHMENT_STATUS_PILL[a.status] ?? "dash-pill"}>{ATTACHMENT_STATUS_LABEL[a.status] ?? a.status}</span>
                       </td>
-                      <td>
+                      <td className="po-attach__x">
                         <button
                           type="button"
                           className="btn btn--retire"
@@ -1645,7 +1706,7 @@ export function PoBuilderPage({
                 </tbody>
               </table>
             ) : (
-              <p className="muted">No attachments yet.</p>
+              <p className="po-build__hint">No attachments yet.</p>
             )}
             {canManage ? (
               <label className="field">
@@ -1653,7 +1714,7 @@ export function PoBuilderPage({
                   Add files (PDF, JPG, PNG, DOCX, XLSX — up to 10 MB each, max {api.MAX_ATTACHMENTS_PER_PO})
                 </span>
                 <input
-                  className="field__input"
+                  className="field__input estimate-file"
                   type="file"
                   aria-label="Attach files"
                   accept={api.ATTACHMENT_ACCEPT}
@@ -1666,7 +1727,7 @@ export function PoBuilderPage({
                 />
               </label>
             ) : null}
-            <p className="muted">
+            <p className="po-build__hint">
               Attachments are security-screened before filing; clean files land in the job's Box
               folder beside the PO and on the PO ledger row.
             </p>
@@ -1677,80 +1738,85 @@ export function PoBuilderPage({
       {/* 9 — Review & generate */}
       <section className="card dash-section" aria-label="Step 9 — Review and generate">
         <h3 className="jha__section-title">9 · Review &amp; generate</h3>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Job</span>
-          <span>
-            {jobName || "—"} · {jobNo || "—"} · phase {sitePhase || "—"}
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Ship to</span>
-          <span>
-            {[shipToName, shipToAddress, shipToCity, stateUpper, shipToZip].filter(Boolean).join(", ") || "—"}
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Delivery contact</span>
-          <span>{[deliveryName, deliveryPhone, deliveryEmail].filter(Boolean).join(" · ") || "—"}</span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Vendor</span>
-          <span>{selectedVendor ? `${selectedVendor.vendor_name} (${selectedVendor.vendor_key})` : "—"}</span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Line items</span>
-          <span>
-            {validLines.length} of {lines.length} valid · {VARIANTS.find(([k]) => k === variant)?.[1]}
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Tax</span>
-          <span>
-            {TAX_MODES.find(([k]) => k === taxMode)?.[1]}
-            {displayTotals ? ` — ${bpToInput(displayTotals.tax_rate_bp)}%` : ""}
-            {taxMode === "auto" && stateNames[stateUpper] ? ` (${stateNames[stateUpper]})` : ""}
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Totals</span>
-          <span className="dash-table__name">
-            {displayTotals
-              ? `${formatCents(displayTotals.subtotal_cents)} + tax ${formatCents(displayTotals.tax_cents)} + shipping ${formatCents(shippingCents ?? 0)} = ${formatCents(displayTotals.total_cents)}`
-              : "—"}
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Terms</span>
-          <span>{selectedTerms ? `${selectedTerms.label}${selectedTerms.current_version ? ` v${selectedTerms.current_version}` : ""}` : "—"}</span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Attachments</span>
-          <span>{attachments.length === 0 ? "None" : `${attachments.length} file${attachments.length === 1 ? "" : "s"} (screened before filing)`}</span>
-        </div>
-        {sow ? (
+        <div className="po-review">
           <div className="dash-card__row">
-            <span className="dash-card__label">Scope of work</span>
-            <span>{sow}</span>
+            <span className="dash-card__label">Job</span>
+            <span>
+              {jobName || "—"} · {jobNo || "—"} · phase {sitePhase || "—"}
+            </span>
           </div>
-        ) : null}
-        {deliveryInstructions ? (
           <div className="dash-card__row">
-            <span className="dash-card__label">Delivery instructions</span>
-            <span>{deliveryInstructions}</span>
+            <span className="dash-card__label">Ship to</span>
+            <span>
+              {[shipToName, shipToAddress, shipToCity, stateUpper, shipToZip].filter(Boolean).join(", ") || "—"}
+            </span>
           </div>
-        ) : null}
-        {paymentTerms ? (
           <div className="dash-card__row">
-            <span className="dash-card__label">Payment terms</span>
-            <span>{paymentTerms}</span>
+            <span className="dash-card__label">Delivery contact</span>
+            <span>{[deliveryName, deliveryPhone, deliveryEmail].filter(Boolean).join(" · ") || "—"}</span>
           </div>
-        ) : null}
-        <div className="jha__grid">
+          <div className="dash-card__row">
+            <span className="dash-card__label">Vendor</span>
+            <span>{selectedVendor ? `${selectedVendor.vendor_name} (${selectedVendor.vendor_key})` : "—"}</span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Line items</span>
+            <span>
+              {validLines.length} of {lines.length} valid · {VARIANTS.find(([k]) => k === variant)?.[1]}
+            </span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Tax</span>
+            <span>
+              {TAX_MODES.find(([k]) => k === taxMode)?.[1]}
+              {displayTotals ? ` — ${bpToInput(displayTotals.tax_rate_bp)}%` : ""}
+              {taxMode === "auto" && stateNames[stateUpper] ? ` (${stateNames[stateUpper]})` : ""}
+            </span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Totals</span>
+            <span className="dash-table__name po-review__sum">
+              {displayTotals
+                ? <>
+                    {`${formatCents(displayTotals.subtotal_cents)} + tax ${formatCents(displayTotals.tax_cents)} + shipping ${formatCents(shippingCents ?? 0)} = `}
+                    <strong className="po-review__total">{formatCents(displayTotals.total_cents)}</strong>
+                  </>
+                : "—"}
+            </span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Terms</span>
+            <span>{selectedTerms ? `${selectedTerms.label}${selectedTerms.current_version ? ` v${selectedTerms.current_version}` : ""}` : "—"}</span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Attachments</span>
+            <span>{attachments.length === 0 ? "None" : `${attachments.length} file${attachments.length === 1 ? "" : "s"} (screened before filing)`}</span>
+          </div>
+          {sow ? (
+            <div className="dash-card__row po-review__text">
+              <span className="dash-card__label">Scope of work</span>
+              <span>{sow}</span>
+            </div>
+          ) : null}
+          {deliveryInstructions ? (
+            <div className="dash-card__row po-review__text">
+              <span className="dash-card__label">Delivery instructions</span>
+              <span>{deliveryInstructions}</span>
+            </div>
+          ) : null}
+          {paymentTerms ? (
+            <div className="dash-card__row po-review__text">
+              <span className="dash-card__label">Payment terms</span>
+              <span>{paymentTerms}</span>
+            </div>
+          ) : null}
+        </div>
+        <div className="po-fields po-fields--3 po-review__sign">
           <FieldInput label="Approver name" value={approverName} onChange={setApproverName} maxLength={256} />
           <FieldInput label="Approver title" value={approverTitle} onChange={setApproverTitle} maxLength={256} />
         </div>
         {canManage ? (
-          <div className="jha__actions">
+          <div className="po-build__actions">
             <button className="btn btn--secondary" disabled={busy} onClick={() => void onSaveDraft()}>
               {busy ? "Working…" : "Save draft"}
             </button>
@@ -1760,12 +1826,12 @@ export function PoBuilderPage({
           </div>
         ) : null}
       </section>
-    </>
+    </div>
   );
 
   return (
     <>
-      <p className="dash__intro">
+      <p className="dash__intro po-build__intro">
         Build a vendor purchase order — line items, tax, and terms — then track it from draft through
         render, review, and send. Generated POs queue for the Mac-side renderer; sending always goes
         through human approval.
