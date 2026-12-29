@@ -97,15 +97,15 @@ export function PersonnelDetailView({
     <PageShell onHome={onHome}>
       {back}
 
-      <div className="dash-detail__head">
+      <div className="dash-detail__head personnel-detail__head">
         <h2 className="page__heading">{person.name}</h2>
         {person.current_job && (
           <span className="dash-pill dash-pill--ok">Placed on {person.current_job_name ?? person.current_job}</span>
         )}
       </div>
-      <div className="dash-chips">
-        <span className="dash-chip">{person.trade || "No trade"}</span>
-        <span className="dash-chip">{person.username ? `@${person.username}` : "No account linked"}</span>
+      <div className="personnel-detail__facts">
+        <span>{person.trade || "No trade"}</span>
+        <span className="muted">{person.username ? `@${person.username}` : "No account linked"}</span>
       </div>
       {error && <div className="banner banner--err">{error}</div>}
 
@@ -115,22 +115,22 @@ export function PersonnelDetailView({
           <div className="dash-unavail">No time logged.</div>
         ) : (
           <>
-            <table className="dash-table">
+            <table className="dash-table personnel-hours">
               <thead>
                 <tr>
                   <th>Job</th>
                   <th>Work started</th>
                   <th>Work ended</th>
-                  <th>Hours</th>
+                  <th className="personnel-hours__num">Hours</th>
                 </tr>
               </thead>
               <tbody>
                 {person.time_entries.map((e) => (
                   <tr key={e.uuid} className="dash-row">
-                    <td>{e.project_name ?? e.job_id}</td>
-                    <td>{fmtDateTime(e.work_started_at)}</td>
-                    <td>{fmtDateTime(e.work_ended_at)}</td>
-                    <td>{fmtHours(e.hours)}</td>
+                    <td className="personnel-hours__job">{e.project_name ?? e.job_id}</td>
+                    <td data-cell="Work started">{fmtDateTime(e.work_started_at)}</td>
+                    <td data-cell="Work ended">{fmtDateTime(e.work_ended_at)}</td>
+                    <td className="personnel-hours__num">{fmtHours(e.hours)}</td>
                   </tr>
                 ))}
               </tbody>

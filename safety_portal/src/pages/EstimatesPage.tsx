@@ -208,29 +208,31 @@ export function EstimatesPage({
     const vendor = r.vendor_key ? vendorByKey.get(r.vendor_key) : undefined;
     const reviewable = r.status === "extracted" || r.status === "needs_review";
     return (
-      <section key={r.id} className="card">
-        <div className="dash-card__head">
-          <h3 className="dash-card__title">{r.filename}</h3>
-          <span className={STATUS_PILL[r.status] ?? "dash-pill"}>
-            {est.ESTIMATE_STATUS_LABEL[r.status] ?? r.status}
-          </span>
+      <section key={r.id} className="card office-entry">
+        <div className="office-entry__main">
+          <div className="office-entry__head">
+            <h3 className="dash-card__title">{r.filename}</h3>
+            <span className={STATUS_PILL[r.status] ?? "dash-pill"}>
+              {est.ESTIMATE_STATUS_LABEL[r.status] ?? r.status}
+            </span>
+          </div>
+          <div className="dash-card__sub">
+            {r.job_no} · {r.job_name || "—"} · {vendor?.vendor_name ?? r.vendor_key ?? "vendor unconfirmed"}
+            {r.doc_type ? ` · ${r.doc_type}` : ""}
+          </div>
+          {r.detail ? <div className="office-entry__note muted">{r.detail}</div> : null}
         </div>
-        <div className="dash-card__sub">
-          {r.job_no} · {r.job_name || "—"} · {vendor?.vendor_name ?? r.vendor_key ?? "vendor unconfirmed"}
-          {r.doc_type ? ` · ${r.doc_type}` : ""}
-        </div>
-        {r.detail ? <div className="dash-card__row muted">{r.detail}</div> : null}
         {r.po_id !== null ? (
-          <div className="dash-card__row">
-            <span className="muted">Imported into PO draft #{r.po_id}</span>{" "}
-            <button className="btn btn--secondary" onClick={onOpenPoTab}>
+          <div className="office-entry__actions">
+            <span className="office-entry__note muted">Imported into PO draft #{r.po_id}</span>{" "}
+            <button className="btn btn--secondary btn--sm" onClick={onOpenPoTab}>
               Open Purchase Orders
             </button>
           </div>
         ) : null}
         {canManage && reviewable ? (
-          <div className="dash-card__row">
-            <button className="btn btn--primary" disabled={busy} onClick={() => setOpenId(r.id)}>
+          <div className="office-entry__actions">
+            <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => setOpenId(r.id)}>
               Review &amp; disposition
             </button>
           </div>
@@ -255,24 +257,24 @@ export function EstimatesPage({
       {canManage ? (
         <section className="card dash-section" aria-label="Upload an estimate">
           <h3 className="jha__section-title">Upload an estimate</h3>
-          <label className="field">
-            <span className="field__label">Job</span>
-            <select
-              className="field__input"
-              aria-label="Job"
-              value={jobId}
-              onChange={(e) => onJobSelect(e.target.value)}
-            >
-              <option value="">— job —</option>
-              {jobs.map((j) => (
-                <option key={j.job_id} value={j.job_id}>
-                  {j.project_name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="jha__grid">
-            <label className="field">
+          <div className="office-fields">
+            <label className="field office-half">
+              <span className="field__label">Job</span>
+              <select
+                className="field__input"
+                aria-label="Job"
+                value={jobId}
+                onChange={(e) => onJobSelect(e.target.value)}
+              >
+                <option value="">— job —</option>
+                {jobs.map((j) => (
+                  <option key={j.job_id} value={j.job_id}>
+                    {j.project_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field office-half">
               <span className="field__label">Job number (YYYY.NNN)</span>
               <input
                 className="field__input"
@@ -281,7 +283,7 @@ export function EstimatesPage({
                 onChange={(e) => setJobNo(e.target.value)}
               />
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Vendor (optional — confirmed at review)</span>
               <select
                 className="field__input"
@@ -297,17 +299,17 @@ export function EstimatesPage({
                 ))}
               </select>
             </label>
+            <label className="field office-half">
+              <span className="field__label">Document (PDF, JPG, PNG, DOCX, or XLSX — 10 MB max)</span>
+              <input
+                key={fileInputKey}
+                className="field__input estimate-file"
+                type="file"
+                accept={est.ESTIMATE_ACCEPT}
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
           </div>
-          <label className="field">
-            <span className="field__label">Document (PDF, JPG, PNG, DOCX, or XLSX — 10 MB max)</span>
-            <input
-              key={fileInputKey}
-              className="field__input"
-              type="file"
-              accept={est.ESTIMATE_ACCEPT}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          </label>
           <div className="jha__actions">
             <button
               className="btn btn--primary"
@@ -320,33 +322,35 @@ export function EstimatesPage({
         </section>
       ) : null}
 
-      <label className="field">
-        <span className="field__label">Status</span>
-        <select
-          className="field__input"
-          aria-label="Status filter"
-          value={statusFilter}
-          onChange={(e) => {
-            const s = e.target.value as "all" | est.EstimateStatus;
-            setStatusFilter(s);
-            reload(s === "all" ? undefined : s);
-          }}
-        >
-          <option value="all">All</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {est.ESTIMATE_STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="office-bar estimate-bar">
+        <label className="field office-bar__filter">
+          <span className="field__label">Status</span>
+          <select
+            className="field__input"
+            aria-label="Status filter"
+            value={statusFilter}
+            onChange={(e) => {
+              const s = e.target.value as "all" | est.EstimateStatus;
+              setStatusFilter(s);
+              reload(s === "all" ? undefined : s);
+            }}
+          >
+            <option value="all">All</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {est.ESTIMATE_STATUS_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {loading && rows.length === 0 ? (
         <p className="muted">Loading…</p>
       ) : rows.length === 0 ? (
         <div className="dash-empty">No estimates yet.</div>
       ) : (
-        <div className="dash-grid">{rows.map(row)}</div>
+        <div className="office-list">{rows.map(row)}</div>
       )}
     </>
   );

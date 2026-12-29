@@ -184,17 +184,22 @@ export function ChecklistItemRow({
   // G1 — the photo affordance + lifecycle states (STATUS-ONLY — no image is ever rendered;
   // Option D). Only when the parent opts in AND the item is a checkable (evidence-bearing) type;
   // form_linked/inspection evidence is the filed submission itself (the Worker refuses them too).
+  const takesPhoto = !!onPhotoUploaded && (isManual || isCount);
+  const photoFact = !takesPhoto ? null : item.photo_status === "pending" ? (
+    <span className="dash-card__sub"> · {PHOTO_PENDING_COPY}</span>
+  ) : item.photo_status === "clean" ? (
+    <>
+      {" "}
+      <span className="dash-card__sub checklist-photo-filed">· {PHOTO_ON_FILE_COPY}</span>
+    </>
+  ) : null;
   const photoCapture =
-    onPhotoUploaded && (isManual || isCount) ? (
-      item.photo_status === "pending" ? (
-        <span className="dash-card__sub"> · {PHOTO_PENDING_COPY}</span>
-      ) : item.photo_status === "clean" ? (
-        <span className="dash-card__sub checklist-photo-filed"> · {PHOTO_ON_FILE_COPY}</span>
-      ) : (
+    takesPhoto && !photoFact ? (
         <>
           {item.photo_status === "refused" ? (
-            <span className="dash-card__sub" role="alert">
-              {" "}· {PHOTO_REFUSED_COPY}
+            <span className="dash-error checklist-open__note" role="alert">
+              <span className="u-sr-only"> · </span>
+              {PHOTO_REFUSED_COPY}
             </span>
           ) : null}{" "}
           <input
@@ -228,12 +233,11 @@ export function ChecklistItemRow({
                   : "Add photo"}
           </button>
           {photoErr ? (
-            <span className="login__error" role="alert">
+            <span className="dash-error checklist-open__note" role="alert">
               {" "}{photoErr}
             </span>
           ) : null}
         </>
-      )
     ) : null;
 
   // Legacy photo_ref marker (pre-G1 refs, e.g. a box:<id> stamped by a completion body). The G1
@@ -258,67 +262,90 @@ export function ChecklistItemRow({
     const formAvailable = target !== null && formCatalog().some((p) => p.parent_form_code === target.parentCode);
     const canOpen = canOpenForm && formAvailable;
     if (done) {
-      linkedControls = (
-        <>
-          {" "}
-          <span className="dash-pill dash-pill--ok">Filed ✓</span>
-          {item.filed_by ? <span className="dash-card__sub"> · filed by {item.filed_by}</span> : null}
-          {canOpen ? (
-            <>
-              {" "}
-              <button
-                type="button"
-                className="btn btn--secondary"
-                aria-label={`File another ${item.label ?? `form for item ${item.id}`}`}
-                disabled={busy}
-                onClick={() => onOpenForm(item)}
-              >
-                File another
-              </button>
-            </>
-          ) : null}
-        </>
-      );
+      linkedControls = canOpen ? (
+        <button
+          type="button"
+          className="btn btn--secondary btn--sm"
+          aria-label={`File another ${item.label ?? `form for item ${item.id}`}`}
+          disabled={busy}
+          onClick={() => onOpenForm(item)}
+        >
+          File another
+        </button>
+      ) : null;
     } else if (!formAvailable) {
       linkedControls = (
-        <span className="dash-card__sub" role="note">
-          {" "}{DEADEND_FORM_UNAVAILABLE}
+        <span className="dash-card__sub checklist-open__note" role="note">
+          {DEADEND_FORM_UNAVAILABLE}
         </span>
       );
     } else if (!canOpenForm) {
       linkedControls = (
-        <span className="dash-card__sub" role="note">
-          {" "}{DEADEND_NO_JOB_DATE}
+        <span className="dash-card__sub checklist-open__note" role="note">
+          {DEADEND_NO_JOB_DATE}
         </span>
       );
     } else {
       linkedControls = (
-        <>
-          {" "}
-          <button
-            type="button"
-            className="btn btn--primary"
-            aria-label={`Complete ${item.label ?? `item ${item.id}`}`}
-            disabled={busy}
-            onClick={() => onOpenForm(item)}
-          >
-            {`Complete ${item.label ?? "form"}`}
-          </button>
-        </>
+        <button
+          type="button"
+          className="btn btn--primary"
+          aria-label={`Complete ${item.label ?? `item ${item.id}`}`}
+          disabled={busy}
+          onClick={() => onOpenForm(item)}
+        >
+          {`Complete ${item.label ?? "form"}`}
+        </button>
       );
     }
   }
 
+  // Three parts in fixed places — the mark, what the item is and what is on record for it, then
+  // what can be done about it — so a list of these can be read down its left edge.
   return (
-    <>
-      <span className={itemPill(item.status)}>{done ? "done" : "pending"}</span> {item.label}
-      <span className="dash-card__sub"> · {itemTypeLabel(item.item_type)}</span>
-      {isManual ? (
-        <>
-          {!done && (
-            <>
-              {" "}
+    <div className={`checklist-open__item${done ? " checklist-open__item--done" : ""}`}>
+      <span className={`${itemPill(item.status)} checklist-open__mark`}>{done ? "done" : "pending"}</span>{" "}
+      <div className="checklist-open__what">
+        <span className="checklist-open__name">{item.label}</span>
+        <span className="dash-card__sub">
+          <span className="u-sr-only"> · </span>
+          {itemTypeLabel(item.item_type)}
+        </span>
+        {isCount && item.target_count !== null ? (
+          <span className="dash-card__sub"> · target {item.target_count}</span>
+        ) : null}
+        {/* R3 — the recorded value stays visible while the item is open (a below-target record
+            persists server-side even though the item didn't complete). */}
+        {isCount && (done || item.value_num !== null) ? (
+          <span className="dash-card__sub"> · recorded {item.value_num ?? "—"}</span>
+        ) : null}
+        {isCount && doneBelowTarget ? (
+          <>
+            {" "}
+            <span className="dash-pill dash-pill--warn checklist-open__mark">below target</span>
+          </>
+        ) : null}
+        {isLinked && done ? (
+          <>
+            {" "}
+            <span className="dash-pill dash-pill--ok">Filed ✓</span>
+            {item.filed_by ? (
+              <span className="dash-card__sub checklist-open__filed-by"> · filed by {item.filed_by}</span>
+            ) : null}
+          </>
+        ) : null}
+        {isManual && done ? photoEvidence : null}
+        {photoFact}
+        {(isManual || isCount) && done && item.note && !editingNote ? (
+          <span className="dash-card__sub"> · {item.note}</span>
+        ) : null}
+      </div>
+      <div className="checklist-open__acts">
+        {isManual ? (
+          <>
+            {!done && (
               <input
+                className="field__input"
                 type="text"
                 aria-label={`Note for item ${item.id}`}
                 placeholder="note (optional)"
@@ -326,102 +353,83 @@ export function ChecklistItemRow({
                 onChange={(e) => setNote(e.target.value)}
                 disabled={busy}
               />
-            </>
-          )}{" "}
-          <button
-            type="button"
-            className={done ? "btn btn--secondary" : "btn btn--primary"}
-            aria-label={done ? `Undo item ${item.id}` : `Complete item ${item.id}`}
-            disabled={busy || (!done && needsPhoto)}
-            onClick={() =>
-              // G1: thread the EXISTING photo_ref through a plain "Mark done" (the complete route
-              // overwrites photo_ref from the body — omitting it would NULL the 'pending:<id>'
-              // stamp; same threading the edit-note path below always did).
-              done ? onUncomplete(item) : onComplete(item, note || undefined, item.photo_ref ?? undefined)
-            }
-          >
-            {done ? "Undo" : "Mark done"}
-          </button>
-          {!done && needsPhoto ? (
-            <span className="checklist-req-photo-hint" role="note"> · 📷 Photo required — attach one first</span>
-          ) : null}
-          {done && item.note && !editingNote ? <span className="dash-card__sub"> · {item.note}</span> : null}
-          {done ? photoEvidence : null}
-          {done && !editingNote ? (
-            <>
-              {" "}
-              <button
-                type="button"
-                className="btn btn--secondary"
-                aria-label={`Edit note for item ${item.id}`}
-                disabled={busy}
-                onClick={() => {
-                  setEditNote(item.note ?? "");
-                  setEditingNote(true);
-                }}
-              >
-                {item.note ? "Edit note" : "Add note"}
-              </button>
-            </>
-          ) : null}
-          {done && editingNote ? (
-            <>
-              {" "}
-              <input
-                type="text"
-                aria-label={`New note for item ${item.id}`}
-                placeholder="note"
-                value={editNote}
-                onChange={(e) => setEditNote(e.target.value)}
-                disabled={busy}
-              />{" "}
-              <button
-                type="button"
-                className="btn btn--secondary"
-                aria-label={`Save note for item ${item.id}`}
-                disabled={busy}
-                onClick={() => {
-                  // Idempotent re-complete: the server overwrites note (and photo_ref — thread the
-                  // existing one through so a note edit doesn't clobber photo evidence).
-                  onComplete(item, editNote.trim() || undefined, item.photo_ref ?? undefined);
-                  setEditingNote(false);
-                }}
-              >
-                Save note
-              </button>
-            </>
-          ) : null}
-        </>
-      ) : isCount ? (
-        <>
-          {item.target_count !== null ? (
-            <span className="dash-card__sub"> · target {item.target_count}</span>
-          ) : null}
-          {done ? (
-            // R3 — frozen when done: recorded value + Undo, no live controls.
-            <>
-              <span className="dash-card__sub"> · recorded {item.value_num ?? "—"}</span>
-              {doneBelowTarget ? (
-                <>
-                  {" "}
-                  <span className="dash-pill dash-pill--warn">below target</span>
-                </>
-              ) : null}
-              {item.note ? <span className="dash-card__sub"> · {item.note}</span> : null}{" "}
-              <button
-                type="button"
-                className="btn btn--secondary"
-                aria-label={`Undo item ${item.id}`}
-                disabled={busy || countBusy}
-                onClick={() => onUncomplete(item)}
-              >
-                Undo
-              </button>
-            </>
+            )}{" "}
+            <button
+              type="button"
+              className={done ? "btn btn--secondary btn--sm" : "btn btn--primary"}
+              aria-label={done ? `Undo item ${item.id}` : `Complete item ${item.id}`}
+              disabled={busy || (!done && needsPhoto)}
+              onClick={() =>
+                // G1: thread the EXISTING photo_ref through a plain "Mark done" (the complete route
+                // overwrites photo_ref from the body — omitting it would NULL the 'pending:<id>'
+                // stamp; same threading the edit-note path below always did).
+                done ? onUncomplete(item) : onComplete(item, note || undefined, item.photo_ref ?? undefined)
+              }
+            >
+              {done ? "Undo" : "Mark done"}
+            </button>
+            {done && !editingNote ? (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  aria-label={`Edit note for item ${item.id}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setEditNote(item.note ?? "");
+                    setEditingNote(true);
+                  }}
+                >
+                  {item.note ? "Edit note" : "Add note"}
+                </button>
+              </>
+            ) : null}
+            {done && editingNote ? (
+              <>
+                {" "}
+                <input
+                  className="field__input"
+                  type="text"
+                  aria-label={`New note for item ${item.id}`}
+                  placeholder="note"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  disabled={busy}
+                />{" "}
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  aria-label={`Save note for item ${item.id}`}
+                  disabled={busy}
+                  onClick={() => {
+                    // Idempotent re-complete: the server overwrites note (and photo_ref — thread the
+                    // existing one through so a note edit doesn't clobber photo evidence).
+                    onComplete(item, editNote.trim() || undefined, item.photo_ref ?? undefined);
+                    setEditingNote(false);
+                  }}
+                >
+                  Save note
+                </button>
+              </>
+            ) : null}
+          </>
+        ) : isCount ? (
+          done ? (
+            // R3 — frozen when done: the recorded value (above) + Undo, no live controls.
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              aria-label={`Undo item ${item.id}`}
+              disabled={busy || countBusy}
+              onClick={() => onUncomplete(item)}
+            >
+              Undo
+            </button>
           ) : (
             <>
-              {" "}
               <input
+                className="field__input checklist-open__count"
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -444,66 +452,68 @@ export function ChecklistItemRow({
               >
                 Record
               </button>
-              {item.value_num !== null ? (
-                // R3 — the recorded value stays visible while the item is open (a below-target
-                // record persists server-side even though the item didn't complete).
-                <span className="dash-card__sub"> · recorded {item.value_num}</span>
-              ) : null}
-              {belowTarget ? (
-                // R3 — inline acknowledge-with-note prompt after a server 'below_target' 400 (the
-                // R1 acknowledge path; the note is REQUIRED server-side).
-                <span role="alert">
-                  {" "}
-                  <span className="dash-pill dash-pill--warn">below target</span>{" "}
-                  <span className="dash-card__sub">
-                    Recorded {belowTarget.value}
-                    {item.target_count !== null ? ` of target ${item.target_count}` : ""} — the item stays
-                    open unless you record it anyway with a note.
-                  </span>{" "}
-                  <input
-                    type="text"
-                    aria-label={`Shortfall note for item ${item.id}`}
-                    placeholder="why is it below target? (required)"
-                    value={ackNote}
-                    onChange={(e) => setAckNote(e.target.value)}
-                    disabled={busy || countBusy}
-                  />{" "}
-                  <button
-                    type="button"
-                    className="btn btn--secondary"
-                    aria-label={`Record item ${item.id} anyway`}
-                    disabled={busy || countBusy || ackNote.trim().length === 0}
-                    onClick={() => void acknowledgeShortfall()}
-                  >
-                    Record anyway
-                  </button>{" "}
-                  <button
-                    type="button"
-                    className="btn btn--secondary"
-                    aria-label={`Dismiss shortfall prompt for item ${item.id}`}
-                    disabled={busy || countBusy}
-                    onClick={() => {
-                      setBelowTarget(null);
-                      setAckNote("");
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </span>
-              ) : null}
-              {countErr ? (
-                <span className="login__error" role="alert">
-                  {" "}{countErr}
-                </span>
-              ) : null}
             </>
-          )}
-        </>
-      ) : isLinked ? (
-        linkedControls
-      ) : null}
-      {photoCapture}
-    </>
+          )
+        ) : isLinked ? (
+          linkedControls
+        ) : null}
+        {photoCapture}
+        {isManual && !done && needsPhoto ? (
+          <span className="checklist-req-photo-hint checklist-open__note" role="note">
+            <span className="u-sr-only"> · </span>📷 Photo required — attach one first
+          </span>
+        ) : null}
+        {isCount && !done && belowTarget ? (
+          // R3 — inline acknowledge-with-note prompt after a server 'below_target' 400 (the
+          // R1 acknowledge path; the note is REQUIRED server-side).
+          <span className="checklist-open__short" role="alert">
+            <span className="checklist-open__note">
+              <span className="dash-pill dash-pill--warn checklist-open__mark">below target</span>{" "}
+              <span className="dash-card__sub">
+                Recorded {belowTarget.value}
+                {item.target_count !== null ? ` of target ${item.target_count}` : ""} — the item stays
+                open unless you record it anyway with a note.
+              </span>
+            </span>{" "}
+            <input
+              className="field__input"
+              type="text"
+              aria-label={`Shortfall note for item ${item.id}`}
+              placeholder="why is it below target? (required)"
+              value={ackNote}
+              onChange={(e) => setAckNote(e.target.value)}
+              disabled={busy || countBusy}
+            />{" "}
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              aria-label={`Record item ${item.id} anyway`}
+              disabled={busy || countBusy || ackNote.trim().length === 0}
+              onClick={() => void acknowledgeShortfall()}
+            >
+              Record anyway
+            </button>{" "}
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              aria-label={`Dismiss shortfall prompt for item ${item.id}`}
+              disabled={busy || countBusy}
+              onClick={() => {
+                setBelowTarget(null);
+                setAckNote("");
+              }}
+            >
+              Cancel
+            </button>
+          </span>
+        ) : null}
+        {isCount && !done && countErr ? (
+          <span className="dash-error checklist-open__note" role="alert">
+            {" "}{countErr}
+          </span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

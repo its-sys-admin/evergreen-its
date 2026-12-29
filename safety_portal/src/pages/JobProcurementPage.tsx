@@ -250,15 +250,19 @@ export function JobProcurementPage(props: {
       ? (row as JobProcurementPo).vendor_name ?? "Vendor unset"
       : (row as JobProcurementSub).sub_name ?? "Subcontractor unset";
     return (
-      <button type="button" className={isCo ? "proc-item proc-item--co" : "proc-item"}
+      <button type="button"
+              className={`proc-item proc-row${selected?.kind === kind && selected.row.id === row.id ? " proc-item--open" : ""}`}
               aria-label={`Open ${num ?? fallback}`}
               onClick={() => setSelected({ kind, row } as Selected)}>
-        <span className={stagePill(row.status, accepted)}>
-          {kind === "po" && accepted ? "Accepted" : STAGE_LABEL[row.status] ?? row.status}
+        <span className="proc-row__state">
+          <span className={stagePill(row.status, accepted)}>
+            {kind === "po" && accepted ? "Accepted" : STAGE_LABEL[row.status] ?? row.status}
+          </span>{" "}
+          {isCo && <span className="dash-pill">CO</span>}
         </span>{" "}
-        {isCo && <span className="dash-pill">CO</span>}{" "}
-        {num ?? fallback}
-        <span className="dash-card__sub"> · {party} · {money(total)}</span>
+        <span className="proc-row__no">{num ?? fallback}</span>
+        <span className="dash-card__sub proc-row__party"><span className="job-sep"> · </span>{party}</span>
+        <span className="proc-row__amount"><span className="job-sep"> · </span>{money(total)}</span>
       </button>
     );
   }
@@ -273,7 +277,7 @@ export function JobProcurementPage(props: {
         </button>
       </div>
       <h1 className="page__heading">Procurement</h1>
-      <p className="dash-hint">
+      <p className="dash-hint proc-intro">
         Every purchase order, RFQ round and subcontract on this job, tracked through its
         lifecycle. Click a document to record where it stands — marks here are the office&apos;s
         record; approvals and sends still happen in their own lanes. Change orders are full
@@ -299,12 +303,12 @@ export function JobProcurementPage(props: {
               {truncated.includes("purchase_orders") && (
                 <p className="dash-hint">Showing the newest {poRows.length} — older purchase orders live on the lane page.</p>
               )}
-              <ul className="dash-tasklist">
+              <ul className="dash-tasklist proc-list">
                 {groupWithCos(poRows).map((g) => (
                   <li key={g.base.id}>
                     {renderDocButton("po", g.base, g.base.change_order_of !== null)}
                     {g.cos.length > 0 && (
-                      <ul className="dash-tasklist proc-colist">
+                      <ul className="dash-tasklist proc-list proc-colist">
                         {g.cos.map((co) => (
                           <li key={co.id}>{renderDocButton("po", co, true)}</li>
                         ))}
@@ -314,7 +318,7 @@ export function JobProcurementPage(props: {
                 ))}
               </ul>
               {onOpenPurchaseOrders && (
-                <button type="button" className="btn btn--secondary" onClick={onOpenPurchaseOrders}>
+                <button type="button" className="btn btn--secondary btn--sm proc-open" onClick={onOpenPurchaseOrders}>
                   Open Purchase Orders lane →
                 </button>
               )}
@@ -332,23 +336,26 @@ export function JobProcurementPage(props: {
               {truncated.includes("rfqs") && (
                 <p className="dash-hint">Showing the newest {rfqRows.length} — older RFQ rounds live on the RFQs page.</p>
               )}
-              <ul className="dash-tasklist">
+              <ul className="dash-tasklist proc-list">
                 {rfqRows.map((r) => (
                   <li key={r.id}>
-                    <button type="button" className="proc-item"
+                    <button type="button"
+                            className={`proc-item proc-row${selected?.kind === "rfq" && selected.row.id === r.id ? " proc-item--open" : ""}`}
                             aria-label={`Open ${r.rfq_number ?? `RFQ draft ${r.id}`}`}
                             onClick={() => setSelected({ kind: "rfq", row: r })}>
-                      <span className={stagePill(r.status, false)}>{STAGE_LABEL[r.status] ?? r.status}</span>{" "}
-                      {r.rfq_number ?? "RFQ (unnumbered draft)"}
-                      <span className="dash-card__sub">
-                        {" "}· {r.sent_count}/{r.vendor_count} sent · {r.responded_count} responded
+                      <span className="proc-row__state">
+                        <span className={stagePill(r.status, false)}>{STAGE_LABEL[r.status] ?? r.status}</span>
+                      </span>{" "}
+                      <span className="proc-row__no">{r.rfq_number ?? "RFQ (unnumbered draft)"}</span>
+                      <span className="dash-card__sub proc-row__party">
+                        <span className="job-sep"> · </span>{r.sent_count}/{r.vendor_count} sent · {r.responded_count} responded
                       </span>
                     </button>
                   </li>
                 ))}
               </ul>
               {onOpenRfqs && (
-                <button type="button" className="btn btn--secondary" onClick={onOpenRfqs}>
+                <button type="button" className="btn btn--secondary btn--sm proc-open" onClick={onOpenRfqs}>
                   Open RFQs lane →
                 </button>
               )}
@@ -361,12 +368,12 @@ export function JobProcurementPage(props: {
               {truncated.includes("subcontracts") && (
                 <p className="dash-hint">Showing the newest {subRows.length} — older subcontracts live on the lane page.</p>
               )}
-              <ul className="dash-tasklist">
+              <ul className="dash-tasklist proc-list">
                 {groupWithCos(subRows).map((g) => (
                   <li key={g.base.id}>
                     {renderDocButton("subcontract", g.base, g.base.change_order_of !== null)}
                     {g.cos.length > 0 && (
-                      <ul className="dash-tasklist proc-colist">
+                      <ul className="dash-tasklist proc-list proc-colist">
                         {g.cos.map((co) => (
                           <li key={co.id}>{renderDocButton("subcontract", co, true)}</li>
                         ))}
@@ -376,7 +383,7 @@ export function JobProcurementPage(props: {
                 ))}
               </ul>
               {onOpenSubcontracts && (
-                <button type="button" className="btn btn--secondary" onClick={onOpenSubcontracts}>
+                <button type="button" className="btn btn--secondary btn--sm proc-open" onClick={onOpenSubcontracts}>
                   Open Subcontracts lane →
                 </button>
               )}
@@ -394,7 +401,7 @@ export function JobProcurementPage(props: {
                     ? (selected.row as JobProcurementSub).sc_number ?? "Subcontract (unnumbered draft)"
                     : (selected.row as JobProcurementRfq).rfq_number ?? "RFQ (unnumbered draft)"}
               </h2>
-              <button type="button" className="btn btn--secondary" onClick={() => setSelected(null)}>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => setSelected(null)}>
                 Close
               </button>
             </header>
@@ -493,7 +500,7 @@ export function JobProcurementPage(props: {
 
                   {!isCo && (
                     <>
-                      <h3 className="job-sec__title">Change orders</h3>
+                      <h3 className="job-sec__sub">Change orders</h3>
                       {cos.length === 0 && (
                         <p className="dash-hint">
                           No change orders against this document.
@@ -502,7 +509,7 @@ export function JobProcurementPage(props: {
                             : ""}
                         </p>
                       )}
-                      <ul className="dash-tasklist">
+                      <ul className="dash-tasklist proc-list">
                         {cos
                           .slice()
                           .sort((a, b) => (a.co_seq ?? 0) - (b.co_seq ?? 0))
@@ -522,7 +529,7 @@ export function JobProcurementPage(props: {
                 <>
                   <p className="dash-hint">
                     {row.sent_count}/{row.vendor_count} vendors sent · {row.responded_count} responded
-                    {row.due_date ? ` · quotes due ${row.due_date}` : ""}. An accepted quote becomes a
+                    {row.due_date ? <> · quotes due <span className="job-id">{row.due_date}</span></> : ""}. An accepted quote becomes a
                     purchase order through the estimate import — closing here retires the round.
                   </p>
                   {["generated", "partially_sent", "sent"].includes(row.status) && (

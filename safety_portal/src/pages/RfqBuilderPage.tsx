@@ -412,23 +412,23 @@ export function RfqBuilderPage() {
 
         <section className="card dash-section" aria-label="Job">
           <h3 className="jha__section-title">Job &amp; delivery</h3>
-          <label className="field">
-            <span className="field__label">Job (autofills ship-to)</span>
-            <select className="field__input" aria-label="Job" value={jobId} onChange={(e) => onJobSelect(e.target.value)}>
-              <option value="">— job —</option>
-              {jobs.map((j) => (
-                <option key={j.job_id} value={j.job_id}>
-                  {j.project_name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="jha__grid">
+          <div className="office-fields">
             <label className="field">
+              <span className="field__label">Job (autofills ship-to)</span>
+              <select className="field__input" aria-label="Job" value={jobId} onChange={(e) => onJobSelect(e.target.value)}>
+                <option value="">— job —</option>
+                {jobs.map((j) => (
+                  <option key={j.job_id} value={j.job_id}>
+                    {j.project_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field office-quarter">
               <span className="field__label">Job number (YYYY.NNN)</span>
               <input className="field__input" value={jobNo} maxLength={8} onChange={(e) => setJobNo(e.target.value)} />
             </label>
-            <label className="field">
+            <label className="field office-quarter">
               <span className="field__label">Site / phase</span>
               <input
                 className="field__input"
@@ -438,11 +438,11 @@ export function RfqBuilderPage() {
                 onChange={(e) => setSitePhase(e.target.value)}
               />
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Job name</span>
               <input className="field__input" value={jobName} maxLength={256} onChange={(e) => setJobName(e.target.value)} />
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Ship-to name</span>
               <input
                 className="field__input"
@@ -451,7 +451,7 @@ export function RfqBuilderPage() {
                 onChange={(e) => setShipTo({ ...shipTo, ship_to_name: e.target.value })}
               />
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Ship-to address</span>
               <input
                 className="field__input"
@@ -460,7 +460,7 @@ export function RfqBuilderPage() {
                 onChange={(e) => setShipTo({ ...shipTo, ship_to_address: e.target.value })}
               />
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Delivery contact</span>
               <input
                 className="field__input"
@@ -469,29 +469,29 @@ export function RfqBuilderPage() {
                 onChange={(e) => setShipTo({ ...shipTo, delivery_contact_name: e.target.value })}
               />
             </label>
-            <label className="field">
+            <label className="field office-quarter">
               <span className="field__label">Quote due date</span>
               <input className="field__input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </label>
+            <label className="field">
+              <span className="field__label">Scope of supply</span>
+              <textarea
+                className="field__input"
+                rows={4}
+                maxLength={8000}
+                value={scopeText}
+                onChange={(e) => setScopeText(e.target.value)}
+              />
+            </label>
           </div>
-          <label className="field">
-            <span className="field__label">Scope of supply</span>
-            <textarea
-              className="field__input"
-              rows={4}
-              maxLength={8000}
-              value={scopeText}
-              onChange={(e) => setScopeText(e.target.value)}
-            />
-          </label>
         </section>
 
         <section className="card dash-section" aria-label="Line items">
           <h3 className="jha__section-title">Line items (no prices — the vendor quotes them)</h3>
           {lines.map((l, i) => (
-            <div key={i} className="jha__grid">
+            <div key={i} className={`rfq-line${catalog.length > 0 ? " rfq-line--catalog" : ""}`}>
               {catalog.length > 0 && (
-                <label className="field">
+                <label className="field rfq-line__catalog">
                   <span className="field__label">Catalog</span>
                   <select
                     className="field__input"
@@ -513,30 +513,30 @@ export function RfqBuilderPage() {
                   </select>
                 </label>
               )}
-              <label className="field">
+              <label className="field rfq-line__part">
                 <span className="field__label">Part #</span>
                 <input className="field__input" value={l.part_number} maxLength={64} onChange={(e) => setLine(i, { part_number: e.target.value })} />
               </label>
-              <label className="field">
+              <label className="field rfq-line__desc">
                 <span className="field__label">Description</span>
                 <input className="field__input" value={l.description} maxLength={512} onChange={(e) => setLine(i, { description: e.target.value })} />
               </label>
-              <label className="field">
+              <label className="field rfq-line__qty">
                 <span className="field__label">Qty</span>
                 <input className="field__input" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
               </label>
-              <label className="field">
+              <label className="field rfq-line__unit">
                 <span className="field__label">Unit</span>
                 <input className="field__input" value={l.unit} maxLength={32} onChange={(e) => setLine(i, { unit: e.target.value })} />
               </label>
-              <label className="field">
+              <label className="field rfq-line__note">
                 <span className="field__label">Note</span>
                 <input className="field__input" value={l.line_note} maxLength={256} onChange={(e) => setLine(i, { line_note: e.target.value })} />
               </label>
-              <div className="jha__actions">
+              <div className="rfq-line__remove">
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn btn--secondary btn--sm"
                   disabled={lines.length === 1}
                   onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
                 >
@@ -559,16 +559,16 @@ export function RfqBuilderPage() {
 
         <section className="card dash-section" aria-label="Vendors">
           <h3 className="jha__section-title">Vendors (1–{rfq.MAX_RFQ_VENDORS})</h3>
-          <div className="dash-card__row">
+          <div className="rfq-picked">
             {vendorKeys.map((k) => (
-              <span key={k} className="dash-pill">
+              <span key={k} className="dash-chip rfq-picked__vendor">
                 {vendorByKey.get(k)?.vendor_name ?? k}{" "}
                 <button
                   type="button"
                   // --danger, NOT --ghost: the chip sits on the light page, where the header
                   // ghost's white glyph is invisible. --danger is the design language's
                   // "small white/red utility-delete style kept for inline icon/remove controls".
-                  className="btn btn--danger"
+                  className="btn btn--danger rfq-picked__remove"
                   aria-label={`Remove ${vendorByKey.get(k)?.vendor_name ?? k}`}
                   onClick={() => setVendorKeys((ks) => ks.filter((x) => x !== k))}
                 >
@@ -578,47 +578,48 @@ export function RfqBuilderPage() {
             ))}
             {vendorKeys.length === 0 && <span className="muted">No vendors picked yet.</span>}
           </div>
-          <label className="field">
-            <span className="field__label">Add a vendor</span>
-            <select
-              className="field__input"
-              aria-label="Add a vendor"
-              disabled={nvBusy}
-              value={vendorPick}
-              onChange={(e) => {
-                const k = e.target.value;
-                setVendorPick("");
-                if (k && vendorKeys.length < rfq.MAX_RFQ_VENDORS && !vendorKeys.includes(k)) {
-                  setVendorKeys((ks) => [...ks, k]);
-                }
-              }}
-            >
-              <option value="">— vendor —</option>
-              {activeVendors
-                .filter((v) => !vendorKeys.includes(v.vendor_key))
-                .map((v) => (
-                  <option key={v.vendor_key} value={v.vendor_key}>
-                    {v.vendor_name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          {/* Quick-add: type a vendor that isn't in the directory yet. It becomes a REAL
-              directory row (the send lane emails the directory's Contact Email — never a
-              free-floating name), then joins this RFQ immediately. */}
-          {!nvOpen ? (
-            <button
-              type="button"
-              className="btn btn--secondary"
-              disabled={nvBusy || vendorKeys.length >= rfq.MAX_RFQ_VENDORS}
-              onClick={() => setNvOpen(true)}
-            >
-              + New vendor (not in the list)
-            </button>
-          ) : (
-            <>
-              <div className="jha__grid">
-                <label className="field">
+          <div className="rfq-add">
+            <label className="field">
+              <span className="field__label">Add a vendor</span>
+              <select
+                className="field__input"
+                aria-label="Add a vendor"
+                disabled={nvBusy}
+                value={vendorPick}
+                onChange={(e) => {
+                  const k = e.target.value;
+                  setVendorPick("");
+                  if (k && vendorKeys.length < rfq.MAX_RFQ_VENDORS && !vendorKeys.includes(k)) {
+                    setVendorKeys((ks) => [...ks, k]);
+                  }
+                }}
+              >
+                <option value="">— vendor —</option>
+                {activeVendors
+                  .filter((v) => !vendorKeys.includes(v.vendor_key))
+                  .map((v) => (
+                    <option key={v.vendor_key} value={v.vendor_key}>
+                      {v.vendor_name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {/* Quick-add: type a vendor that isn't in the directory yet. It becomes a REAL
+                directory row (the send lane emails the directory's Contact Email — never a
+                free-floating name), then joins this RFQ immediately. */}
+            {!nvOpen ? (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                disabled={nvBusy || vendorKeys.length >= rfq.MAX_RFQ_VENDORS}
+                onClick={() => setNvOpen(true)}
+              >
+                + New vendor (not in the list)
+              </button>
+            ) : (
+            <div className="rfq-add__new">
+              <div className="office-fields">
+                <label className="field office-half">
                   <span className="field__label">Vendor name</span>
                   <input
                     className="field__input"
@@ -628,7 +629,7 @@ export function RfqBuilderPage() {
                     onChange={(e) => setNvName(e.target.value)}
                   />
                 </label>
-                <label className="field">
+                <label className="field office-half">
                   <span className="field__label">Quote contact email</span>
                   <input
                     className="field__input"
@@ -639,7 +640,7 @@ export function RfqBuilderPage() {
                     onChange={(e) => setNvEmail(e.target.value)}
                   />
                 </label>
-                <label className="field">
+                <label className="field office-half">
                   <span className="field__label">Contact name (optional)</span>
                   <input
                     className="field__input"
@@ -650,7 +651,7 @@ export function RfqBuilderPage() {
                   />
                 </label>
               </div>
-              <p className="muted">
+              <p className="muted rfq-add__note">
                 Joins the vendor directory (and syncs to the vendor sheet) plus this RFQ — the
                 quote request is emailed to this contact after operator approval.
               </p>
@@ -677,11 +678,12 @@ export function RfqBuilderPage() {
                   Cancel
                 </button>
               </div>
-            </>
-          )}
+            </div>
+            )}
+          </div>
         </section>
 
-        <div className="jha__actions">
+        <div className="rfq-actions">
           <button
             className="btn btn--secondary"
             disabled={busy}
@@ -718,8 +720,8 @@ export function RfqBuilderPage() {
 
       {msg && <div className={`banner ${msg.ok ? "banner--ok" : "banner--err"}`}>{msg.text}</div>}
 
-      {canManage && (
-        <div className="jha__actions">
+      <div className="office-bar">
+        {canManage && (
           <button
             className="btn btn--primary"
             disabled={busy}
@@ -731,65 +733,70 @@ export function RfqBuilderPage() {
           >
             New RFQ
           </button>
-        </div>
-      )}
+        )}
 
-      <label className="field">
-        <span className="field__label">Status</span>
-        <select
-          className="field__input"
-          aria-label="Status filter"
-          value={statusFilter}
-          onChange={(e) => {
-            const s = e.target.value as "all" | rfq.RfqStatus;
-            setStatusFilter(s);
-            reload(s === "all" ? undefined : s);
-          }}
-        >
-          <option value="all">All</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {rfq.RFQ_STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
-      </label>
+        <label className="field office-bar__filter">
+          <span className="field__label">Status</span>
+          <select
+            className="field__input"
+            aria-label="Status filter"
+            value={statusFilter}
+            onChange={(e) => {
+              const s = e.target.value as "all" | rfq.RfqStatus;
+              setStatusFilter(s);
+              reload(s === "all" ? undefined : s);
+            }}
+          >
+            <option value="all">All</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {rfq.RFQ_STATUS_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {loading && rows.length === 0 ? (
         <p className="muted">Loading…</p>
       ) : rows.length === 0 ? (
         <div className="dash-empty">No RFQs yet.</div>
       ) : (
-        <div className="dash-grid">
+        <div className="office-list">
           {rows.map((r) => (
-            <section key={r.id} className="card">
-              <div className="dash-card__head">
-                <h3 className="dash-card__title">{r.rfq_number ?? `Draft (RFQ #${r.id})`}</h3>
-                <span className={STATUS_PILL[r.status] ?? "dash-pill"}>
-                  {rfq.RFQ_STATUS_LABEL[r.status] ?? r.status}
-                </span>
-              </div>
-              <div className="dash-card__sub">
-                {r.job_no} · {r.job_name || "—"}
-                {r.due_date ? ` · quotes due ${r.due_date}` : ""}
-              </div>
-              {/* Per-vendor status badges — the fan-out truth the tracker exists to show. */}
-              <div className="dash-card__row">
-                {r.vendors.map((v) => (
-                  <span key={v.vendor_key} className={VENDOR_PILL[v.status] ?? "dash-pill"}>
-                    {vendorByKey.get(v.vendor_key)?.vendor_name ?? v.vendor_key}: {rfq.RFQ_VENDOR_STATUS_LABEL[v.status] ?? v.status}
+            <section key={r.id} className="card office-entry">
+              <div className="office-entry__main">
+                <div className="office-entry__head">
+                  <h3 className="dash-card__title">{r.rfq_number ?? `Draft (RFQ #${r.id})`}</h3>
+                  <span className={STATUS_PILL[r.status] ?? "dash-pill"}>
+                    {rfq.RFQ_STATUS_LABEL[r.status] ?? r.status}
                   </span>
-                ))}
+                </div>
+                <div className="dash-card__sub">
+                  {r.job_no} · {r.job_name || "—"}
+                  {r.due_date ? <> · <span className="office-entry__due">quotes due {r.due_date}</span></> : ""}
+                </div>
+                {/* Per-vendor status badges — the fan-out truth the tracker exists to show. */}
+                <div className="rfq-vendors">
+                  {r.vendors.map((v) => (
+                    <span key={v.vendor_key} className="rfq-vendors__row">
+                      <span>{vendorByKey.get(v.vendor_key)?.vendor_name ?? v.vendor_key}: </span>
+                      <span className={VENDOR_PILL[v.status] ?? "dash-pill"}>
+                        {rfq.RFQ_VENDOR_STATUS_LABEL[v.status] ?? v.status}
+                      </span>
+                    </span>
+                  ))}
+                </div>
               </div>
               {canManage && (
-                <div className="dash-card__row">
+                <div className="office-entry__actions">
                   {r.status === "draft" && (
-                    <button className="btn btn--primary" disabled={busy} onClick={() => openDraft(r.id)}>
+                    <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => openDraft(r.id)}>
                       Edit draft
                     </button>
                   )}
                   {(r.status === "draft" || r.status === "queued") && (
-                    <button className="btn btn--secondary" disabled={busy} onClick={() => void onCancelRfq(r.id)}>
+                    <button className="btn btn--secondary btn--sm" disabled={busy} onClick={() => void onCancelRfq(r.id)}>
                       Cancel
                     </button>
                   )}

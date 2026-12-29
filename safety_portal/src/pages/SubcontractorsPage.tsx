@@ -12,9 +12,9 @@ import { PageShell } from "../components/PageShell";
 // design-language buttons (add=`.btn--primary`, edit=`.btn--edit`, deactivate=`.btn--retire`
 // two-step armed, cancel=`.btn--secondary`) + PageShell.
 //
-// HEADLINE DELTA vs PoVendorsPage (flat grid): the directory is GROUPED BY STATE — one
+// HEADLINE DELTA vs PoVendorsPage (one flat list): the directory is GROUPED BY STATE — one
 // `.dash-section` per state (alphabetical by USPS code, blank collates last under "Unassigned"),
-// each holding a `.dash-grid` of subcontractor cards. Data-model deltas: region→state (2-letter
+// each a heading over its own `.office-list` of the same `.vendor-entry` rows. Data-model deltas: region→state (2-letter
 // USPS, dropdown of US_STATES), supply_categories→trades (free-string chips), one gtc_reference→
 // three refs (msa_reference + NEW coi_reference + NEW license_number).
 //
@@ -90,14 +90,16 @@ function FieldInput({
   value,
   onChange,
   type = "text",
+  className = "",
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
+  className?: string;
 }) {
   return (
-    <label className="field">
+    <label className={`field ${className}`}>
       <span className="field__label">{label}</span>
       <input className="field__input" type={type} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
@@ -122,13 +124,13 @@ function SubcontractorFormFields({
       trades: f.trades.includes(t) ? f.trades.filter((x) => x !== t) : [...f.trades, t],
     });
   return (
-    <>
+    <div className="office-fields">
       <FieldInput label="Subcontractor name (required)" value={f.sub_name} onChange={(v) => set({ ...f, sub_name: v })} />
       <FieldInput label="Address (party block, 1–4 lines comma-separated)" value={f.address} onChange={(v) => set({ ...f, address: v })} />
-      <FieldInput label="Contact name" value={f.contact_name} onChange={(v) => set({ ...f, contact_name: v })} />
-      <FieldInput label="Contact email (the send-time recipient)" value={f.contact_email} onChange={(v) => set({ ...f, contact_email: v })} />
-      <FieldInput label="Contact phone" value={f.contact_phone} onChange={(v) => set({ ...f, contact_phone: v })} />
-      <label className="field">
+      <FieldInput className="office-half" label="Contact name" value={f.contact_name} onChange={(v) => set({ ...f, contact_name: v })} />
+      <FieldInput className="office-half" label="Contact email (the send-time recipient)" value={f.contact_email} onChange={(v) => set({ ...f, contact_email: v })} />
+      <FieldInput className="office-half" label="Contact phone" value={f.contact_phone} onChange={(v) => set({ ...f, contact_phone: v })} />
+      <label className="field office-half">
         <span className="field__label">State</span>
         <select className="field__input" value={f.state} onChange={(e) => set({ ...f, state: e.target.value })}>
           <option value="">— state —</option>
@@ -141,7 +143,7 @@ function SubcontractorFormFields({
       </label>
       <div className="field">
         <span className="field__label">Trades</span>
-        <div className="mats-cat-filter" role="group" aria-label="Trades">
+        <div className="mats-cat-filter vendor-tags" role="group" aria-label="Trades">
           {trades.map((t) => (
             <button
               key={t}
@@ -155,7 +157,7 @@ function SubcontractorFormFields({
           ))}
         </div>
       </div>
-      <label className="field">
+      <label className="field office-half">
         <span className="field__label">Default terms profile</span>
         <select
           className="field__input"
@@ -170,11 +172,11 @@ function SubcontractorFormFields({
           ))}
         </select>
       </label>
-      <FieldInput label="MSA reference (negotiated-MSA subs: the Box link)" value={f.msa_reference} onChange={(v) => set({ ...f, msa_reference: v })} />
-      <FieldInput label="COI reference (Box link — pointer only, no coverage gate)" value={f.coi_reference} onChange={(v) => set({ ...f, coi_reference: v })} />
-      <FieldInput label="License # (state license board — free text)" value={f.license_number} onChange={(v) => set({ ...f, license_number: v })} />
+      <FieldInput className="office-half" label="MSA reference (negotiated-MSA subs: the Box link)" value={f.msa_reference} onChange={(v) => set({ ...f, msa_reference: v })} />
+      <FieldInput className="office-half" label="COI reference (Box link — pointer only, no coverage gate)" value={f.coi_reference} onChange={(v) => set({ ...f, coi_reference: v })} />
+      <FieldInput className="office-half" label="License # (state license board — free text)" value={f.license_number} onChange={(v) => set({ ...f, license_number: v })} />
       <FieldInput label="Notes" value={f.notes} onChange={(v) => set({ ...f, notes: v })} />
-    </>
+    </div>
   );
 }
 
@@ -311,19 +313,22 @@ export function SubcontractorsPage({ onBack }: { onBack: () => void }) {
   const termsLabel = (id: string) => terms.find((t) => t.id === id)?.label ?? id;
 
   const renderCard = (s: api.Subcontractor) => (
-    <section key={s.sub_key} className={`card${s.active ? "" : " po-vendor--inactive"}`}>
-      <div className="dash-card__head">
-        <h3 className="dash-card__title">{s.sub_name}</h3>
-        {s.active ? null : <span className="dash-pill dash-pill--warn">Inactive</span>}
-        {s.sync_state === "pending" ? (
-          <span className="dash-pill" title="A portal edit not yet mirrored to the ITS_Subcontractors sheet.">
-            Syncing to Smartsheet
-          </span>
-        ) : null}
-      </div>
-      <div className="dash-card__sub">{s.sub_key}</div>
+    <section
+      key={s.sub_key}
+      className={`card vendor-entry${s.active ? "" : " vendor-entry--inactive"}${canManage && editKey === s.sub_key ? " vendor-entry--editing" : ""}`}
+    >
+      <div className="vendor-entry__who">
+        <h3 className="dash-card__title vendor-entry__name">{s.sub_name}</h3>
+        <div className="vendor-entry__meta">
+          <span className="dash-card__sub">{s.sub_key}</span>
+          {s.active ? null : <span className="dash-pill dash-pill--warn">Inactive</span>}
+          {s.sync_state === "pending" ? (
+            <span className="dash-pill" title="A portal edit not yet mirrored to the ITS_Subcontractors sheet.">
+              Syncing to Smartsheet
+            </span>
+          ) : null}
+        </div>
 
-      <div className="dash-card__row">
         <div className="dash-chips">
           {s.state ? <span className="dash-chip">{s.state}</span> : null}
           {s.trades.map((t) => (
@@ -334,66 +339,72 @@ export function SubcontractorsPage({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      {s.contact_name || s.contact_email || s.contact_phone ? (
-        <div className="dash-card__row">
-          <span className="dash-card__label">Contact</span>
-          <span>{[s.contact_name, s.contact_email, s.contact_phone].filter(Boolean).join(" · ")}</span>
-        </div>
-      ) : null}
-      {s.address ? (
-        <div className="dash-card__row">
-          <span className="dash-card__label">Address</span>
-          <span>{s.address}</span>
-        </div>
-      ) : null}
-      {s.default_terms_profile ? (
-        <div className="dash-card__row">
-          <span className="dash-card__label">Terms</span>
-          <span>{termsLabel(s.default_terms_profile)}</span>
-        </div>
-      ) : null}
-      {s.msa_reference ? (
-        <div className="dash-card__row">
-          <span className="dash-card__label">MSA</span>
-          <span>{s.msa_reference}</span>
-        </div>
-      ) : null}
-      {s.coi_reference ? (
-        <div className="dash-card__row">
-          <span className="dash-card__label">COI</span>
-          <span>{s.coi_reference}</span>
-        </div>
-      ) : null}
-      {s.license_number ? (
-        <div className="dash-card__row">
-          <span className="dash-card__label">License #</span>
-          <span>{s.license_number}</span>
-        </div>
-      ) : null}
-      {s.notes ? (
-        <div className="dash-card__row">
-          <span className="dash-card__label">Notes</span>
-          <span>{s.notes}</span>
-        </div>
-      ) : null}
+      <div className="vendor-entry__facts">
+        {s.contact_name || s.contact_email || s.contact_phone ? (
+          <div className="vendor-fact">
+            <span className="dash-card__label">Contact</span>
+            <span className="vendor-contact">
+              {s.contact_name ? <span className="vendor-contact__name">{s.contact_name}</span> : null}
+              {s.contact_email ? <span>{s.contact_email}</span> : null}
+              {s.contact_phone ? <span className="vendor-contact__phone">{s.contact_phone}</span> : null}
+            </span>
+          </div>
+        ) : null}
+        {s.address ? (
+          <div className="vendor-fact">
+            <span className="dash-card__label">Address</span>
+            <span>{s.address}</span>
+          </div>
+        ) : null}
+        {s.default_terms_profile ? (
+          <div className="vendor-fact">
+            <span className="dash-card__label">Terms</span>
+            <span>{termsLabel(s.default_terms_profile)}</span>
+          </div>
+        ) : null}
+        {s.msa_reference ? (
+          <div className="vendor-fact">
+            <span className="dash-card__label">MSA</span>
+            <span>{s.msa_reference}</span>
+          </div>
+        ) : null}
+        {s.coi_reference ? (
+          <div className="vendor-fact">
+            <span className="dash-card__label">COI</span>
+            <span>{s.coi_reference}</span>
+          </div>
+        ) : null}
+        {s.license_number ? (
+          <div className="vendor-fact">
+            <span className="dash-card__label">License #</span>
+            <span>{s.license_number}</span>
+          </div>
+        ) : null}
+        {s.notes ? (
+          <div className="vendor-fact">
+            <span className="dash-card__label">Notes</span>
+            <span>{s.notes}</span>
+          </div>
+        ) : null}
+      </div>
 
       {canManage && editKey !== s.sub_key ? (
-        <div className="dash-row">
-          <button className="btn btn--edit" onClick={() => openEdit(s)}>
+        <div className="vendor-entry__actions">
+          <button className="btn btn--edit btn--sm" onClick={() => openEdit(s)}>
             Edit
           </button>
           {s.active ? (
             armedKey === s.sub_key ? (
-              <button className="btn btn--retire" disabled={busy} onClick={() => void setActive(s, 0)}>
+              <button className="btn btn--retire btn--sm is-armed" disabled={busy} onClick={() => void setActive(s, 0)}>
                 Confirm deactivate
               </button>
             ) : (
-              <button className="btn btn--retire" onClick={() => setArmedKey(s.sub_key)}>
+              <button className="btn btn--retire btn--sm" onClick={() => setArmedKey(s.sub_key)}>
                 Deactivate
               </button>
             )
           ) : (
-            <button className="btn btn--edit" disabled={busy} onClick={() => void setActive(s, 1)}>
+            <button className="btn btn--edit btn--sm" disabled={busy} onClick={() => void setActive(s, 1)}>
               Reactivate
             </button>
           )}
@@ -401,7 +412,7 @@ export function SubcontractorsPage({ onBack }: { onBack: () => void }) {
       ) : null}
 
       {canManage && editKey === s.sub_key ? (
-        <div className="accounts__editor">
+        <div className="vendor-entry__editor">
           <SubcontractorFormFields f={ef} set={setEf} terms={terms} trades={trades} />
           <div className="jha__actions">
             <button className="btn btn--primary" disabled={busy} onClick={() => void saveEdit(s)}>
@@ -428,40 +439,42 @@ export function SubcontractorsPage({ onBack }: { onBack: () => void }) {
       {msg && <div className={`banner ${msg.ok ? "banner--ok" : "banner--err"}`}>{msg.text}</div>}
       {error && <div className="banner banner--err">{error}</div>}
 
-      <label className="field">
-        <span className="field__label">
-          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive
-        </span>
-      </label>
+      <div className="office-bar">
+        {canManage && (
+          <section className={createOpen ? "card office-bar__form" : undefined}>
+            {!createOpen ? (
+              <button
+                className="btn btn--primary"
+                onClick={() => {
+                  setCreateOpen(true);
+                  setCf({ ...EMPTY_FORM });
+                }}
+              >
+                + Add a subcontractor
+              </button>
+            ) : (
+              <form onSubmit={submitCreate}>
+                <h3 className="dash-detail__h2">Add a subcontractor</h3>
+                <SubcontractorFormFields f={cf} set={setCf} terms={terms} trades={trades} />
+                <div className="jha__actions">
+                  <button className="btn btn--primary" type="submit" disabled={busy}>
+                    {busy ? "Working…" : "Add subcontractor"}
+                  </button>
+                  <button className="btn btn--secondary" type="button" onClick={() => setCreateOpen(false)}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
 
-      {canManage && (
-        <section className="card dash-section">
-          {!createOpen ? (
-            <button
-              className="btn btn--primary"
-              onClick={() => {
-                setCreateOpen(true);
-                setCf({ ...EMPTY_FORM });
-              }}
-            >
-              + Add a subcontractor
-            </button>
-          ) : (
-            <form onSubmit={submitCreate}>
-              <h3 className="dash-detail__h2">Add a subcontractor</h3>
-              <SubcontractorFormFields f={cf} set={setCf} terms={terms} trades={trades} />
-              <div className="jha__actions">
-                <button className="btn btn--primary" type="submit" disabled={busy}>
-                  {busy ? "Working…" : "Add subcontractor"}
-                </button>
-                <button className="btn btn--secondary" type="button" onClick={() => setCreateOpen(false)}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
+        <label className="field office-bar__toggle">
+          <span className="field__label">
+            <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive
+          </span>
+        </label>
+      </div>
 
       {loading && subcontractors.length === 0 ? (
         <p className="muted">Loading…</p>
@@ -469,11 +482,11 @@ export function SubcontractorsPage({ onBack }: { onBack: () => void }) {
         <div className="dash-empty">No subcontractors.</div>
       ) : (
         groupByState(subcontractors).map(([state, subs]) => (
-          <section key={state || "_none"} className="dash-section">
-            <h3 className="dash-detail__h2">
+          <section key={state || "_none"} className="dash-section subs-group">
+            <h3 className="dash-detail__h2 subs-group__state">
               {state ? stateName(state) : "Unassigned"} <span className="dash-pill">{subs.length}</span>
             </h3>
-            <div className="dash-grid">{subs.map(renderCard)}</div>
+            <div className="office-list">{subs.map(renderCard)}</div>
           </section>
         ))
       )}

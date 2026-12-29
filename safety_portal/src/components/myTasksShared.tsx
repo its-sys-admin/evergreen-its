@@ -36,7 +36,7 @@ export function fmtEpochDate(epochSeconds: number | null | undefined): string {
   return new Date(epochSeconds * 1000).toLocaleDateString();
 }
 
-/** (G2.6) A task row's `· due <date>` + Overdue warn pill — the SAME pattern
+/** (G2.6) A task row's `· due <date>` + Overdue pill — the SAME pattern
  *  AssignedInspectionsSection uses for inspections (open + instance_date < pacificToday()).
  *  For tasks "open" means NOT done: an in_progress task past its date is still overdue; a
  *  done task never is (finished work carries no warning). Renders nothing when the task has
@@ -47,11 +47,13 @@ export function TaskDue({ dueDate, status }: { dueDate: string | null; status: s
   const overdue = status !== "done" && dueDate < pacificToday();
   return (
     <>
-      <span className="dash-card__sub"> · due {fmtDate(dueDate)}</span>
+      <span className="dash-card__sub">
+        {" "}· <span className="mytasks__due">due {fmtDate(dueDate)}</span>
+      </span>
       {overdue && (
         <>
           {" "}
-          <span className="dash-pill dash-pill--warn">Overdue</span>
+          <span className="dash-pill dash-pill--danger">Overdue</span>
         </>
       )}
     </>
@@ -70,7 +72,7 @@ export function errMsg(err: unknown, fallback: string): string {
 /** Distinct loading state (Mandatory B: loading ≠ empty). */
 export function SectionLoading({ label }: { label: string }) {
   return (
-    <div className="muted" role="status">
+    <div className="muted mytasks__wait" role="status">
       {label}
     </div>
   );
@@ -80,9 +82,9 @@ export function SectionLoading({ label }: { label: string }) {
  *  disambiguates the Retry button when several sections error at once. */
 export function SectionError({ message, onRetry, what }: { message: string; onRetry: () => void; what: string }) {
   return (
-    <div className="banner banner--err" role="alert">
+    <div className="banner banner--err mytasks__say" role="alert">
       {message}{" "}
-      <button type="button" className="btn btn--secondary" aria-label={`Retry ${what}`} onClick={onRetry}>
+      <button type="button" className="btn btn--secondary btn--sm" aria-label={`Retry ${what}`} onClick={onRetry}>
         Retry
       </button>
     </div>
@@ -94,9 +96,9 @@ export function SectionError({ message, onRetry, what }: { message: string; onRe
  *  refetch broke). Distinct from SectionError: content keeps rendering below it. */
 export function SectionRefreshWarn({ message, onRetry, what }: { message: string; onRetry: () => void; what: string }) {
   return (
-    <div className="dash-unavail" role="status">
+    <div className="jha__notice mytasks__say" role="status">
       {message}{" "}
-      <button type="button" className="btn btn--secondary" aria-label={`Retry ${what}`} onClick={onRetry}>
+      <button type="button" className="btn btn--secondary btn--sm" aria-label={`Retry ${what}`} onClick={onRetry}>
         Retry
       </button>
     </div>
@@ -124,7 +126,7 @@ export function CompletedDisclosure({ count, children }: { count: number; childr
   if (count === 0) return null;
   return (
     <details className="dash-completed">
-      <summary className="dash-card__sub" style={{ cursor: "pointer" }}>
+      <summary className="dash-card__sub mytasks__more">
         Completed ({count})
       </summary>
       {children}

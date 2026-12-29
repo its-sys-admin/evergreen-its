@@ -80,7 +80,7 @@ describe("pill classes", () => {
   });
 
   it("maps task statuses, falling through to the bare pill for open/unknown", () => {
-    expect(taskPillClass("in_progress")).toBe("dash-pill dash-pill--warn");
+    expect(taskPillClass("in_progress")).toBe("dash-pill dash-pill--active");
     expect(taskPillClass("done")).toBe("dash-pill dash-pill--ok");
     expect(taskPillClass("open")).toBe("dash-pill");
   });

@@ -138,7 +138,7 @@ export function PublishMonitor({
     <section className="card form-editor__monitor" aria-label="Publish status">
       <div className="form-editor__monitor-head">
         <h2 className="page__heading">Publish status</h2>
-        <div className="jha__actions" style={{ marginTop: 0 }}>
+        <div className="jha__actions">
           {hasFinished ? (
             <button type="button" className="btn btn--secondary" disabled={clearing} onClick={() => void onClear()}>
               {clearing ? "Clearing…" : "Clear finished"}
@@ -219,8 +219,7 @@ function RequestRow({
           {onEditFailed && DEFINITION_OPS.has(req.op) ? (
             <button
               type="button"
-              className="btn btn--secondary"
-              style={{ marginTop: "0.4rem" }}
+              className="btn btn--secondary form-editor__req-retry"
               onClick={() => onEditFailed(req.id)}
             >
               Edit &amp; re-publish

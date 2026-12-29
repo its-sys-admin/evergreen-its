@@ -240,7 +240,7 @@ export function AssignedInspectionsSection({
         onPhotoUploaded={() => void load()}
         onOpenForm={(item) => openLinkedForm(insp.instance, item)}
       />
-      {it.filed_by ? <span className="dash-card__sub"> · filed by {it.filed_by}</span> : null}
+      {it.filed_by ? <span className="dash-card__sub checklist-open__by"> · filed by {it.filed_by}</span> : null}
       {rowMsgs[it.id] ? <InlineRowMsg msg={rowMsgs[it.id]} /> : null}
     </li>
   );
@@ -260,7 +260,7 @@ export function AssignedInspectionsSection({
 
   function statusPill(status: string) {
     return (
-      <span className={status === "complete" ? "dash-pill dash-pill--ok" : "dash-pill dash-pill--warn"}>
+      <span className={status === "complete" ? "dash-pill dash-pill--ok" : "dash-pill"}>
         {statusLabel(status)}
       </span>
     );
@@ -299,7 +299,7 @@ export function AssignedInspectionsSection({
                   >
                     <div className="checklist-task-card__head">
                       <h4 className="dash-card__title">{title}</h4>
-                      {overdue && <span className="dash-pill dash-pill--warn">Overdue</span>}
+                      {overdue && <span className="dash-pill dash-pill--warn checklist-open__overdue">Overdue</span>}
                       {statusPill(insp.instance.status)}
                       {progressLoggingLive && insp.instance.progress_logged && (
                         <span className="dash-pill dash-pill--ok">Logged ✓</span>
@@ -308,7 +308,9 @@ export function AssignedInspectionsSection({
                     <div className="dash-card__sub">
                       #{insp.instance.id}
                       {where ? <> · {where}</> : null}
-                      {insp.instance.instance_date ? <> · due {fmtDate(insp.instance.instance_date)}</> : null}
+                      {insp.instance.instance_date ? (
+                        <> · <span className="mytasks__due">due {fmtDate(insp.instance.instance_date)}</span></>
+                      ) : null}
                     </div>
                     <div className="checklist-task-card__progress">
                       <span className="dash-progress" aria-hidden="true">
@@ -344,14 +346,18 @@ export function AssignedInspectionsSection({
             const ri = renderItem(insp);
             return (
               <>
-                <h4 className="dash-detail__h2">
-                  {insp.instance.template_title ?? "Inspection"}
-                  <span className="dash-card__sub"> · #{insp.instance.id}</span>
+                <h4 className="dash-detail__h2 checklist-open__head">
+                  <span className="checklist-open__name">{insp.instance.template_title ?? "Inspection"}</span>
+                  <span className="dash-card__sub">
+                    <span className="u-sr-only"> · </span>#{insp.instance.id}
+                  </span>
                   {where ? <span className="dash-card__sub"> · {where}</span> : null}
                   {insp.instance.instance_date ? (
-                    <span className="dash-card__sub"> · due {fmtDate(insp.instance.instance_date)}</span>
+                    <span className="dash-card__sub">
+                      {" "}· <span className="mytasks__due">due {fmtDate(insp.instance.instance_date)}</span>
+                    </span>
                   ) : null}{" "}
-                  {overdue && <span className="dash-pill dash-pill--warn">Overdue</span>} {statusPill(insp.instance.status)}
+                  {overdue && <span className="dash-pill dash-pill--warn checklist-open__overdue">Overdue</span>} {statusPill(insp.instance.status)}
                 </h4>
                 {insp.items.length === 0 ? (
                   <div className="muted">No items on this inspection.</div>
@@ -382,7 +388,7 @@ export function AssignedInspectionsSection({
                   (insp.instance.progress_logged ? (
                     <p className="banner banner--ok">Logged to progress report ✓</p>
                   ) : insp.instance.status === "complete" ? (
-                    <div>
+                    <div className="checklist-open__sign">
                       {!signing ? (
                         <button
                           type="button"

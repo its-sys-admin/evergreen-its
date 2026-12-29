@@ -163,7 +163,8 @@ export function AccountsPage({
         ) : null}
 
         <section className="card">
-          <h2 className="page__heading">Create an account</h2>
+          <h2 className="dash-detail__h2">Create an account</h2>
+          <div className="accounts__new">
           <label className="field">
             <span className="field__label">Username (lastname.firstname)</span>
             <input
@@ -205,10 +206,11 @@ export function AccountsPage({
           >
             {busy ? "Working…" : "Create account"}
           </button>
+          </div>
         </section>
 
         <section className="card accounts">
-          <h2 className="page__heading">Accounts</h2>
+          <h2 className="dash-detail__h2">Accounts</h2>
           {loadErr ? (
             <p className="login__error" role="alert">{loadErr}</p>
           ) : accounts === null ? (
@@ -230,11 +232,11 @@ export function AccountsPage({
                     {a.disabled ? <span className="role-badge role-badge--off">disabled</span> : null}
                   </div>
                   <div className="accounts__actions">
-                    <button className="btn btn--edit" disabled={busy} onClick={() => openEditor(a.username)}>
+                    <button className="btn btn--edit btn--sm" disabled={busy} onClick={() => openEditor(a.username)}>
                       Edit login
                     </button>
                     <select
-                      className="btn btn--secondary"
+                      className="accounts__role"
                       aria-label={`Role for ${a.username}`}
                       value={a.role}
                       disabled={busy}
@@ -244,7 +246,7 @@ export function AccountsPage({
                       <option value="manager">Manager</option>
                       <option value="admin">Admin</option>
                     </select>
-                    <button className="btn btn--retire" disabled={busy} onClick={() => void onDelete(a.username)}>
+                    <button className="btn btn--retire btn--sm" disabled={busy} onClick={() => void onDelete(a.username)}>
                       Delete
                     </button>
                   </div>

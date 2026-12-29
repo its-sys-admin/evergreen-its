@@ -26,7 +26,7 @@ export function jobPillClass(s: string): string {
 
 /** Task status → pill class. */
 export function taskPillClass(s: string): string {
-  if (s === "in_progress") return "dash-pill dash-pill--warn";
+  if (s === "in_progress") return "dash-pill dash-pill--active";
   if (s === "done") return "dash-pill dash-pill--ok";
   return "dash-pill"; // open
 }

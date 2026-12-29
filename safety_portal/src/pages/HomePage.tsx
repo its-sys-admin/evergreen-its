@@ -1,5 +1,6 @@
 import { useAuth } from "../lib/auth";
 import { AppHeader } from "../components/AppHeader";
+import { NavIcon } from "../components/NavIcon";
 
 /** Home navigation targets — the views a card can open. Kept in sync with App's view switch. */
 export type HomeNav =
@@ -225,14 +226,22 @@ export function HomePage({ onNavigate }: { onNavigate: (v: HomeNav) => void }) {
           if (visible.length === 0) return null;
           return (
             <section key={s.key} aria-label={s.heading}>
-              {/* --eyebrow is ADDITIVE (design refinement 2026-07): the section header
-                  renders as a letterspaced signage eyebrow; .page__heading is unrenamed. */}
-              <h2 className="page__heading page__heading--eyebrow">{s.heading}</h2>
-              <div className="form-grid">
+              <h2 className="page__heading page__heading--section">{s.heading}</h2>
+              {/* The two form actions stand alone because they are what most people came for;
+                  every other section is one panel of rows, so sixteen destinations can be
+                  scanned instead of scrolled. */}
+              <div className={`form-grid${s.key === "forms" ? "" : " form-grid--panel"}`}>
                 {visible.map((c) => (
-                  <button key={c.key} className="form-card" onClick={() => onNavigate(c.key)}>
-                    <span className="form-card__badge">{c.badge}</span>
+                  <button
+                    key={c.key}
+                    className={`form-card${c.key === "fill" ? " form-card--lead" : ""}`}
+                    onClick={() => onNavigate(c.key)}
+                  >
+                    <span className="form-card__icon">
+                      <NavIcon name={c.key} />
+                    </span>
                     <span className="form-card__title">{c.title}</span>
+                    <span className="form-card__badge">{c.badge}</span>
                     <span className="form-card__desc">{c.desc}</span>
                   </button>
                 ))}

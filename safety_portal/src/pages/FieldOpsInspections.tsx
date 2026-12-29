@@ -225,7 +225,7 @@ function TemplateItemsEditor({
                             </button>
                             <button
                               type="button"
-                              className="btn btn--edit"
+                              className="btn btn--edit btn--sm"
                               aria-label={`Edit ${it.label ?? `item ${it.id}`}`}
                               disabled={busy}
                               onClick={() => startEdit(it)}
@@ -515,7 +515,7 @@ function AssignForm({
         </div>
       )}
       <form onSubmit={submit} className="checklist-assign__grid" aria-label="Assign form">
-        <label className="field">
+        <label className="field checklist-assign__wide">
           <span className="field__label">Checklist</span>
           <select className="field__input" aria-label="Checklist" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
             <option value="">— checklist —</option>
@@ -527,7 +527,7 @@ function AssignForm({
             ))}
           </select>
         </label>
-        <label className="field">
+        <label className="field checklist-assign__wide">
           <span className="field__label">Assign to</span>
           <select className="field__input" aria-label="Assignee" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
             <option value="">— person —</option>
@@ -553,7 +553,7 @@ function AssignForm({
             </span>
           </label>
         )}
-        <label className="field">
+        <label className={recurring ? "field" : "field checklist-assign__wide"}>
           <span className="field__label">{jobRequired ? "Job (required)" : "Job (optional)"}</span>
           <select className="field__input" aria-label="Job" value={jobId} onChange={(e) => setJobId(e.target.value)}>
             <option value="">{jobRequired ? "— pick a job —" : "— job (optional) —"}</option>
@@ -600,20 +600,20 @@ function AssignForm({
             />
           </label>
         )}
-        <div className="checklist-assign__submit">
+        <div>
           <button type="submit" className="btn btn--primary" disabled={busy}>
             {recurring ? "Set recurring" : "Assign"}
           </button>
         </div>
         {recurring && (
-          <p className="jha__notice checklist-assign__full">
+          <p className="muted checklist-assign__full">
             This spawns the checklist for the assignee every {CADENCE_LABEL[cadence].toLowerCase()} starting on the
             start date. Generation stops automatically when the job closes; you can also stop it anytime
             under “Recurring assignments” below.
           </p>
         )}
         {needsJobDate && (
-          <p className="jha__notice checklist-assign__full">
+          <p className="muted checklist-assign__full">
             This checklist auto-checks from filed forms — it needs a job and a date so filings can be
             matched to it. The due date is the date the work must be filed by.
           </p>
@@ -698,7 +698,7 @@ function AssignmentsSection({ refreshKey }: { refreshKey: number }) {
         <div className="checklist-track__filter">
           <button
             type="button"
-            className={filter === "open" ? "btn btn--primary" : "btn btn--secondary"}
+            className={filter === "open" ? "btn btn--primary btn--sm" : "btn btn--secondary btn--sm"}
             aria-label="Show open assignments"
             onClick={() => setFilter("open")}
           >
@@ -706,7 +706,7 @@ function AssignmentsSection({ refreshKey }: { refreshKey: number }) {
           </button>
           <button
             type="button"
-            className={filter === "all" ? "btn btn--primary" : "btn btn--secondary"}
+            className={filter === "all" ? "btn btn--primary btn--sm" : "btn btn--secondary btn--sm"}
             aria-label="Show all assignments"
             onClick={() => setFilter("all")}
           >
@@ -743,19 +743,23 @@ function AssignmentsSection({ refreshKey }: { refreshKey: number }) {
             return (
               <li key={r.id} className="checklist-track__row">
                 <div className="checklist-track__row-main">
-                  <strong>{title}</strong>
-                  <span className="dash-card__sub"> · {who}</span>
-                  {r.job_id !== null && (
-                    <span className="dash-card__sub"> · {r.project_name ?? r.job_id}</span>
-                  )}
-                  {r.instance_date !== null && <span className="dash-card__sub"> · due {r.instance_date}</span>}{" "}
-                  {overdue && <span className="dash-pill dash-pill--warn">overdue</span>}{" "}
-                  <span className={r.status === "complete" ? "dash-pill dash-pill--ok" : "dash-pill"}>
-                    {statusLabel(r.status)}
-                  </span>
-                  <span className="dash-card__sub">
-                    {" "}· {r.items_done}/{r.items_total} item{r.items_total === 1 ? "" : "s"} done
-                  </span>
+                  <div className="checklist-track__title">
+                    <strong>{title}</strong>{" "}
+                    {overdue && <span className="dash-pill dash-pill--warn checklist-open__overdue">overdue</span>}{" "}
+                    <span className={r.status === "complete" ? "dash-pill dash-pill--ok" : "dash-pill"}>
+                      {statusLabel(r.status)}
+                    </span>
+                  </div>
+                  <div className="dash-card__sub">
+                    <span className="checklist-track__who">{who}</span> ·{" "}
+                    {r.job_id !== null && <>{r.project_name ?? r.job_id} · </>}
+                    {r.instance_date !== null && (
+                      <>
+                        <span className={overdue ? "checklist-track__late" : undefined}>due {r.instance_date}</span> ·{" "}
+                      </>
+                    )}
+                    {r.items_done}/{r.items_total} item{r.items_total === 1 ? "" : "s"} done
+                  </div>
                 </div>
                 <ConfirmDelete
                   actionLabel="Cancel"
@@ -852,11 +856,15 @@ function RecurrencesSection({ refreshKey }: { refreshKey: number }) {
             return (
               <li key={r.id} className="checklist-track__row">
                 <div className="checklist-track__row-main">
-                  <strong>{title}</strong>
-                  <span className="dash-card__sub"> · {who}</span>
-                  {r.job_id !== null && <span className="dash-card__sub"> · {r.project_name ?? r.job_id}</span>}
-                  <span className="dash-pill"> {CADENCE_LABEL[r.cadence] ?? r.cadence}</span>
-                  <span className="dash-card__sub"> · from {r.anchor_date}</span>
+                  <div className="checklist-track__title">
+                    <strong>{title}</strong>{" "}
+                    <span className="dash-pill"> {CADENCE_LABEL[r.cadence] ?? r.cadence}</span>
+                  </div>
+                  <div className="dash-card__sub">
+                    <span className="checklist-track__who">{who}</span> ·{" "}
+                    {r.job_id !== null && <>{r.project_name ?? r.job_id} · </>}
+                    from {r.anchor_date}
+                  </div>
                 </div>
                 <ConfirmDelete
                   actionLabel="Stop"
@@ -982,8 +990,7 @@ export function FieldOpsInspections({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <PageShell onHome={onBack}>
-      <div className="checklist-page">
+    <PageShell wide onHome={onBack}>
       <h2 className="page__heading">Checklists</h2>
 
       <p className="dash__intro checklist-intro">
@@ -999,7 +1006,7 @@ export function FieldOpsInspections({ onBack }: { onBack: () => void }) {
 
       <div className="forms-mgr">
         {/* ── LIBRARY (master) ───────────────────────────────────────────────── */}
-        <aside className="forms-mgr__list" aria-label="Inspection library">
+        <aside className="forms-mgr__list checklist-lib" aria-label="Inspection library">
           <form className="checklist-lib-new" onSubmit={create} aria-label="Create checklist">
             <input
               className="field__input"
@@ -1044,7 +1051,7 @@ export function FieldOpsInspections({ onBack }: { onBack: () => void }) {
                       >
                         <span className="forms-mgr__item-label">
                           {t.title}
-                          {!t.active && <span className="dash-pill dash-pill--warn checklist-inactive-pill">inactive — not assignable</span>}
+                          {!t.active && <span className="dash-pill dash-pill--warn">inactive — not assignable</span>}
                         </span>
                         <span className="forms-mgr__item-parent">
                           {t.item_count} item{t.item_count === 1 ? "" : "s"} · created{" "}
@@ -1060,9 +1067,9 @@ export function FieldOpsInspections({ onBack }: { onBack: () => void }) {
         </aside>
 
         {/* ── DETAIL (selected checklist) ────────────────────────────────────── */}
-        <section aria-label="Checklist detail">
+        <section className="forms-mgr__detail" aria-label="Checklist detail">
           {selected === null ? (
-            <div className="dash-empty">
+            <div className="dash-empty checklist-pick">
               {templates.length === 0
                 ? "Create a checklist to start authoring its items."
                 : "Select a checklist on the left to edit its items, or create a new one."}
@@ -1083,7 +1090,7 @@ export function FieldOpsInspections({ onBack }: { onBack: () => void }) {
                     <button type="button" className="btn btn--secondary" onClick={() => setRenaming(false)}>Cancel</button>
                   </form>
                 ) : (
-                  <h2 className="page__heading">{selected.title}</h2>
+                  <h2 className="forms-mgr__title">{selected.title}</h2>
                 )}
                 <dl className="forms-mgr__meta-grid">
                   <div><dt>Items</dt><dd>{selected.item_count}</dd></div>
@@ -1146,7 +1153,6 @@ export function FieldOpsInspections({ onBack }: { onBack: () => void }) {
       <AssignForm templates={templates} onAssigned={() => setAssignmentsRefresh((k) => k + 1)} />
       <AssignmentsSection refreshKey={assignmentsRefresh} />
       {recurringEnabled && <RecurrencesSection refreshKey={assignmentsRefresh} />}
-      </div>
     </PageShell>
   );
 }

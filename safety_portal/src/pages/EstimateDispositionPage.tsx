@@ -33,6 +33,13 @@ import { GridViewport } from "../components/GridViewport";
 // store-only provenance. dispose 409 already_disposed on the import path = "someone
 // already imported this": the just-created duplicate draft is DISCARDED and we leave.
 
+const STATUS_TONE: Partial<Record<est.EstimateStatus, string>> = {
+  refused: "dash-pill--danger",
+  needs_review: "dash-pill--warn",
+  extracted: "dash-pill--warn",
+  imported: "dash-pill--ok",
+};
+
 interface ManualLine {
   description: string;
   qty: string;
@@ -317,13 +324,13 @@ export function EstimateDispositionPage({
   const extraction = detail.extraction;
 
   const previewPane = (
-    <section className="card dash-section" aria-label="Source document preview">
+    <section className="card dash-section estimate-source" aria-label="Source document preview">
       <h3 className="jha__section-title">Source document</h3>
       {previewCount > 0 ? (
         <>
-          <div className="dash-row">
+          <div className="estimate-source__pager">
             <button
-              className="btn btn--secondary"
+              className="btn btn--secondary btn--sm"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
@@ -333,7 +340,7 @@ export function EstimateDispositionPage({
               Page {page} / {previewCount}
             </span>
             <button
-              className="btn btn--secondary"
+              className="btn btn--secondary btn--sm"
               disabled={page >= previewCount}
               onClick={() => setPage((p) => Math.min(previewCount, p + 1))}
             >
@@ -344,7 +351,7 @@ export function EstimateDispositionPage({
             key={page}
             src={est.estimatePreviewUrl(estimateId, page)}
             alt={`Estimate page ${page}`}
-            style={{ width: "100%", height: "auto", border: "1px solid #ccc" }}
+            className="estimate-source__page"
             onLoad={() => setLoadedPages((s) => new Set(s).add(page))}
             onError={() => setFailedPages((s) => new Set(s).add(page))}
           />
@@ -356,7 +363,7 @@ export function EstimateDispositionPage({
         <p className="muted">No preview was rendered for this document.</p>
       )}
       {hasExtractionLines && loadedPages.size === 0 ? (
-        <label className="field">
+        <label className="field office-check">
           <span className="field__label">
             <input
               type="checkbox"
@@ -372,14 +379,18 @@ export function EstimateDispositionPage({
 
   return (
     <>
-      <div className="dash-row">
+      <div className="dash-back-btn">
         <button className="btn btn--secondary" onClick={() => onClose()}>
           ← Back to estimates
         </button>
-        <span className="dash-pill">{est.ESTIMATE_STATUS_LABEL[e.status] ?? e.status}</span>
       </div>
       {/* h3: the hub's "Purchase Orders" h2 is the page heading — sub-faces nest under it. */}
-      <h3 className="page__heading">{e.filename}</h3>
+      <div className="estimate-head">
+        <h3 className="page__heading">{e.filename}</h3>
+        <span className={`dash-pill ${STATUS_TONE[e.status] ?? ""}`}>
+          {est.ESTIMATE_STATUS_LABEL[e.status] ?? e.status}
+        </span>
+      </div>
       <p className="dash__intro">
         {e.job_no} · {e.job_name || "—"} · uploaded by {e.uploaded_by}
         {e.doc_type ? ` · classified ${e.doc_type}` : ""}
@@ -389,7 +400,7 @@ export function EstimateDispositionPage({
       {/* ── R4 auto-bind banner + requested-vs-quoted compare (red-team #10: the human still
              CONFIRMS the vendor; the token asserted identity, not truth) ── */}
       {e.rfq_id !== null ? (
-        <div className="banner banner--ok" role="status">
+        <div className="banner banner--ok estimate-bind" role="status">
           <strong>Auto-bound to RFQ {rfqDetail?.rfq.rfq_number ?? `#${e.rfq_id}`}
             {e.rfq_vendor_key ? ` / ${e.rfq_vendor_key}` : ""}</strong> via the fillable-form
           token — <em>confirm the vendor below</em> before importing. The form token asserts
@@ -398,10 +409,10 @@ export function EstimateDispositionPage({
           {rfqDetail ? (
             <details>
               <summary>Requested vs. quoted lines</summary>
-              <div className="table-scroll">
+              <div className="scroll-x estimate-bind__lines">
                 <table className="dash-table">
                   <thead>
-                    <tr><th>#</th><th>Requested (RFQ)</th><th>Qty</th><th>Quoted (this estimate)</th><th>Unit price</th></tr>
+                    <tr><th>#</th><th>Requested (RFQ)</th><th className="estimate-num">Qty</th><th>Quoted (this estimate)</th><th className="estimate-num">Unit price</th></tr>
                   </thead>
                   <tbody>
                     {rfqDetail.line_items.map((req, i) => {
@@ -410,9 +421,9 @@ export function EstimateDispositionPage({
                         <tr key={req.position}>
                           <td>{req.position}</td>
                           <td>{req.description}{req.part_number ? ` (${req.part_number})` : ""}</td>
-                          <td>{req.qty ?? "—"}{req.unit ? ` ${req.unit}` : ""}</td>
+                          <td className="estimate-num">{req.qty ?? "—"}{req.unit ? ` ${req.unit}` : ""}</td>
                           <td>{quoted ? quoted.description : "—"}</td>
-                          <td>{quoted && quoted.unit_cost_cents !== null ? formatCents(quoted.unit_cost_cents) : "—"}</td>
+                          <td className="estimate-num">{quoted && quoted.unit_cost_cents !== null ? formatCents(quoted.unit_cost_cents) : "—"}</td>
                         </tr>
                       );
                     })}
@@ -435,228 +446,228 @@ export function EstimateDispositionPage({
           {previewPane}
         </>
       ) : (
-        <>
+        <div className={`estimate-check${previewCount > 0 ? " estimate-check--paged" : ""}`}>
           {previewPane}
 
-          {/* ── Extraction lines (advisory — the human accepts/rejects each) ── */}
-          {hasExtractionLines ? (
-            <section className="card dash-section" aria-label="Extracted lines">
-              <h3 className="jha__section-title">
-                Extracted lines <span className="dash-pill dash-pill--warn">advisory — verify against the source</span>
-              </h3>
-              {extraction && extraction.math_ok !== 1 ? (
-                <p className="banner banner--err">
-                  The extraction's arithmetic did NOT cross-check — verify every line against the source.
-                </p>
-              ) : null}
-              <GridViewport storageKey="estimate-lines" label="Extracted lines">
+          <div className="estimate-check__work">
+            {/* ── Extraction lines (advisory — the human accepts/rejects each) ── */}
+            {hasExtractionLines ? (
+              <section className="card dash-section" aria-label="Extracted lines">
+                <h3 className="jha__section-title">
+                  Extracted lines <span className="dash-pill dash-pill--warn">advisory — verify against the source</span>
+                </h3>
+                {extraction && extraction.math_ok !== 1 ? (
+                  <p className="banner banner--err">
+                    The extraction's arithmetic did NOT cross-check — verify every line against the source.
+                  </p>
+                ) : null}
+                <GridViewport storageKey="estimate-lines" label="Extracted lines">
+                  <table className="dash-table estimate-lines">
+                    <thead>
+                      <tr>
+                        <th>Use</th>
+                        <th>#</th>
+                        <th>Part</th>
+                        <th>Description</th>
+                        <th className="estimate-num">Qty</th>
+                        <th>Unit</th>
+                        <th className="estimate-num">Unit cost</th>
+                        <th className="estimate-num">Extended</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lines.map((l) => {
+                        const cost = lineUnitCostCents(l);
+                        return (
+                          <tr key={l.id}>
+                            <td className="estimate-lines__use">
+                              <input
+                                type="checkbox"
+                                aria-label={`Accept line ${l.position}`}
+                                checked={accepted.has(l.id)}
+                                onChange={(ev) => {
+                                  setAccepted((s) => {
+                                    const next = new Set(s);
+                                    if (ev.target.checked) next.add(l.id);
+                                    else next.delete(l.id);
+                                    return next;
+                                  });
+                                }}
+                              />
+                            </td>
+                            <td className="estimate-lines__pos">{l.position}</td>
+                            <td className="estimate-lines__part">{l.part_number ?? ""}</td>
+                            <td className="estimate-lines__desc">
+                              {l.section ? <span className="muted">{l.section} · </span> : null}
+                              {l.description}
+                              {l.line_note ? <span className="muted"> — {l.line_note}</span> : null}
+                            </td>
+                            <td className="estimate-num estimate-lines__qty">{l.qty ?? ""}</td>
+                            <td className="estimate-lines__unit">{l.unit ?? ""}</td>
+                            <td className="estimate-num estimate-lines__cost">{cost !== null ? formatCents(cost) : "—"}</td>
+                            <td className="estimate-num estimate-lines__ext">{l.extended_cents !== null ? formatCents(l.extended_cents) : "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </GridViewport>
+                {unimportable.length > 0 ? (
+                  <p className="banner banner--err">
+                    {unimportable.length} accepted line(s) carry no resolvable unit cost — uncheck them and
+                    re-enter them manually below.
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* ── Manual (Tier-3) line entry ── */}
+            <section className="card dash-section" aria-label="Manual lines">
+              <h3 className="jha__section-title">{hasExtractionLines ? "Additional manual lines" : "Manual line entry"}</h3>
+              <div className="estimate-manual">
                 <table className="dash-table">
                   <thead>
                     <tr>
-                      <th>Use</th>
-                      <th>#</th>
-                      <th>Part</th>
                       <th>Description</th>
-                      <th>Qty</th>
+                      <th className="estimate-num">Qty</th>
                       <th>Unit</th>
-                      <th>Unit cost</th>
-                      <th>Extended</th>
+                      <th className="estimate-num">Unit cost ($)</th>
+                      <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {lines.map((l) => {
-                      const cost = lineUnitCostCents(l);
+                    {manualLines.map((m, i) => {
+                      const cell = (
+                        field: keyof ManualLine,
+                        label: string,
+                      ) => (
+                        <input
+                          className="field__input"
+                          aria-label={`Manual line ${i + 1} ${label}`}
+                          value={m[field]}
+                          onChange={(ev) =>
+                            setManualLines((ls) =>
+                              ls.map((x, xi) => (xi === i ? { ...x, [field]: ev.target.value } : x)),
+                            )
+                          }
+                        />
+                      );
                       return (
-                        <tr key={l.id}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              aria-label={`Accept line ${l.position}`}
-                              checked={accepted.has(l.id)}
-                              onChange={(ev) => {
-                                setAccepted((s) => {
-                                  const next = new Set(s);
-                                  if (ev.target.checked) next.add(l.id);
-                                  else next.delete(l.id);
-                                  return next;
-                                });
-                              }}
-                            />
+                        <tr key={i}>
+                          <td className="estimate-manual__desc">{cell("description", "description")}</td>
+                          <td className="estimate-manual__qty">{cell("qty", "quantity")}</td>
+                          <td className="estimate-manual__unit">{cell("unit", "unit")}</td>
+                          <td className="estimate-manual__cost">{cell("unitCost", "unit cost")}</td>
+                          <td className="estimate-manual__remove">
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              aria-label={`Remove manual line ${i + 1}`}
+                              disabled={manualLines.length === 1}
+                              onClick={() => setManualLines((ls) => ls.filter((_, xi) => xi !== i))}
+                            >
+                              ✕
+                            </button>
                           </td>
-                          <td>{l.position}</td>
-                          <td>{l.part_number ?? ""}</td>
-                          <td>
-                            {l.section ? <span className="muted">{l.section} · </span> : null}
-                            {l.description}
-                            {l.line_note ? <span className="muted"> — {l.line_note}</span> : null}
-                          </td>
-                          <td>{l.qty ?? ""}</td>
-                          <td>{l.unit ?? ""}</td>
-                          <td>{cost !== null ? formatCents(cost) : "—"}</td>
-                          <td>{l.extended_cents !== null ? formatCents(l.extended_cents) : "—"}</td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
-              </GridViewport>
-              {unimportable.length > 0 ? (
-                <p className="banner banner--err">
-                  {unimportable.length} accepted line(s) carry no resolvable unit cost — uncheck them and
-                  re-enter them manually below.
+              </div>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => setManualLines((ls) => [...ls, { ...EMPTY_MANUAL }])}
+              >
+                + Add line
+              </button>
+            </section>
+
+            {/* ── Confirmation + totals + actions ── */}
+            <section className="card dash-section" aria-label="Confirm and import">
+              <h3 className="jha__section-title">Confirm &amp; import</h3>
+              {extraction?.vendor_name ? (
+                <p className="muted">
+                  The document names <strong>{extraction.vendor_name}</strong>
+                  {extraction.quote_number ? ` (quote ${extraction.quote_number})` : ""} — confirm the
+                  vendor from the directory below (documents never write the vendor list).
                 </p>
               ) : null}
-            </section>
-          ) : null}
+              <div className="office-fields">
+                <label className="field">
+                  <span className="field__label">Vendor</span>
+                  <select
+                    className="field__input"
+                    aria-label="Vendor"
+                    value={vendorKey}
+                    onChange={(ev) => setVendorKey(ev.target.value)}
+                  >
+                    <option value="">— confirm vendor —</option>
+                    {vendors.map((v) => (
+                      <option key={v.vendor_key} value={v.vendor_key}>
+                        {v.vendor_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field office-third">
+                  <span className="field__label">Job number (YYYY.NNN)</span>
+                  <input className="field__input" value={jobNo} maxLength={8} onChange={(ev) => setJobNo(ev.target.value)} />
+                </label>
+                <label className="field office-third">
+                  <span className="field__label">Site / phase</span>
+                  <input
+                    className="field__input"
+                    value={sitePhase}
+                    maxLength={4}
+                    onChange={(ev) => setSitePhase(ev.target.value)}
+                  />
+                </label>
+                <label className="field office-third">
+                  <span className="field__label">Ship-to state (2 letters — drives tax)</span>
+                  <input
+                    className="field__input"
+                    value={shipToState}
+                    maxLength={2}
+                    onChange={(ev) => setShipToState(ev.target.value.toUpperCase())}
+                  />
+                </label>
+              </div>
 
-          {/* ── Manual (Tier-3) line entry ── */}
-          <section className="card dash-section" aria-label="Manual lines">
-            <h3 className="jha__section-title">{hasExtractionLines ? "Additional manual lines" : "Manual line entry"}</h3>
-            <div style={{ overflowX: "auto" }}>
-              <table className="dash-table">
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>Qty</th>
-                    <th>Unit</th>
-                    <th>Unit cost ($)</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {manualLines.map((m, i) => {
-                    const cell = (
-                      field: keyof ManualLine,
-                      label: string,
-                      width?: number,
-                    ) => (
-                      <input
-                        className="field__input"
-                        style={width ? { width } : undefined}
-                        aria-label={`Manual line ${i + 1} ${label}`}
-                        value={m[field]}
-                        onChange={(ev) =>
-                          setManualLines((ls) =>
-                            ls.map((x, xi) => (xi === i ? { ...x, [field]: ev.target.value } : x)),
-                          )
-                        }
-                      />
-                    );
-                    return (
-                      <tr key={i}>
-                        <td>{cell("description", "description")}</td>
-                        <td>{cell("qty", "quantity", 80)}</td>
-                        <td>{cell("unit", "unit", 70)}</td>
-                        <td>{cell("unitCost", "unit cost", 110)}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn--secondary"
-                            aria-label={`Remove manual line ${i + 1}`}
-                            disabled={manualLines.length === 1}
-                            onClick={() => setManualLines((ls) => ls.filter((_, xi) => xi !== i))}
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={() => setManualLines((ls) => [...ls, { ...EMPTY_MANUAL }])}
-            >
-              + Add line
-            </button>
-          </section>
+              <div className="estimate-total">
+                <span className="dash-card__label">Draft subtotal ({draftLineCount} line{draftLineCount === 1 ? "" : "s"})</span>
+                <strong className="estimate-total__sum">{formatCents(totalCents)}</strong>
+                {extraction?.grand_total_cents != null ? (
+                  <span className="muted"> · document total {formatCents(extraction.grand_total_cents)}</span>
+                ) : null}
+              </div>
 
-          {/* ── Confirmation + totals + actions ── */}
-          <section className="card dash-section" aria-label="Confirm and import">
-            <h3 className="jha__section-title">Confirm &amp; import</h3>
-            {extraction?.vendor_name ? (
-              <p className="muted">
-                The document names <strong>{extraction.vendor_name}</strong>
-                {extraction.quote_number ? ` (quote ${extraction.quote_number})` : ""} — confirm the
-                vendor from the directory below (documents never write the vendor list).
-              </p>
-            ) : null}
-            <div className="jha__grid">
-              <label className="field">
-                <span className="field__label">Vendor</span>
-                <select
-                  className="field__input"
-                  aria-label="Vendor"
-                  value={vendorKey}
-                  onChange={(ev) => setVendorKey(ev.target.value)}
-                >
-                  <option value="">— confirm vendor —</option>
-                  {vendors.map((v) => (
-                    <option key={v.vendor_key} value={v.vendor_key}>
-                      {v.vendor_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field__label">Job number (YYYY.NNN)</span>
-                <input className="field__input" value={jobNo} maxLength={8} onChange={(ev) => setJobNo(ev.target.value)} />
-              </label>
-              <label className="field">
-                <span className="field__label">Site / phase</span>
-                <input
-                  className="field__input"
-                  value={sitePhase}
-                  maxLength={4}
-                  onChange={(ev) => setSitePhase(ev.target.value)}
-                />
-              </label>
-              <label className="field">
-                <span className="field__label">Ship-to state (2 letters — drives tax)</span>
-                <input
-                  className="field__input"
-                  value={shipToState}
-                  maxLength={2}
-                  onChange={(ev) => setShipToState(ev.target.value.toUpperCase())}
-                />
-              </label>
-            </div>
-
-            <div className="dash-card__row">
-              <span className="dash-card__label">Draft subtotal ({draftLineCount} line{draftLineCount === 1 ? "" : "s"})</span>
-              <strong>{formatCents(totalCents)}</strong>
-              {extraction?.grand_total_cents != null ? (
-                <span className="muted"> · document total {formatCents(extraction.grand_total_cents)}</span>
+              {formProblem ? <p className="estimate-problem">{formProblem}</p> : null}
+              {!gateSatisfied ? (
+                <p className="banner banner--err">
+                  Load a source preview page (or check the no-preview acknowledgment) before importing —
+                  extracted numbers are advisory until verified against the document.
+                </p>
               ) : null}
-            </div>
 
-            {formProblem ? <p className="muted">{formProblem}</p> : null}
-            {!gateSatisfied ? (
-              <p className="banner banner--err">
-                Load a source preview page (or check the no-preview acknowledgment) before importing —
-                extracted numbers are advisory until verified against the document.
-              </p>
-            ) : null}
-
-            <div className="jha__actions">
-              <button className="btn btn--primary" disabled={!canImport} onClick={() => void onImport()}>
-                {busy ? "Working…" : "Create draft PO"}
-              </button>
-              {armedReject ? (
-                <button className="btn btn--retire" disabled={busy} onClick={() => void onReject()}>
-                  Confirm reject
+              <div className="jha__actions estimate-actions">
+                <button className="btn btn--primary" disabled={!canImport} onClick={() => void onImport()}>
+                  {busy ? "Working…" : "Create draft PO"}
                 </button>
-              ) : (
-                <button className="btn btn--retire" disabled={busy} onClick={() => setArmedReject(true)}>
-                  Reject estimate
-                </button>
-              )}
-            </div>
-          </section>
-        </>
+                {armedReject ? (
+                  <button className="btn btn--retire is-armed" disabled={busy} onClick={() => void onReject()}>
+                    Confirm reject
+                  </button>
+                ) : (
+                  <button className="btn btn--retire" disabled={busy} onClick={() => setArmedReject(true)}>
+                    Reject estimate
+                  </button>
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
       )}
     </>
   );

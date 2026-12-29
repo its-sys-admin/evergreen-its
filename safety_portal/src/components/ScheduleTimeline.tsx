@@ -60,10 +60,10 @@ export function ScheduleTimeline({
     domain.todayPct === null ? undefined : { "--x": `${domain.todayPct}%` };
 
   return (
-    <div className="sched-tl">
+    <div className="sched-tl scroll-x">
       <div className="sched-tl__inner">
         {/* Ruler: month boundaries only. Hairlines — the bars are the ink. */}
-        <div className="sched-tl__row" aria-hidden="true">
+        <div className="sched-tl__row sched-tl__row--ruler" aria-hidden="true">
           <div className="sched-tl__name" />
           <div className="sched-tl__ruler">
             {domain.ticks.map((t) => (
@@ -78,6 +78,13 @@ export function ScheduleTimeline({
               </span>
             )}
           </div>
+        </div>
+
+        {/* The same month boundaries carried down through the rows, one layer behind the bars. */}
+        <div className="sched-tl__months" aria-hidden="true">
+          {domain.ticks.map((t) => (
+            <span key={t.label} className="sched-tl__gridline" style={{ "--x": `${t.pct}%` } as BarVars} />
+          ))}
         </div>
 
         {groups.map((group) => (
@@ -139,7 +146,7 @@ function TimelineRow({
   return (
     <div className="sched-tl__row">
       <div className="sched-tl__name" title={task.name}>
-        {task.name}
+        <span className="sched-tl__name-text">{task.name}</span>
       </div>
       <div className="sched-tl__canvas">
         {todayVars && <span className="sched-tl__today" style={todayVars} />}

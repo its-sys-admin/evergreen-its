@@ -69,7 +69,7 @@ export function JobProcurementSection(props: {
       <header className="job-sec__head">
         <h2 className="job-sec__title">Procurement</h2>
         {onOpenProcurement && (
-          <button type="button" className="btn btn--secondary" onClick={onOpenProcurement}>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenProcurement}>
             Track lifecycle →
           </button>
         )}
@@ -84,49 +84,58 @@ export function JobProcurementSection(props: {
         <>
           {data.purchase_orders !== null && (
             <>
-              <h3 className="job-sec__title">Purchase orders</h3>
+              <h3 className="job-sec__sub">Purchase orders</h3>
               {data.purchase_orders.length === 0 ? (
                 <p className="dash-hint">No purchase orders for this job yet.</p>
               ) : (
-                <ul className="dash-tasklist">
+                <ul className="dash-tasklist proc-list">
                   {data.purchase_orders.map((p) => (
-                    <li key={p.id}>
-                      <span className={stagePill(p.status)}>{STAGE_LABEL[p.status] ?? p.status}</span>{" "}
-                      <span>
+                    <li key={p.id} className="proc-row">
+                      <span className="proc-row__state">
+                        <span className={stagePill(p.status)}>{STAGE_LABEL[p.status] ?? p.status}</span>
+                      </span>{" "}
+                      <span className="proc-row__no">
                         {p.po_number ?? "PO (unnumbered draft)"}
                         {p.revision > 0 ? ` rev ${p.revision}` : ""}
-                        <span className="dash-card__sub">
-                          {" "}· {p.vendor_name ?? "Vendor unset"} · {money(p.total_cents)}
-                        </span>
+                      </span>
+                      <span className="dash-card__sub proc-row__party">
+                        <span className="job-sep"> · </span>{p.vendor_name ?? "Vendor unset"}
+                      </span>
+                      <span className="proc-row__amount">
+                        <span className="job-sep"> · </span>{money(p.total_cents)}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
-              <h3 className="job-sec__title">RFQ rounds</h3>
+              <h3 className="job-sec__sub">RFQ rounds</h3>
               {data.rfqs !== null && data.rfqs.length === 0 ? (
                 <p className="dash-hint">
                   No RFQs recorded for this job. (RFQs drafted before the job link existed do not
                   appear here — find them on the RFQs page.)
                 </p>
               ) : (
-                <ul className="dash-tasklist">
+                <ul className="dash-tasklist proc-list">
                   {(data.rfqs ?? []).map((r) => (
-                    <li key={r.id}>
-                      <span className={stagePill(r.status)}>{STAGE_LABEL[r.status] ?? r.status}</span>{" "}
-                      <span>
-                        {r.rfq_number ?? "RFQ (unnumbered draft)"}
-                        <span className="dash-card__sub">
-                          {" "}· {r.sent_count}/{r.vendor_count} sent · {r.responded_count} responded
-                          {r.due_date ? ` · quotes due ${r.due_date}` : ""}
-                        </span>
+                    <li key={r.id} className="proc-row">
+                      <span className="proc-row__state">
+                        <span className={stagePill(r.status)}>{STAGE_LABEL[r.status] ?? r.status}</span>
+                      </span>{" "}
+                      <span className="proc-row__no">{r.rfq_number ?? "RFQ (unnumbered draft)"}</span>
+                      <span className="dash-card__sub proc-row__party">
+                        <span className="job-sep"> · </span>{r.sent_count}/{r.vendor_count} sent · {r.responded_count} responded
                       </span>
+                      {r.due_date && (
+                        <span className="dash-card__sub proc-row__amount">
+                          <span className="job-sep"> · </span>quotes due {r.due_date}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
               {onOpenPurchaseOrders && (
-                <button type="button" className="btn btn--secondary" onClick={onOpenPurchaseOrders}>
+                <button type="button" className="btn btn--secondary btn--sm proc-open" onClick={onOpenPurchaseOrders}>
                   Open Purchase Orders →
                 </button>
               )}
@@ -134,28 +143,33 @@ export function JobProcurementSection(props: {
           )}
           {data.subcontracts !== null && (
             <>
-              <h3 className="job-sec__title">Subcontracts</h3>
+              <h3 className="job-sec__sub">Subcontracts</h3>
               {data.subcontracts.length === 0 ? (
                 <p className="dash-hint">No subcontracts for this job yet.</p>
               ) : (
-                <ul className="dash-tasklist">
+                <ul className="dash-tasklist proc-list">
                   {data.subcontracts.map((s) => (
-                    <li key={s.id}>
-                      <span className={stagePill(s.status)}>{STAGE_LABEL[s.status] ?? s.status}</span>{" "}
-                      <span>
+                    <li key={s.id} className="proc-row">
+                      <span className="proc-row__state">
+                        <span className={stagePill(s.status)}>{STAGE_LABEL[s.status] ?? s.status}</span>
+                      </span>{" "}
+                      <span className="proc-row__no">
                         {s.sc_number ?? "Subcontract (unnumbered draft)"}
                         {s.revision > 0 ? ` rev ${s.revision}` : ""}
-                        <span className="dash-card__sub">
-                          {" "}· {s.sub_name ?? "Subcontractor unset"}
-                          {s.trade ? ` · ${s.trade}` : ""} · {money(s.contract_price_cents)}
-                        </span>
+                      </span>
+                      <span className="dash-card__sub proc-row__party">
+                        <span className="job-sep"> · </span>{s.sub_name ?? "Subcontractor unset"}
+                        {s.trade ? ` · ${s.trade}` : ""}
+                      </span>
+                      <span className="proc-row__amount">
+                        <span className="job-sep"> · </span>{money(s.contract_price_cents)}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
               {onOpenSubcontracts && (
-                <button type="button" className="btn btn--secondary" onClick={onOpenSubcontracts}>
+                <button type="button" className="btn btn--secondary btn--sm proc-open" onClick={onOpenSubcontracts}>
                   Open Subcontracts →
                 </button>
               )}

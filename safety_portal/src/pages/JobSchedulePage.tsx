@@ -655,8 +655,8 @@ export function JobSchedulePage({
             </div>
 
             {hasUploads ? (
-              <div style={{ overflowX: "auto" }}>
-                <table className="dash-table dash-table--stack">
+              <div className="scroll-x">
+                <table className="dash-table sched-uploads">
                   <thead>
                     <tr>
                       <th scope="col">File</th>
@@ -681,7 +681,7 @@ export function JobSchedulePage({
                             <span className={chip.className}>{chip.label}</span>
                           </td>
                           <td data-cell="Rows">{s.row_count ?? "—"}</td>
-                          <td>
+                          <td className="sched-uploads__actions">
                             {validatable ? (
                               <button
                                 type="button"

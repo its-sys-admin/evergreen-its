@@ -133,45 +133,58 @@ function RequirementForm({
   const orphanCode =
     draft.form_code && !catalog.some((p) => p.parent_form_code === draft.form_code) ? draft.form_code : null;
   return (
-    <form onSubmit={onSubmit} className="dash-row" aria-label={label}>
-      <input
-        aria-label={`${label} label`}
-        value={draft.label}
-        onChange={(e) => set({ label: e.target.value })}
-        placeholder="Requirement text"
-        maxLength={256}
-      />{" "}
-      <select
-        aria-label={`${label} kind`}
-        value={draft.kind}
-        onChange={(e) => set({ kind: e.target.value as DailyRequirementKind })}
-      >
-        {REQUIREMENT_KINDS.map((k) => (
-          <option key={k} value={k}>{KIND_LABELS[k]}</option>
-        ))}
-      </select>{" "}
-      {draft.kind === "form_link" && (
+    <form onSubmit={onSubmit} className="dash-row job-req-form" aria-label={label}>
+      <label className="dash-card__label job-req-form__what">
+        Requirement text{" "}
+        <input
+          className="job-echo"
+          aria-label={`${label} label`}
+          value={draft.label}
+          onChange={(e) => set({ label: e.target.value })}
+          placeholder="Requirement text"
+          maxLength={256}
+        />
+      </label>{" "}
+      <label className="dash-card__label job-req-form__kind">
+        Kind{" "}
         <select
-          aria-label={`${label} form code`}
-          value={draft.form_code ?? ""}
-          onChange={(e) => set({ form_code: e.target.value || undefined })}
+          aria-label={`${label} kind`}
+          value={draft.kind}
+          onChange={(e) => set({ kind: e.target.value as DailyRequirementKind })}
         >
-          <option value="">— pick a form —</option>
-          {orphanCode !== null && <option value={orphanCode}>{orphanCode} (not in catalog)</option>}
-          {catalog.map((p) => (
-            <option key={p.parent_form_code} value={p.parent_form_code}>{p.name}</option>
+          {REQUIREMENT_KINDS.map((k) => (
+            <option key={k} value={k}>{KIND_LABELS[k]}</option>
           ))}
         </select>
+      </label>{" "}
+      {draft.kind === "form_link" && (
+        <label className="dash-card__label job-req-form__kind">
+          Form code{" "}
+          <select
+            aria-label={`${label} form code`}
+            value={draft.form_code ?? ""}
+            onChange={(e) => set({ form_code: e.target.value || undefined })}
+          >
+            <option value="">— pick a form —</option>
+            {orphanCode !== null && <option value={orphanCode}>{orphanCode} (not in catalog)</option>}
+            {catalog.map((p) => (
+              <option key={p.parent_form_code} value={p.parent_form_code}>{p.name}</option>
+            ))}
+          </select>
+        </label>
       )}{" "}
       {draft.kind === "select" && (
-        <textarea
-          aria-label={`${label} options`}
-          value={(draft.options ?? []).join("\n")}
-          onChange={(e) => set({ options: e.target.value.split("\n") })}
-          placeholder={"One option per line (up to 20)"}
-          rows={4}
-          style={{ display: "block", width: "100%" }}
-        />
+        <label className="dash-card__label job-req-form__options">
+          One option per line (up to 20){" "}
+          <textarea
+            className="wpr-field__textarea job-echo"
+            aria-label={`${label} options`}
+            value={(draft.options ?? []).join("\n")}
+            onChange={(e) => set({ options: e.target.value.split("\n") })}
+            placeholder={"One option per line (up to 20)"}
+            rows={4}
+          />
+        </label>
       )}{" "}
       <button type="submit" disabled={busy} className="btn btn--primary">{submitLabel}</button>
       {onCancel && (
@@ -182,7 +195,7 @@ function RequirementForm({
           </button>
         </>
       )}
-      <span className="dash-card__sub muted" style={{ display: "block", width: "100%" }}>
+      <span className="dash-card__sub muted job-req-form__help">
         {KIND_HELP[draft.kind]}
       </span>
     </form>
@@ -282,7 +295,7 @@ export function JobDailyRequirementsSection({ jobId }: { jobId: string }) {
 
       {items && items.length === 0 && <div className="dash-unavail">No job-specific requirements yet.</div>}
       {items && items.length > 0 && (
-        <ul className="dash-tasklist" aria-label="Job requirement items">
+        <ul className="dash-tasklist job-req" aria-label="Job requirement items">
           {items.map((it, i) =>
             editingId === it.id ? (
               <li key={it.id} className="dash-row">
@@ -297,51 +310,53 @@ export function JobDailyRequirementsSection({ jobId }: { jobId: string }) {
                 />
               </li>
             ) : (
-              <li key={it.id} className="dash-row">
+              <li key={it.id} className="dash-row job-req__row">
                 <span>{it.label}</span>{" "}
-                <span className="dash-card__sub muted">
+                <span className="dash-card__sub muted job-req__kind">
                   {requirementKindLabel(it.kind)}
                   {it.kind === "form_link" && it.form_code
                     ? ` · ${formCatalog().find((p) => p.parent_form_code === it.form_code)?.name ?? it.form_code}`
                     : ""}
                 </span>{" "}
-                <button
-                  type="button"
-                  className="btn--secondary"
-                  aria-label={`Move requirement ${it.label} up`}
-                  disabled={busy || i === 0}
-                  onClick={() => void move(i, -1)}
-                >
-                  ↑
-                </button>{" "}
-                <button
-                  type="button"
-                  className="btn--secondary"
-                  aria-label={`Move requirement ${it.label} down`}
-                  disabled={busy || i === items.length - 1}
-                  onClick={() => void move(i, 1)}
-                >
-                  ↓
-                </button>{" "}
-                <button
-                  type="button"
-                  className="btn--edit"
-                  aria-label={`Edit requirement ${it.label}`}
-                  disabled={busy}
-                  onClick={() => {
-                    setEditingId(it.id);
-                    setEditDraft(requirementInputFromRow(it));
-                  }}
-                >
-                  Edit
-                </button>{" "}
-                <ConfirmDelete
-                  actionLabel="Remove"
-                  ariaLabel={`Remove requirement ${it.label}`}
-                  copy={`Remove “${it.label}” from this job's daily form? Already-filed reports keep their answers.`}
-                  busy={busy}
-                  onConfirm={() => void run(() => deactivateRequirement(jobId, it.id))}
-                />
+                <span className="job-rowtools">
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    aria-label={`Move requirement ${it.label} up`}
+                    disabled={busy || i === 0}
+                    onClick={() => void move(i, -1)}
+                  >
+                    ↑
+                  </button>{" "}
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    aria-label={`Move requirement ${it.label} down`}
+                    disabled={busy || i === items.length - 1}
+                    onClick={() => void move(i, 1)}
+                  >
+                    ↓
+                  </button>{" "}
+                  <button
+                    type="button"
+                    className="btn btn--edit btn--sm"
+                    aria-label={`Edit requirement ${it.label}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setEditingId(it.id);
+                      setEditDraft(requirementInputFromRow(it));
+                    }}
+                  >
+                    Edit
+                  </button>{" "}
+                  <ConfirmDelete
+                    actionLabel="Remove"
+                    ariaLabel={`Remove requirement ${it.label}`}
+                    copy={`Remove “${it.label}” from this job's daily form? Already-filed reports keep their answers.`}
+                    busy={busy}
+                    onConfirm={() => void run(() => deactivateRequirement(jobId, it.id))}
+                  />
+                </span>
               </li>
             ),
           )}

@@ -106,28 +106,40 @@ export function EquipmentManageView({ onBack, onHome }: { onBack: () => void; on
 
       <section className="card dash-section">
         <h3 className="dash-detail__h2">Add equipment</h3>
-        <form onSubmit={submitCreate} className="dash-row" aria-label="Add equipment">
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="New unit name"
-            maxLength={128}
-          />{" "}
-          <input
-            value={newKind}
-            onChange={(e) => setNewKind(e.target.value)}
-            placeholder="Kind (optional)"
-            maxLength={64}
-          />{" "}
-          <input
-            value={newIdent}
-            onChange={(e) => setNewIdent(e.target.value)}
-            placeholder="Identifier (optional)"
-            maxLength={64}
-          />{" "}
-          <label className="dash-card__label">
-            Readiness:{" "}
-            <select value={newStatus} onChange={(e) => setNewStatus(e.target.value as api.EquipStatus)}>
+        <form onSubmit={submitCreate} className="equip-create" aria-label="Add equipment">
+          <label className="field">
+            <span className="field__label">New unit name</span>
+            <input
+              className="field__input"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="New unit name"
+              maxLength={128}
+            />
+          </label>{" "}
+          <label className="field">
+            <span className="field__label">Kind (optional)</span>
+            <input
+              className="field__input"
+              value={newKind}
+              onChange={(e) => setNewKind(e.target.value)}
+              placeholder="Kind (optional)"
+              maxLength={64}
+            />
+          </label>{" "}
+          <label className="field">
+            <span className="field__label">Identifier (optional)</span>
+            <input
+              className="field__input"
+              value={newIdent}
+              onChange={(e) => setNewIdent(e.target.value)}
+              placeholder="Identifier (optional)"
+              maxLength={64}
+            />
+          </label>{" "}
+          <label className="field">
+            <span className="field__label">Readiness<span className="u-sr-only">:</span></span>{" "}
+            <select className="field__input" value={newStatus} onChange={(e) => setNewStatus(e.target.value as api.EquipStatus)}>
               <option value="fmc">FMC</option>
               <option value="degraded">Degraded</option>
               <option value="down">Down</option>
@@ -145,7 +157,7 @@ export function EquipmentManageView({ onBack, onHome }: { onBack: () => void; on
         <div className="dash-empty">No equipment yet — add the first unit above.</div>
       ) : (
         <>
-          <div className="dash-grid">
+          <div className="equip-roster">
             {roster.map((u) => (
               <UnitEditor key={u.id} unit={u} onChanged={reloadRoster} onNotify={setActionMsg} />
             ))}
@@ -214,27 +226,39 @@ function UnitEditor({
 
   return (
     <section className="card equip-manage-card">
-      <div className="dash-card__head">
-        <h3 className="dash-card__title">{unit.name}</h3>
-        <span className={equipStatusPillClass(unit.status)}>{equipStatusLabel(unit.status)}</span>
-      </div>
-      <div className="dash-card__sub">
-        {unit.kind ?? "Equipment"} · {unit.identifier ?? `#${unit.id}`}
+      <div className="equip-manage-card__id">
+        <div className="dash-card__head">
+          <h3 className="dash-card__title">{unit.name}</h3>
+          <span className={equipStatusPillClass(unit.status)}>{equipStatusLabel(unit.status)}</span>
+        </div>
+        <div className="dash-card__sub">
+          {unit.kind ?? "Equipment"} · {unit.identifier ?? `#${unit.id}`}
+        </div>
       </div>
 
       {editOpen ? (
-        <form onSubmit={submitEdit} aria-label={`Edit ${unit.name}`}>
-          <div className="dash-row">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" maxLength={128} />{" "}
-            <input value={kind} onChange={(e) => setKind(e.target.value)} placeholder="Kind (optional)" maxLength={64} />{" "}
-            <input
-              value={ident}
-              onChange={(e) => setIdent(e.target.value)}
-              placeholder="Identifier (optional)"
-              maxLength={64}
-            />
+        <form onSubmit={submitEdit} className="equip-manage-card__form" aria-label={`Edit ${unit.name}`}>
+          <div className="equip-manage-card__fields">
+            <label className="field">
+              <span className="field__label">Name</span>
+              <input className="field__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" maxLength={128} />
+            </label>{" "}
+            <label className="field">
+              <span className="field__label">Kind (optional)</span>
+              <input className="field__input" value={kind} onChange={(e) => setKind(e.target.value)} placeholder="Kind (optional)" maxLength={64} />
+            </label>{" "}
+            <label className="field">
+              <span className="field__label">Identifier (optional)</span>
+              <input
+                className="field__input"
+                value={ident}
+                onChange={(e) => setIdent(e.target.value)}
+                placeholder="Identifier (optional)"
+                maxLength={64}
+              />
+            </label>
           </div>
-          <div className="dash-row">
+          <div className="equip-manage-card__save">
             <button type="submit" disabled={busy} className="btn--edit">
               Save
             </button>{" "}
@@ -244,11 +268,11 @@ function UnitEditor({
           </div>
         </form>
       ) : (
-        <div className="dash-row">
-          <button type="button" onClick={() => setEditOpen(true)} className="btn--edit">
+        <div className="equip-manage-card__actions">
+          <button type="button" onClick={() => setEditOpen(true)} className="btn--edit btn--sm">
             Edit details
           </button>{" "}
-          <button type="button" onClick={submitRetire} disabled={busy} className="btn--retire">
+          <button type="button" onClick={submitRetire} disabled={busy} className="btn--retire btn--sm">
             Retire unit
           </button>
         </div>

@@ -85,19 +85,21 @@ export function FieldOpsEquipment({ onBack }: { onBack: () => void }) {
   // ── DASHBOARD (card grid) ──
   return (
     <PageShell onHome={onBack}>
-      <h2 className="page__heading">Equipment</h2>
-      <p className="dash__intro">
-        Readiness + point-in-time status per unit — last known location, latest inspection, and recent
-        machine logs. Select a unit for its full history and field actions.
-      </p>
+      <div className="equip-head">
+        <h2 className="page__heading">Equipment</h2>
+        <p className="dash__intro">
+          Readiness + point-in-time status per unit — last known location, latest inspection, and recent
+          machine logs. Select a unit for its full history and field actions.
+        </p>
 
-      {canManage && (
-        <div className="dash-toolbar">
-          <button type="button" className="btn--primary" onClick={() => setView("manage")}>
-            Manage equipment
-          </button>
-        </div>
-      )}
+        {canManage && (
+          <div className="equip-head__action">
+            <button type="button" className="btn--primary" onClick={() => setView("manage")}>
+              Manage equipment
+            </button>
+          </div>
+        )}
+      </div>
 
       {error && <div className="banner banner--err">{error}</div>}
 
@@ -105,7 +107,7 @@ export function FieldOpsEquipment({ onBack }: { onBack: () => void }) {
         loading ? (
           <div className="muted">Loading equipment…</div>
         ) : (
-          <div className="dash-unavail">No active equipment.</div>
+          <div className="dash-empty dash-unavail">No active equipment.</div>
         )
       ) : (
         <>
@@ -150,16 +152,14 @@ function EquipmentCard({ eq, onOpen }: { eq: EquipmentListRow; onOpen: () => voi
       <div className="dash-card__sub">
         {eq.kind ?? "Equipment"} · {eq.identifier ?? `#${eq.id}`}
       </div>
-      {eq.status_note && <div className="dash-card__sub">{eq.status_note}</div>}
+      {eq.status_note && <div className="dash-card__sub equip-card__note">{eq.status_note}</div>}
 
       <div className="dash-card__row">
         <span className="dash-card__label">Location (point-in-time)</span>
         {eq.location ? (
-          <span>
-            {eq.location.label ?? (eq.location.job_id ? `Job ${eq.location.job_id}` : "Located")}
-            {eq.location.recorded_at ? (
-              <span className="dash-card__sub"> · {fmtDateTime(eq.location.recorded_at)}</span>
-            ) : null}
+          <span className="equip-line">
+            <span>{eq.location.label ?? (eq.location.job_id ? `Job ${eq.location.job_id}` : "Located")}</span>
+            {eq.location.recorded_at ? <When at={eq.location.recorded_at} /> : null}
           </span>
         ) : (
           <span className="dash-unavail">Unavailable — no live tracking</span>
@@ -169,12 +169,11 @@ function EquipmentCard({ eq, onOpen }: { eq: EquipmentListRow; onOpen: () => voi
       <div className="dash-card__row">
         <span className="dash-card__label">Latest inspection</span>
         {eq.latest_inspection ? (
-          <span>
-            {eq.latest_inspection.form_code} v{eq.latest_inspection.version}
-            <span className="dash-card__sub">
-              {" "}
-              · {fmtDateTime(eq.latest_inspection.performed_at ?? eq.latest_inspection.recorded_at)}
+          <span className="equip-line">
+            <span>
+              {eq.latest_inspection.form_code} v{eq.latest_inspection.version}
             </span>
+            <When at={eq.latest_inspection.performed_at ?? eq.latest_inspection.recorded_at} />
           </span>
         ) : (
           <span className="dash-unavail">None recorded</span>
@@ -186,11 +185,13 @@ function EquipmentCard({ eq, onOpen }: { eq: EquipmentListRow; onOpen: () => voi
         {eq.recent_logs.length ? (
           <ul className="dash-loglist">
             {eq.recent_logs.map((l) => (
-              <li key={l.uuid}>
-                <strong>{l.log_type}</strong>
-                {l.value_num != null ? ` ${fmtNumber(l.value_num)}` : ""}
-                {l.detail ? ` — ${l.detail}` : ""}
-                <span className="dash-card__sub"> · {fmtDateTime(l.performed_at ?? l.recorded_at)}</span>
+              <li key={l.uuid} className="equip-line">
+                <span>
+                  <strong className="equip-line__type">{l.log_type}</strong>
+                  {l.value_num != null ? ` ${fmtNumber(l.value_num)}` : ""}
+                  {l.detail ? ` — ${l.detail}` : ""}
+                </span>
+                <When at={l.performed_at ?? l.recorded_at} />
               </li>
             ))}
           </ul>
@@ -199,5 +200,16 @@ function EquipmentCard({ eq, onOpen }: { eq: EquipmentListRow; onOpen: () => voi
         )}
       </div>
     </section>
+  );
+}
+
+/** A timestamp in its own column at the end of the line. The dot that used to join it to the text
+ *  is still there for a screen reader and a text copy; on screen the column does that job. */
+function When({ at }: { at: number | null }) {
+  return (
+    <span className="dash-card__sub equip-line__when">
+      <span className="u-sr-only"> · </span>
+      {fmtDateTime(at)}
+    </span>
   );
 }

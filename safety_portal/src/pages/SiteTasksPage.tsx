@@ -28,7 +28,7 @@ function statusPill(status: string): string {
   return status === "done"
     ? "dash-pill dash-pill--ok"
     : status === "in_progress"
-      ? "dash-pill dash-pill--warn"
+      ? "dash-pill dash-pill--active"
       : "dash-pill";
 }
 
@@ -143,7 +143,7 @@ export function SiteTasksPage(props: {
         plus assigned one-off tasks.
       </p>
 
-      <label className="wpr-field" style={{ maxWidth: "26rem" }}>
+      <label className="wpr-field site-tasks-job">
         <span className="wpr-field__label">Job</span>
         <select
           className="wpr-field__input"
@@ -172,7 +172,7 @@ export function SiteTasksPage(props: {
         <p className="dash-hint">Pick a job to see its tasks.</p>
       ) : (
         <>
-          <section className="card dash-section" id="st-schedule">
+          <section className="site-tasks-sec" id="st-schedule">
             <header className="job-sec__head">
               <h2 className="job-sec__title">Schedule tasks</h2>
               {tasks !== null && tasks.length > 0 && (
@@ -192,7 +192,7 @@ export function SiteTasksPage(props: {
                 {onOpenSchedule && (
                   <>
                     {" "}
-                    <button type="button" className="btn btn--secondary" onClick={() => onOpenSchedule(jobId)}>
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={() => onOpenSchedule(jobId)}>
                       Open the schedule page →
                     </button>
                   </>
@@ -202,9 +202,12 @@ export function SiteTasksPage(props: {
             {groups.map((group) => (
               <div key={group.name ?? "(no section)"} className="sched-group">
                 {group.name !== null && (
-                  <h3 className="sched-group__head">
+                  <h3 className="site-tasks-head">
                     {group.name}
-                    <span className="dash-card__sub"> {group.percent}%</span>
+                    <span className="job-meter site-tasks-head__meter" aria-hidden="true">
+                      <span className="job-meter__fill" style={{ width: `${group.percent}%` }} />
+                    </span>
+                    <span className="site-tasks-head__pct"> {group.percent}%</span>
                   </h3>
                 )}
                 <ul className="sched-list">
@@ -239,31 +242,38 @@ export function SiteTasksPage(props: {
             ))}
           </section>
 
-          <section className="card dash-section" id="st-assigned">
+          <section className="site-tasks-sec" id="st-assigned">
             <header className="job-sec__head">
               <h2 className="job-sec__title">Assigned tasks</h2>
             </header>
             {assigned !== null && assigned.tasks.length === 0 && (
               <p className="dash-hint">No one-off tasks are assigned on this job.</p>
             )}
-            <ul className="dash-tasklist">
+            <ul className="card dash-tasklist site-tasks-list">
               {(assigned?.tasks ?? []).map((t) => (
                 <li key={t.id}>
                   <span className={statusPill(t.status)}>{statusLabel(t.status)}</span>{" "}
-                  <span>
+                  <span className="site-tasks-list__what">
                     {t.description}
-                    <span className="dash-card__sub">
-                      {" "}
-                      {t.assignee_name ? `· ${t.assignee_name}` : "· Unassigned"}
-                      {t.due_date ? ` · due ${t.due_date}` : ""}
+                    <span className="dash-card__sub site-tasks-list__meta">
+                      <span className="job-sep"> · </span>
+                      {t.assignee_name ? t.assignee_name : "Unassigned"}
+                      {t.due_date && (
+                        <>
+                          {" · "}
+                          <span className={t.status !== "done" && t.due_date < today ? "job-id job-late" : "job-id"}>
+                            due {t.due_date}
+                          </span>
+                        </>
+                      )}
                     </span>
                   </span>
                   {canTouch(t) && (
-                    <>
+                    <span className="site-tasks-list__do">
                       {t.status === "open" && (
                         <>
                           {" "}
-                          <button type="button" className="btn btn--secondary"
+                          <button type="button" className="btn btn--secondary btn--sm"
                                   aria-label={`Start task ${t.id}`}
                                   disabled={busyIds.has(t.id)}
                                   onClick={() => void changeStatus(t.id, "in_progress")}>
@@ -274,7 +284,7 @@ export function SiteTasksPage(props: {
                       {t.status !== "done" && (
                         <>
                           {" "}
-                          <button type="button" className="btn btn--primary"
+                          <button type="button" className="btn btn--primary btn--sm"
                                   aria-label={`Mark task ${t.id} done`}
                                   disabled={busyIds.has(t.id)}
                                   onClick={() => void changeStatus(t.id, "done")}>
@@ -282,7 +292,7 @@ export function SiteTasksPage(props: {
                           </button>
                         </>
                       )}
-                    </>
+                    </span>
                   )}
                 </li>
               ))}

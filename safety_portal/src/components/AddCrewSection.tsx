@@ -162,7 +162,7 @@ export function AddCrewSection({
 
   return (
     <details className="card dash-section" aria-label="Add crew">
-      <summary className="dash-detail__h2" style={{ cursor: "pointer" }}>
+      <summary className="dash-detail__h2 mytasks__more">
         Add crew
       </summary>
       {placedOn ? (
@@ -185,21 +185,23 @@ export function AddCrewSection({
       ) : crewError ? (
         <SectionRefreshWarn message={crewError} onRetry={() => void loadCrew()} what="loading your crew" />
       ) : crew && crew.length > 0 ? (
-        <div className="dash-card__sub" aria-label="Your crew">
+        <div className="dash-card__sub mytasks__crew" aria-label="Your crew">
           Your crew:
-          <ul style={{ listStyle: "none", paddingLeft: 0, margin: "0.25em 0 0" }}>
+          <ul className="dash-loglist">
             {/* G2.3 — Edit/Retire only on members the actor CREATED (created_by_me; their own linked
                 row gets none). The Worker re-gates ownership + the retire guards either way. */}
             {crew.map((m) =>
             editingId === m.id ? (
-              <li key={m.id} className="dash-row">
+              <li key={m.id} className="mytasks__person mytasks__person--edit">
                 <input
+                  className="field__input"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   aria-label={`Edit name for ${m.name}`}
                   maxLength={128}
                 />{" "}
                 <input
+                  className="field__input"
                   value={editTrade}
                   onChange={(e) => setEditTrade(e.target.value)}
                   placeholder="Trade (optional)"
@@ -225,14 +227,14 @@ export function AddCrewSection({
                 )}
               </li>
             ) : (
-              <li key={m.id} className="dash-row">
+              <li key={m.id} className="mytasks__person">
                 {m.trade ? `${m.name} (${m.trade})` : m.name}
                 {m.created_by_me === 1 && (
-                  <>
+                  <span className="mytasks__acts">
                     {" "}
                     <button
                       type="button"
-                      className="btn btn--secondary"
+                      className="btn btn--secondary btn--sm"
                       disabled={rowBusy !== null}
                       aria-label={`Edit ${m.name}`}
                       onClick={() => startEdit(m)}
@@ -241,14 +243,14 @@ export function AddCrewSection({
                     </button>{" "}
                     <button
                       type="button"
-                      className="btn btn--retire"
+                      className="btn btn--retire btn--sm"
                       disabled={rowBusy !== null}
                       aria-label={`Retire ${m.name}`}
                       onClick={() => void retire(m)}
                     >
                       {rowBusy === m.id ? "Retiring…" : "Retire"}
                     </button>
-                  </>
+                  </span>
                 )}
                 {rowMsgs[m.id] && (
                   <>
@@ -265,11 +267,11 @@ export function AddCrewSection({
 
       {msg && <div className={`banner ${msg.ok ? "banner--ok" : "banner--err"}`}>{msg.text}</div>}
       {duplicate && (
-        <div className="dash-unavail" role="status">
+        <div className="jha__notice" role="status">
           You already have a crew member named &quot;{duplicate.name}&quot; — adding again creates a second person.
         </div>
       )}
-      <form onSubmit={submit} className="dash-row" aria-label="Add crew form">
+      <form onSubmit={submit} className="dash-row mytasks__form" aria-label="Add crew form">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" maxLength={128} />{" "}
         <input value={trade} onChange={(e) => setTrade(e.target.value)} placeholder="Trade (optional)" maxLength={64} />{" "}
         <button type="submit" disabled={busy} className="btn btn--primary">

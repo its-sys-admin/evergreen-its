@@ -64,7 +64,7 @@ const STATUS_PILL: Record<api.SubcontractStatus, string> = {
   sent: "dash-pill dash-pill--ok",
   executed: "dash-pill dash-pill--ok",
   superseded: "dash-pill",
-  canceled: "dash-pill dash-pill--danger",
+  canceled: "dash-pill",
 };
 
 const PRICE_BASES: [api.PriceBasis, string][] = [
@@ -683,25 +683,36 @@ export function SubcontractBuilderPage({
   function lineRow(l: SovLineForm, i: number) {
     const parsed = parsedLines[i];
     const extended = parsed !== null ? formatCents(sovExtendedCents(parsed)) : "—";
-    const cell = (field: keyof SovLineForm, label: string, width?: number) => (
+    const cell = (field: keyof SovLineForm, label: string) => (
       <input
         className="field__input"
         aria-label={`Line ${i + 1} ${label}`}
         value={l[field]}
-        style={width ? { width } : undefined}
         onChange={(e) => setLine(i, { [field]: e.target.value })}
       />
     );
     return (
       <tr key={i}>
-        <td>{i + 1}</td>
-        <td>{cell("item_number", "item number", 110)}</td>
-        <td>{cell("description", "description")}</td>
-        <td>{cell("qty", "quantity", 80)}</td>
-        <td>{cell("unit", "unit", 70)}</td>
-        <td>{cell("unit_price", "unit price", 110)}</td>
-        <td className="dash-table__name">{extended}</td>
-        <td>
+        <td className="po-lines__no">{i + 1}</td>
+        <td className="po-lines__part" data-cell="Item #">
+          {cell("item_number", "item number")}
+        </td>
+        <td className="po-lines__desc" data-cell="Description">
+          {cell("description", "description")}
+        </td>
+        <td className="po-lines__num" data-cell="Qty">
+          {cell("qty", "quantity")}
+        </td>
+        <td className="po-lines__unit" data-cell="Unit">
+          {cell("unit", "unit")}
+        </td>
+        <td className="po-lines__cost" data-cell="Unit price">
+          {cell("unit_price", "unit price")}
+        </td>
+        <td className="dash-table__name po-lines__ext" data-cell="Extended">
+          {extended}
+        </td>
+        <td className="po-lines__x">
           <button
             type="button"
             className="btn btn--secondary"
@@ -727,26 +738,24 @@ export function SubcontractBuilderPage({
   function trackerRow(p: api.SubcontractListRow) {
     const sub = subByKey.get(p.sub_key);
     return (
-      <section key={p.id} className="card">
-        <div className="dash-card__head">
-          <h3 className="dash-card__title">{p.sc_number ?? `Draft #${p.id}`}</h3>
+      <section key={p.id} className="card po-track__row">
+        <h3 className="dash-card__title po-track__no">{p.sc_number ?? `Draft #${p.id}`}</h3>
+        <div className="po-track__status">
           <span className={STATUS_PILL[p.status] ?? "dash-pill"}>{STATUS_LABEL[p.status] ?? p.status}</span>
         </div>
-        <div className="dash-card__sub">
+        <div className="dash-card__sub po-track__what">
           {p.job_no} · {p.job_name || p.project_name || p.job_id || "—"} · {sub?.sub_name ?? p.sub_key}
         </div>
-        <div className="dash-card__row">
-          <div className="dash-chips">
-            <span className="dash-chip">{formatCents(p.contract_price_cents)}</span>
-            <span className="dash-chip">Updated {fmtDate(p.updated_at)}</span>
-            {p.supersedes_sc_id !== null ? <span className="dash-chip">Supersedes #{p.supersedes_sc_id}</span> : null}
-            {p.change_order_of !== null ? <span className="dash-chip">Change order of #{p.change_order_of}</span> : null}
-          </div>
+        <div className="po-track__money">{formatCents(p.contract_price_cents)}</div>
+        <div className="po-track__meta">
+          <span>Updated {fmtDate(p.updated_at)}</span>
+          {p.supersedes_sc_id !== null ? <span className="dash-chip">Supersedes #{p.supersedes_sc_id}</span> : null}
+          {p.change_order_of !== null ? <span className="dash-chip">Change order of #{p.change_order_of}</span> : null}
         </div>
         {canManage ? (
-          <div className="dash-row">
+          <div className="po-track__actions">
             {p.status === "draft" ? (
-              <button className="btn btn--edit" disabled={busy} onClick={() => void openDraft(p.id)}>
+              <button className="btn btn--sm btn--edit" disabled={busy} onClick={() => void openDraft(p.id)}>
                 Open
               </button>
             ) : null}
@@ -754,32 +763,32 @@ export function SubcontractBuilderPage({
                 A generated queued/pending_review record exits via the soft Cancel below, never a hard delete. */}
             {p.status === "draft" ? (
               armedDeleteId === p.id ? (
-                <button className="btn btn--retire" disabled={busy} onClick={() => void onDelete(p.id)}>
+                <button className="btn btn--sm btn--retire is-armed" disabled={busy} onClick={() => void onDelete(p.id)}>
                   Confirm delete
                 </button>
               ) : (
-                <button className="btn btn--retire" disabled={busy} onClick={() => setArmedDeleteId(p.id)}>
+                <button className="btn btn--sm btn--retire" disabled={busy} onClick={() => setArmedDeleteId(p.id)}>
                   Delete
                 </button>
               )
             ) : null}
             {p.status === "queued" || p.status === "pending_review" ? (
               armedCancelId === p.id ? (
-                <button className="btn btn--retire" disabled={busy} onClick={() => void onCancel(p.id)}>
+                <button className="btn btn--sm btn--retire is-armed" disabled={busy} onClick={() => void onCancel(p.id)}>
                   Confirm cancel
                 </button>
               ) : (
-                <button className="btn btn--retire" disabled={busy} onClick={() => setArmedCancelId(p.id)}>
+                <button className="btn btn--sm btn--retire" disabled={busy} onClick={() => setArmedCancelId(p.id)}>
                   Cancel SC
                 </button>
               )
             ) : null}
             {(p.status === "sent" || p.status === "executed") && p.change_order_of === null ? (
               <>
-                <button className="btn btn--primary" disabled={busy} onClick={() => void onSupersede(p.id)}>
+                <button className="btn btn--sm btn--primary" disabled={busy} onClick={() => void onSupersede(p.id)}>
                   Supersede
                 </button>{" "}
-                <button className="btn btn--secondary" disabled={busy} onClick={() => void onChangeOrder(p.id)}>
+                <button className="btn btn--sm btn--secondary" disabled={busy} onClick={() => void onChangeOrder(p.id)}>
                   Change order
                 </button>
               </>
@@ -792,55 +801,57 @@ export function SubcontractBuilderPage({
 
   const tracker = (
     <>
-      {canManage ? (
-        <section className="card dash-section">
-          <button
-            className="btn btn--primary"
-            onClick={() => {
-              resetForm();
-              setView("builder");
+      <div className="po-track__bar">
+        {canManage ? (
+          <section className="po-track__start-actions">
+            <button
+              className="btn btn--primary"
+              onClick={() => {
+                resetForm();
+                setView("builder");
+              }}
+            >
+              + New subcontract
+            </button>
+          </section>
+        ) : null}
+
+        <label className="field po-track__filter">
+          <span className="field__label">Status</span>
+          <select
+            className="field__input"
+            aria-label="Status filter"
+            value={statusFilter}
+            onChange={(e) => {
+              const s = e.target.value as "all" | api.SubcontractStatus;
+              setStatusFilter(s);
+              reloadSubs(s === "all" ? undefined : s);
             }}
           >
-            + New subcontract
-          </button>
-        </section>
-      ) : null}
-
-      <label className="field">
-        <span className="field__label">Status</span>
-        <select
-          className="field__input"
-          aria-label="Status filter"
-          value={statusFilter}
-          onChange={(e) => {
-            const s = e.target.value as "all" | api.SubcontractStatus;
-            setStatusFilter(s);
-            reloadSubs(s === "all" ? undefined : s);
-          }}
-        >
-          <option value="all">All</option>
-          {(Object.keys(STATUS_LABEL) as api.SubcontractStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
-      </label>
+            <option value="all">All</option>
+            {(Object.keys(STATUS_LABEL) as api.SubcontractStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {loading && subcontracts.length === 0 ? (
         <p className="muted">Loading…</p>
       ) : subcontracts.length === 0 ? (
         <div className="dash-empty">No subcontracts yet.</div>
       ) : (
-        <div className="dash-grid">{subcontracts.map(trackerRow)}</div>
+        <div className="po-track">{subcontracts.map(trackerRow)}</div>
       )}
     </>
   );
 
   // ── Render: the builder wizard ─────────────────────────────────────────────────────────────────────
   const builder = (
-    <>
-      <div className="dash-row">
+    <div className="po-build">
+      <div className="dash-back-btn">
         <button
           className="btn btn--secondary"
           onClick={() => {
@@ -850,87 +861,98 @@ export function SubcontractBuilderPage({
         >
           ← Back to the list
         </button>
-        {draftId !== null ? <span className="dash-pill">Editing draft #{draftId}</span> : null}
-        {supersedesScId !== null ? <span className="dash-pill dash-pill--warn">Supersedes SC #{supersedesScId}</span> : null}
-        {changeOrderOf !== null ? <span className="dash-pill dash-pill--warn">Change order CO{changeOrderOf.seq ?? "?"} of SC #{changeOrderOf.id}</span> : null}
+        <span className="dash-chips">
+          {draftId !== null ? <span className="dash-pill">Editing draft #{draftId}</span> : null}
+          {supersedesScId !== null ? <span className="dash-pill dash-pill--warn">Supersedes SC #{supersedesScId}</span> : null}
+          {changeOrderOf !== null ? <span className="dash-pill dash-pill--warn">Change order CO{changeOrderOf.seq ?? "?"} of SC #{changeOrderOf.id}</span> : null}
+        </span>
       </div>
 
       {/* 1 — Job & project */}
       <section className="card dash-section" aria-label="Step 1 — Job and project">
         <h3 className="jha__section-title">1 · Job &amp; project</h3>
-        <label className="field">
-          <span className="field__label">Job</span>
-          <select className="field__input" aria-label="Job" value={jobId} onChange={(e) => onJobSelect(e.target.value)}>
-            <option value="">— job —</option>
-            {jobs.map((j) => (
-              <option key={j.job_id} value={j.job_id}>
-                {j.project_name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="jha__grid">
+        <div className="po-fields po-fields--lead">
+          <label className="field">
+            <span className="field__label">Job</span>
+            <select className="field__input" aria-label="Job" value={jobId} onChange={(e) => onJobSelect(e.target.value)}>
+              <option value="">— job —</option>
+              {jobs.map((j) => (
+                <option key={j.job_id} value={j.job_id}>
+                  {j.project_name}
+                </option>
+              ))}
+            </select>
+          </label>
           <FieldInput label="Job number (YYYY.NNN)" value={jobNo} onChange={(v) => setJobNo(v)} maxLength={8} />
           <FieldInput label="Site / phase" value={sitePhase} onChange={(v) => setSitePhase(v)} maxLength={4} />
         </div>
         {jobNo && !JOB_NO_RE.test(jobNo.trim()) ? (
-          <p className="muted">The job number must look like 2023.126 (year.number).</p>
+          <p className="po-build__hint po-build__hint--bad">The job number must look like 2023.126 (year.number).</p>
         ) : null}
-        <div className="jha__grid">
+        <div className="po-fields po-fields--3">
           <FieldInput label="Project name" value={projectName} onChange={setProjectName} maxLength={256} />
           <FieldInput label="Owner entity" value={ownerEntity} onChange={setOwnerEntity} maxLength={256} />
+          <FieldInput label="Prime contractor" value={primeContractor} onChange={setPrimeContractor} maxLength={256} />
         </div>
-        <FieldInput label="Prime contractor" value={primeContractor} onChange={setPrimeContractor} maxLength={256} />
-        <h4 className="dash-card__label">Project site</h4>
-        <FieldInput label="Site name" value={siteName} onChange={setSiteName} maxLength={256} />
-        <FieldInput label="Site address" value={siteAddress} onChange={setSiteAddress} maxLength={512} />
-        <label className="field">
-          <span className="field__label">Governing-law state</span>
-          <select
-            className="field__input"
-            aria-label="Governing-law state"
-            value={governingLawState}
-            onChange={(e) => setGoverningLawState(e.target.value)}
-          >
-            <option value="">— governing-law state —</option>
-            {(config?.governing_law_states ?? []).map((code) => (
-              <option key={code} value={code}>
-                {stateName(code)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="po-build__group">
+          <h4 className="po-build__sub">Project site</h4>
+          <div className="po-fields po-fields--3">
+            <FieldInput label="Site name" value={siteName} onChange={setSiteName} maxLength={256} />
+            <FieldInput label="Site address" value={siteAddress} onChange={setSiteAddress} maxLength={512} />
+            <label className="field">
+              <span className="field__label">Governing-law state</span>
+              <select
+                className="field__input"
+                aria-label="Governing-law state"
+                value={governingLawState}
+                onChange={(e) => setGoverningLawState(e.target.value)}
+              >
+                <option value="">— governing-law state —</option>
+                {(config?.governing_law_states ?? []).map((code) => (
+                  <option key={code} value={code}>
+                    {stateName(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
       </section>
 
       {/* 2 — Subcontractor (grouped by state) */}
       <section className="card dash-section" aria-label="Step 2 — Subcontractor">
         <h3 className="jha__section-title">2 · Subcontractor</h3>
         {statesPresent.length > 1 ? (
-          <div className="mats-cat-filter" role="group" aria-label="Filter subcontractors by state">
-            {statesPresent.map((st) => (
-              <button
-                key={st || "unassigned"}
-                type="button"
-                className={`mats-cat-filter__chip${stateFilter === st ? " mats-cat-filter__chip--active" : ""}`}
-                aria-pressed={stateFilter === st}
-                onClick={() => setStateFilter(stateFilter === st ? null : st)}
-              >
-                {st ? stateName(st) : "Unassigned"}
-              </button>
-            ))}
+          <div className="po-vendor-pick__filters">
+            <div className="po-vendor-pick__group">
+              <span className="dash-card__label" aria-hidden="true">Filter subcontractors by state</span>
+              <div className="mats-cat-filter" role="group" aria-label="Filter subcontractors by state">
+                {statesPresent.map((st) => (
+                  <button
+                    key={st || "unassigned"}
+                    type="button"
+                    className={`mats-cat-filter__chip${stateFilter === st ? " mats-cat-filter__chip--active" : ""}`}
+                    aria-pressed={stateFilter === st}
+                    onClick={() => setStateFilter(stateFilter === st ? null : st)}
+                  >
+                    {st ? stateName(st) : "Unassigned"}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         ) : null}
         {groupedSubs.length === 0 ? (
           <div className="dash-empty">No active subcontractors match the filters.</div>
         ) : (
-          groupedSubs.map(([st, group]) => (
-            <div key={st || "unassigned"}>
-              <h4 className="dash-card__label">{st ? stateName(st) : "Unassigned"}</h4>
-              <div className="po-vendor-pick">
+          <div className="po-vendor-pick">
+            {groupedSubs.map(([st, group]) => (
+              <div key={st || "unassigned"}>
+                <h4 className="po-vendor-pick__head">{st ? stateName(st) : "Unassigned"}</h4>
                 {group.map((s) => (
                   <div
                     key={s.sub_key}
-                    className={`dash-row dash-row--click${s.sub_key === subKey ? " po-vendor-pick__row--selected" : ""}`}
+                    className={`po-vendor-pick__row${s.sub_key === subKey ? " po-vendor-pick__row--selected" : ""}`}
                   >
                     <button
                       type="button"
@@ -939,19 +961,21 @@ export function SubcontractBuilderPage({
                       onClick={() => onSubSelect(s)}
                     >
                       <span className="dash-table__name">{s.sub_name}</span>{" "}
-                      {s.state ? <span className="dash-chip">{s.state.toUpperCase()}</span> : null}
-                      {s.trades.slice(0, 4).map((t) => (
-                        <span key={t} className="dash-chip">
-                          {t}
-                        </span>
-                      ))}
+                      <span className="dash-chips po-vendor-pick__tags">
+                        {s.state ? <span className="dash-chip">{s.state.toUpperCase()}</span> : null}
+                        {s.trades.slice(0, 4).map((t) => (
+                          <span key={t} className="dash-chip">
+                            {t}
+                          </span>
+                        ))}
+                      </span>
                       {s.sub_key === subKey ? <span className="dash-pill dash-pill--ok">Selected</span> : null}
                     </button>
                   </div>
                 ))}
               </div>
-            </div>
-          ))
+            ))}
+          </div>
         )}
       </section>
 
@@ -961,19 +985,19 @@ export function SubcontractBuilderPage({
         <table className="dash-table po-lines">
           <thead>
             <tr>
-              <th>#</th>
-              <th>Item #</th>
+              <th className="po-lines__no">#</th>
+              <th className="po-lines__part">Item #</th>
               <th>Description</th>
-              <th>Qty</th>
-              <th>Unit</th>
-              <th>Unit price</th>
-              <th>Extended</th>
-              <th />
+              <th className="po-lines__num">Qty</th>
+              <th className="po-lines__unit">Unit</th>
+              <th className="po-lines__cost">Unit price</th>
+              <th className="po-lines__ext">Extended</th>
+              <th className="po-lines__x" />
             </tr>
           </thead>
           <tbody>{lines.map(lineRow)}</tbody>
         </table>
-        <div className="jha__actions">
+        <div className="po-lines__add">
           <button type="button" className="btn btn--secondary" onClick={addLine}>
             + Add a line
           </button>
@@ -983,88 +1007,94 @@ export function SubcontractBuilderPage({
       {/* 4 — Contract price */}
       <section className="card dash-section" aria-label="Step 4 — Contract price">
         <h3 className="jha__section-title">4 · Contract price</h3>
-        <div className="jha__grid">
-          <label className="field">
-            <span className="field__label">Contract price ($)</span>
-            <input
-              className="field__input"
-              aria-label="Contract price dollars"
-              value={contractPrice}
-              maxLength={14}
-              onChange={(e) => {
-                touchMoney();
-                setContractPrice(e.target.value);
-              }}
-            />
-          </label>
-          <label className="field">
-            <span className="field__label">Retainage (%)</span>
-            <input
-              className="field__input"
-              aria-label="Retainage percent"
-              value={retainageBp}
-              maxLength={6}
-              onChange={(e) => setRetainageBp(e.target.value)}
-            />
-          </label>
-        </div>
-        <div className="mats-cat-filter" role="group" aria-label="Price basis">
-          {PRICE_BASES.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={`mats-cat-filter__chip${priceBasis === key ? " mats-cat-filter__chip--active" : ""}`}
-              aria-pressed={priceBasis === key}
-              onClick={() => setPriceBasis(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="po-totals" aria-label="Contract price panel">
-          <div className="dash-card__row">
-            <span className="dash-card__label">SOV subtotal</span>
-            <span className="dash-table__name">{formatCents(displaySubtotal)}</span>
+        <div className="po-totals__split">
+          <div>
+          <div className="po-fields po-fields--2">
+            <label className="field">
+              <span className="field__label">Contract price ($)</span>
+              <input
+                className="field__input"
+                aria-label="Contract price dollars"
+                value={contractPrice}
+                maxLength={14}
+                onChange={(e) => {
+                  touchMoney();
+                  setContractPrice(e.target.value);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Retainage (%)</span>
+              <input
+                className="field__input"
+                aria-label="Retainage percent"
+                value={retainageBp}
+                maxLength={6}
+                onChange={(e) => setRetainageBp(e.target.value)}
+              />
+            </label>
           </div>
-          <div className="dash-card__row">
-            <span className="dash-card__label">Contract price</span>
-            <span className="dash-table__name">{formatCents(displayContract)}</span>
+          <div className="po-seg" role="group" aria-label="Price basis">
+            {PRICE_BASES.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`po-seg__opt${priceBasis === key ? " po-seg__opt--on" : ""}`}
+                aria-pressed={priceBasis === key}
+                onClick={() => setPriceBasis(key)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          {gateReady ? (
-            balances ? (
-              <span className="dash-pill dash-pill--ok">SOV balances to the contract price</span>
+          </div>
+          <div className="po-totals" aria-label="Contract price panel">
+            <div className="dash-card__row">
+              <span className="dash-card__label">SOV subtotal</span>
+              <span className="dash-table__name">{formatCents(displaySubtotal)}</span>
+            </div>
+            <div className="dash-card__row po-totals__grand">
+              <span className="dash-card__label">Contract price</span>
+              <span className="dash-table__name">{formatCents(displayContract)}</span>
+            </div>
+            {gateReady ? (
+              balances ? (
+                <span className="po-totals__gate">SOV balances to the contract price</span>
+              ) : (
+                <span className="po-totals__gate po-totals__gate--off">
+                  SOV subtotal {formatCents(displaySubtotal)} ≠ contract price {formatCents(displayContract)} — adjust a line
+                  or the price
+                </span>
+              )
             ) : (
-              <span className="dash-pill dash-pill--warn">
-                SOV subtotal {formatCents(displaySubtotal)} ≠ contract price {formatCents(displayContract)} — adjust a line
-                or the price
-              </span>
-            )
-          ) : (
-            <p className="muted">Enter the contract price and schedule of values to check the balance.</p>
-          )}
-          {serverGate ? <p className="muted">Confirmed by the server for the saved draft.</p> : null}
+              <p className="po-build__hint">Enter the contract price and schedule of values to check the balance.</p>
+            )}
+            {serverGate ? <p className="po-build__hint">Confirmed by the server for the saved draft.</p> : null}
+          </div>
         </div>
       </section>
 
       {/* 5 — Exhibit A & scope */}
       <section className="card dash-section" aria-label="Step 5 — Exhibit A and scope">
         <h3 className="jha__section-title">5 · Exhibit A &amp; scope</h3>
-        <label className="field">
-          <span className="field__label">Trade</span>
-          <select
-            className="field__input"
-            aria-label="Trade"
-            value={trade}
-            onChange={(e) => void onTradeSelect(e.target.value)}
-          >
-            <option value="">— trade —</option>
-            {trades.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="po-fields po-fields--3">
+          <label className="field">
+            <span className="field__label">Trade</span>
+            <select
+              className="field__input"
+              aria-label="Trade"
+              value={trade}
+              onChange={(e) => void onTradeSelect(e.target.value)}
+            >
+              <option value="">— trade —</option>
+              {trades.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label className="field">
           <span className="field__label">Scope summary</span>
           <textarea
@@ -1080,13 +1110,13 @@ export function SubcontractBuilderPage({
           // Operator-ratified Q3: every CO declares delta vs restatement semantics as the
           // FIRST LINE of Exhibit A's work text (seeded delta at clone; swapped here). The
           // sentence rides exhibit_a_work_text — signed by the sub:v1 canonical.
-          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }} role="radiogroup" aria-label="Change-order scope declaration">
+          <fieldset className="field po-choice" role="radiogroup" aria-label="Change-order scope declaration">
             <span className="field__label">What this change order covers</span>
             {[
               { s: CO_SCOPE_SUB_DELTA, label: "The change only — the original subcontract otherwise stands" },
               { s: CO_SCOPE_SUB_RESTATEMENT, label: "The complete subcontract, restated as revised" },
             ].map((opt) => (
-              <label key={opt.label} style={{ display: "block" }}>
+              <label key={opt.label} className="po-choice__opt">
                 <input type="radio" name="co-scope" checked={exhibitAWorkText.startsWith(opt.s)}
                        onChange={() => {
                          let rest = exhibitAWorkText;
@@ -1099,7 +1129,7 @@ export function SubcontractBuilderPage({
               </label>
             ))}
             {!exhibitAWorkText.startsWith(CO_SCOPE_SUB_DELTA) && !exhibitAWorkText.startsWith(CO_SCOPE_SUB_RESTATEMENT) && (
-              <p className="muted">
+              <p className="po-build__hint po-build__hint--bad">
                 Choose one — it becomes the first line of Exhibit A, and Generate requires it.
               </p>
             )}
@@ -1117,154 +1147,157 @@ export function SubcontractBuilderPage({
           />
         </label>
         {articleIiPrefillTrade ? (
-          <p className="muted">
+          <p className="po-build__hint">
             Exhibit A set from the {articleIiPrefillTrade} template — edit as needed, or pick another
             trade to replace it.
           </p>
         ) : null}
-        <div className="jha__grid">
+        <div className="po-fields po-fields--3 po-fields--dates">
           <FieldInput label="Start date" value={startDate} onChange={setStartDate} type="date" />
           <FieldInput label="Completion date" value={completionDate} onChange={setCompletionDate} type="date" />
         </div>
       </section>
 
-      {/* 6 — Terms & conditions */}
-      <section className="card dash-section" aria-label="Step 6 — Terms">
-        <h3 className="jha__section-title">6 · Terms &amp; conditions</h3>
-        <label className="field">
-          <span className="field__label">Terms profile{selectedSub?.default_terms_profile ? " (subcontractor default preselected)" : ""}</span>
-          <select
-            className="field__input"
-            aria-label="Terms profile"
-            value={termsProfileId}
-            onChange={(e) => setTermsProfileId(e.target.value)}
-          >
-            <option value="">— terms profile —</option>
-            {terms.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-                {t.current_version ? ` (v${t.current_version})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        {selectedTerms ? (
-          <>
-            <p className="muted">{selectedTerms.description}</p>
-            {selectedTerms.kind === "attach" && selectedTerms.render_line ? (
-              <div className="dash-card__row">
-                <span className="dash-card__label">Rendered reference line</span>
-                <span>{selectedTerms.render_line}</span>
-              </div>
-            ) : null}
-          </>
-        ) : null}
-      </section>
-
-      {/* 7 — Supersedes (optional) */}
-      <section className="card dash-section" aria-label="Step 7 — Supersedes">
-        <h3 className="jha__section-title">7 · Supersedes (optional)</h3>
-        {changeOrderOf !== null ? (
-          <p className="muted">
-            This draft is change order CO{changeOrderOf.seq ?? "?"} of SC #{changeOrderOf.id} — the
-            original subcontract stays in force; this document carries the change. Its number is
-            minted at generate as the original&apos;s number + -CO{changeOrderOf.seq ?? "n"}.
-          </p>
-        ) : supersedesScId !== null ? (
-          <p className="muted">
-            This draft supersedes SC #{supersedesScId} — the old subcontract stays in force until this one is sent.
-          </p>
-        ) : supersedableSubs.length === 0 ? (
-          <p className="muted">No sent or executed subcontracts to supersede.</p>
-        ) : (
+      <div className="po-build__steps">
+        {/* 6 — Terms & conditions */}
+        <section className="card dash-section" aria-label="Step 6 — Terms">
+          <h3 className="jha__section-title">6 · Terms &amp; conditions</h3>
           <label className="field">
-            <span className="field__label">Replace a sent/executed subcontract (clones it into a fresh draft)</span>
+            <span className="field__label">Terms profile{selectedSub?.default_terms_profile ? " (subcontractor default preselected)" : ""}</span>
             <select
               className="field__input"
-              aria-label="Supersede a subcontract"
-              value=""
-              onChange={(e) => {
-                const id = parseInt(e.target.value, 10);
-                if (Number.isSafeInteger(id)) void onSupersede(id);
-              }}
+              aria-label="Terms profile"
+              value={termsProfileId}
+              onChange={(e) => setTermsProfileId(e.target.value)}
             >
-              <option value="">— sent / executed subcontract —</option>
-              {supersedableSubs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.sc_number ?? `#${p.id}`} · {p.job_name || p.job_no} · {formatCents(p.contract_price_cents)}
+              <option value="">— terms profile —</option>
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                  {t.current_version ? ` (v${t.current_version})` : ""}
                 </option>
               ))}
             </select>
           </label>
-        )}
-      </section>
+          {selectedTerms ? (
+            <>
+              <p className="po-build__hint">{selectedTerms.description}</p>
+              {selectedTerms.kind === "attach" && selectedTerms.render_line ? (
+                <div className="dash-card__row">
+                  <span className="dash-card__label">Rendered reference line</span>
+                  <span>{selectedTerms.render_line}</span>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+
+        {/* 7 — Supersedes (optional) */}
+        <section className="card dash-section" aria-label="Step 7 — Supersedes">
+          <h3 className="jha__section-title">7 · Supersedes (optional)</h3>
+          {changeOrderOf !== null ? (
+            <p className="po-build__hint">
+              This draft is change order CO{changeOrderOf.seq ?? "?"} of SC #{changeOrderOf.id} — the
+              original subcontract stays in force; this document carries the change. Its number is
+              minted at generate as the original&apos;s number + -CO{changeOrderOf.seq ?? "n"}.
+            </p>
+          ) : supersedesScId !== null ? (
+            <p className="po-build__hint">
+              This draft supersedes SC #{supersedesScId} — the old subcontract stays in force until this one is sent.
+            </p>
+          ) : supersedableSubs.length === 0 ? (
+            <p className="po-build__hint">No sent or executed subcontracts to supersede.</p>
+          ) : (
+            <label className="field">
+              <span className="field__label">Replace a sent/executed subcontract (clones it into a fresh draft)</span>
+              <select
+                className="field__input"
+                aria-label="Supersede a subcontract"
+                value=""
+                onChange={(e) => {
+                  const id = parseInt(e.target.value, 10);
+                  if (Number.isSafeInteger(id)) void onSupersede(id);
+                }}
+              >
+                <option value="">— sent / executed subcontract —</option>
+                {supersedableSubs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.sc_number ?? `#${p.id}`} · {p.job_name || p.job_no} · {formatCents(p.contract_price_cents)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </section>
+      </div>
 
       {/* 8 — Review & generate */}
       <section className="card dash-section" aria-label="Step 8 — Review and generate">
         <h3 className="jha__section-title">8 · Review &amp; generate</h3>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Job</span>
-          <span>
-            {jobName || "—"} · {jobNo || "—"} · phase {sitePhase || "—"}
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Project site</span>
-          <span>{[siteName, siteAddress, stateName(governingLawState.trim().toUpperCase())].filter(Boolean).join(", ") || "—"}</span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Subcontractor</span>
-          <span>{selectedSub ? `${selectedSub.sub_name} (${selectedSub.sub_key})` : "—"}</span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Schedule of values</span>
-          <span>
-            {validLines.length} of {lines.length} valid · {PRICE_BASES.find(([k]) => k === priceBasis)?.[1]}
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Contract price</span>
-          <span className="dash-table__name">
-            {formatCents(displayContract)} (SOV {formatCents(displaySubtotal)}
-            {balances ? " — balances" : " — does not balance"})
-          </span>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Template</span>
-          <label className="field">
-            <span className="field__label" style={{ position: "absolute", left: -9999 }}>
-              Subcontract template
-            </span>
-            <select
-              className="field__input"
-              aria-label="Subcontract template"
-              value={templateFamily}
-              onChange={(e) => setTemplateFamily(e.target.value as api.TemplateFamily)}
-            >
-              {TEMPLATE_FAMILIES.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="dash-card__row">
-          <span className="dash-card__label">Terms</span>
-          <span>{selectedTerms ? `${selectedTerms.label}${selectedTerms.current_version ? ` v${selectedTerms.current_version}` : ""}` : "—"}</span>
-        </div>
-        {scopeSummary ? (
+        <div className="po-review">
           <div className="dash-card__row">
-            <span className="dash-card__label">Scope summary</span>
-            <span>{scopeSummary}</span>
+            <span className="dash-card__label">Job</span>
+            <span>
+              {jobName || "—"} · {jobNo || "—"} · phase {sitePhase || "—"}
+            </span>
           </div>
-        ) : null}
-        <div className="jha__grid">
+          <div className="dash-card__row">
+            <span className="dash-card__label">Project site</span>
+            <span>{[siteName, siteAddress, stateName(governingLawState.trim().toUpperCase())].filter(Boolean).join(", ") || "—"}</span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Subcontractor</span>
+            <span>{selectedSub ? `${selectedSub.sub_name} (${selectedSub.sub_key})` : "—"}</span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Schedule of values</span>
+            <span>
+              {validLines.length} of {lines.length} valid · {PRICE_BASES.find(([k]) => k === priceBasis)?.[1]}
+            </span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Contract price</span>
+            <span className={`dash-table__name${gateReady && !balances ? " po-review__off" : ""}`}>
+              {formatCents(displayContract)} (SOV {formatCents(displaySubtotal)}
+              {balances ? " — balances" : " — does not balance"})
+            </span>
+          </div>
+          <div className="dash-card__row">
+            <span className="dash-card__label">Terms</span>
+            <span>{selectedTerms ? `${selectedTerms.label}${selectedTerms.current_version ? ` v${selectedTerms.current_version}` : ""}` : "—"}</span>
+          </div>
+          {scopeSummary ? (
+            <div className="dash-card__row po-review__text">
+              <span className="dash-card__label">Scope summary</span>
+              <span>{scopeSummary}</span>
+            </div>
+          ) : null}
+        </div>
+        <div className="po-fields po-fields--3 po-review__sign">
+          {/* Asked for, not reported, so it sits with the other blanks rather than among the facts. */}
+          <div>
+            <span className="field__label">Template</span>
+            <label className="field">
+              <span className="u-sr-only">Subcontract template</span>
+              <select
+                className="field__input"
+                aria-label="Subcontract template"
+                value={templateFamily}
+                onChange={(e) => setTemplateFamily(e.target.value as api.TemplateFamily)}
+              >
+                {TEMPLATE_FAMILIES.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <FieldInput label="Approver name" value={approverName} onChange={setApproverName} maxLength={256} />
           <FieldInput label="Approver title" value={approverTitle} onChange={setApproverTitle} maxLength={256} />
         </div>
         {canManage ? (
-          <div className="jha__actions">
+          <div className="po-build__actions">
             <button className="btn btn--secondary" disabled={busy} onClick={() => void onSaveDraft()}>
               {busy ? "Working…" : "Save draft"}
             </button>
@@ -1274,13 +1307,13 @@ export function SubcontractBuilderPage({
           </div>
         ) : null}
       </section>
-    </>
+    </div>
   );
 
   return (
     <PageShell onHome={onBack}>
       <h2 className="page__heading">Subcontracts</h2>
-      <p className="dash__intro">
+      <p className="dash__intro po-build__intro">
         Build a subcontract — schedule of values, contract price, and terms — then track it from draft
         through render, review, and send. Generated subcontracts queue for the Mac-side renderer;
         sending always goes through human approval.

@@ -128,7 +128,7 @@ export function JobArchivePanel({
   );
 
   return (
-    <section className="card dash-section" aria-label="Archive this job">
+    <section className="card dash-section job-archive" aria-label="Archive this job">
       <h3 className="dash-card__title">Archive</h3>
 
       {err && <div className="banner banner--err" role="alert">{err}</div>}

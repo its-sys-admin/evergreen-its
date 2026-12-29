@@ -324,14 +324,16 @@ export function ScheduleReconcilePage({
 
   return (
     <>
-      <div className="dash-row">
+      <div className="dash-back-btn">
         <button type="button" className="btn btn--secondary" onClick={() => onClose()}>
           ← Back to schedule
         </button>
+      </div>
+      <div className="sched-check__head">
+        <h3 className="page__heading">{schedule.filename}</h3>
         <span className="dash-pill">{schedule.status}</span>
         <span className="dash-pill dash-pill--warn">Revision reconcile</span>
       </div>
-      <h3 className="page__heading">{schedule.filename}</h3>
 
       {msg ? (
         <p className={msg.ok ? "dash-ok" : "dash-error"} role="status">
@@ -358,27 +360,11 @@ export function ScheduleReconcilePage({
         // roughly 114px on a phone.
         <div className="schedule-reconcile__split">
           {/* ── LEFT: the source pages — the lane's fidelity control ────────────────── */}
-          <section className="card dash-section" style={{ minWidth: 0 }} aria-label="Source document">
-            <h4>Source</h4>
-            {previewPages.length === 0 ? (
-              <>
-                <p className="dash__intro">
-                  No page preview came back for this file — check the changes below against
-                  your own copy of the PDF before applying.
-                </p>
-                <label className="dash-row">
-                  <input
-                    type="checkbox"
-                    checked={reviewedElsewhere}
-                    aria-label="I reviewed the source PDF elsewhere"
-                    onChange={(e) => setReviewedElsewhere(e.target.checked)}
-                  />{" "}
-                  I reviewed the source PDF elsewhere
-                </label>
-              </>
-            ) : (
-              <>
-                <div className="dash-row" role="tablist" aria-label="Source pages">
+          <section className="card dash-section sched-check__source" aria-label="Source document">
+            <div className="sched-check__source-head">
+              <h4>Source</h4>
+              {previewPages.length > 0 ? (
+                <div className="sched-check__pages" role="tablist" aria-label="Source pages">
                   {previewPages.map((p) => (
                     <button
                       key={p}
@@ -392,19 +378,41 @@ export function ScheduleReconcilePage({
                     </button>
                   ))}
                 </div>
+              ) : null}
+            </div>
+            {previewPages.length === 0 ? (
+              <>
+                <p className="dash__intro">
+                  No page preview came back for this file — check the changes below against
+                  your own copy of the PDF before applying.
+                </p>
+                <label className="dash-row sched-check__attest">
+                  <input
+                    type="checkbox"
+                    checked={reviewedElsewhere}
+                    aria-label="I reviewed the source PDF elsewhere"
+                    onChange={(e) => setReviewedElsewhere(e.target.checked)}
+                  />{" "}
+                  I reviewed the source PDF elsewhere
+                </label>
+              </>
+            ) : (
+              <>
                 {previewSrc ? (
-                  <img
-                    key={page}
-                    src={previewSrc}
-                    alt={`${schedule.filename} page ${page}`}
-                    onLoad={() => setPreviewLoaded(true)}
-                    className="sched-check__page"
-                  />
+                  <div className="sched-check__mat">
+                    <img
+                      key={page}
+                      src={previewSrc}
+                      alt={`${schedule.filename} page ${page}`}
+                      onLoad={() => setPreviewLoaded(true)}
+                      className="sched-check__page"
+                    />
+                  </div>
                 ) : (
                   <p className="dash__intro">Loading page {page}…</p>
                 )}
                 {!previewLoaded ? (
-                  <label className="dash-row">
+                  <label className="dash-row sched-check__attest">
                     <input
                       type="checkbox"
                       checked={reviewedElsewhere}
@@ -419,7 +427,7 @@ export function ScheduleReconcilePage({
             {notes.length > 0 ? (
               <>
                 <h4>What the reader found</h4>
-                <ul aria-label="Parser notes">
+                <ul className="sched-check__notes" aria-label="Parser notes">
                   {notes.map((n) => (
                     <li key={n}>{n}</li>
                   ))}
@@ -429,70 +437,85 @@ export function ScheduleReconcilePage({
           </section>
 
           {/* ── RIGHT: the plan-driven review ───────────────────────────────────────── */}
-          <div style={{ minWidth: 0, display: "grid", gap: "1rem" }}>
+          <div className="sched-check__side">
             {problems.length > 0 ? (
               <section className="card dash-section" aria-label="Rows needing fixing">
-                <div className="dash-error" role="alert">
+                <div className="dash-error sched-check__alert" role="alert">
                   {problems.length} row{problems.length === 1 ? " needs" : "s need"} fixing before
                   the revision can be checked — the reader's cell didn't parse:
                 </div>
                 {problems.slice(0, 20).map((p) => (
-                  <div className="dash-row" key={p.row_index}>
-                    <span>Row {p.row_index} — {p.problem}:</span>
-                    <input
-                      type="text"
-                      value={p.task.name}
-                      aria-label={`Fix row ${p.row_index} task name`}
-                      onChange={(e) => {
-                        setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], name: e.target.value } }));
-                        setPlan(null);
-                        setPlanned(false);
-                      }}
-                    />
-                    <input
-                      type="text"
-                      size={10}
-                      value={p.task.start}
-                      aria-label={`Fix row ${p.row_index} start date`}
-                      onChange={(e) => {
-                        setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], start: e.target.value } }));
-                        setPlan(null);
-                        setPlanned(false);
-                      }}
-                    />
-                    <input
-                      type="text"
-                      size={10}
-                      value={p.task.finish}
-                      aria-label={`Fix row ${p.row_index} finish date`}
-                      onChange={(e) => {
-                        setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], finish: e.target.value } }));
-                        setPlan(null);
-                        setPlanned(false);
-                      }}
-                    />
-                    <input
-                      type="text"
-                      size={4}
-                      value={p.task.percent}
-                      aria-label={`Fix row ${p.row_index} percent`}
-                      onChange={(e) => {
-                        setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], percent: e.target.value } }));
-                        setPlan(null);
-                        setPlanned(false);
-                      }}
-                    />
-                    <input
-                      type="text"
-                      size={5}
-                      value={p.task.duration}
-                      aria-label={`Fix row ${p.row_index} duration`}
-                      onChange={(e) => {
-                        setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], duration: e.target.value } }));
-                        setPlan(null);
-                        setPlanned(false);
-                      }}
-                    />
+                  <div className="sched-fix" key={p.row_index}>
+                    <span className="sched-fix__problem">Row {p.row_index} — {p.problem}:</span>
+                    <label className="sched-fix__field sched-fix__field--name">
+                      <span className="sched-edit__label" aria-hidden="true">task name</span>
+                      <input
+                        type="text"
+                        value={p.task.name}
+                        aria-label={`Fix row ${p.row_index} task name`}
+                        onChange={(e) => {
+                          setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], name: e.target.value } }));
+                          setPlan(null);
+                          setPlanned(false);
+                        }}
+                      />
+                    </label>
+                    <label className="sched-fix__field">
+                      <span className="sched-edit__label" aria-hidden="true">start date</span>
+                      <input
+                        type="text"
+                        size={10}
+                        value={p.task.start}
+                        aria-label={`Fix row ${p.row_index} start date`}
+                        onChange={(e) => {
+                          setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], start: e.target.value } }));
+                          setPlan(null);
+                          setPlanned(false);
+                        }}
+                      />
+                    </label>
+                    <label className="sched-fix__field">
+                      <span className="sched-edit__label" aria-hidden="true">finish date</span>
+                      <input
+                        type="text"
+                        size={10}
+                        value={p.task.finish}
+                        aria-label={`Fix row ${p.row_index} finish date`}
+                        onChange={(e) => {
+                          setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], finish: e.target.value } }));
+                          setPlan(null);
+                          setPlanned(false);
+                        }}
+                      />
+                    </label>
+                    <label className="sched-fix__field">
+                      <span className="sched-edit__label" aria-hidden="true">percent</span>
+                      <input
+                        type="text"
+                        size={4}
+                        value={p.task.percent}
+                        aria-label={`Fix row ${p.row_index} percent`}
+                        onChange={(e) => {
+                          setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], percent: e.target.value } }));
+                          setPlan(null);
+                          setPlanned(false);
+                        }}
+                      />
+                    </label>
+                    <label className="sched-fix__field">
+                      <span className="sched-edit__label" aria-hidden="true">duration</span>
+                      <input
+                        type="text"
+                        size={5}
+                        value={p.task.duration}
+                        aria-label={`Fix row ${p.row_index} duration`}
+                        onChange={(e) => {
+                          setEdits((s) => ({ ...s, [p.row_index]: { ...s[p.row_index], duration: e.target.value } }));
+                          setPlan(null);
+                          setPlanned(false);
+                        }}
+                      />
+                    </label>
                   </div>
                 ))}
                 {problems.length > 20 ? <p>…and {problems.length - 20} more</p> : null}
@@ -526,7 +549,7 @@ export function ScheduleReconcilePage({
               </section>
             ) : (
               <>
-                <p aria-label="Plan summary">
+                <p className="sched-check__summary" aria-label="Plan summary">
                   {plan.counts.matched} matched · {plan.counts.new} new · {plan.counts.removed}{" "}
                   removed
                   {plan.counts.ambiguous > 0 ? ` · ${plan.counts.ambiguous} ambiguous` : ""}
@@ -537,7 +560,7 @@ export function ScheduleReconcilePage({
 
                 {plan.ambiguous.length > 0 ? (
                   <section className="card dash-section" aria-label="Ambiguous rows">
-                    <div className="dash-error" role="alert">
+                    <div className="dash-error sched-check__alert" role="alert">
                       <p>
                         {plan.ambiguous.length} row{plan.ambiguous.length === 1 ? "" : "s"} match
                         more than one task (duplicate names) — the revision can&apos;t apply until
@@ -558,37 +581,42 @@ export function ScheduleReconcilePage({
                   </section>
                 ) : null}
 
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(16rem, 1fr))",
-                    gap: "1rem",
-                    alignItems: "start",
-                  }}
-                >
+                <div className="sched-check__lists">
                   {/* ── CHANGES ─────────────────────────────────────────────────────── */}
-                  <section className="card dash-section" style={{ minWidth: 0 }} aria-label="Changes">
+                  <section className="card dash-section" aria-label="Changes">
                     <h4>Changes ({plan.matched.length})</h4>
                     {plan.matched.length === 0 ? (
                       <p className="dash__intro">No existing task is touched.</p>
                     ) : null}
-                    <ul aria-label="Matched tasks">
+                    <ul className="sched-rec" aria-label="Matched tasks">
                       {plan.matched.map((m) => (
                         <li key={m.source_row_index}>
                           <strong>{m.name}</strong>
                           {m.date_change ? (
-                            <div>
-                              <span className="dash-pill">
+                            <div className="sched-rec__dates">
+                              <span
+                                className={
+                                  m.date_change.start_from === m.date_change.start_to
+                                    ? "sched-rec__move sched-rec__move--same"
+                                    : "sched-rec__move"
+                                }
+                              >
                                 {m.date_change.start_from ?? "—"} → {m.date_change.start_to ?? "—"}
                               </span>{" "}
-                              <span className="dash-pill">
+                              <span
+                                className={
+                                  m.date_change.finish_from === m.date_change.finish_to
+                                    ? "sched-rec__move sched-rec__move--same"
+                                    : "sched-rec__move"
+                                }
+                              >
                                 {m.date_change.finish_from ?? "—"} → {m.date_change.finish_to ?? "—"}
                               </span>
                             </div>
                           ) : null}
                           {m.percent.rule === "conflict" ? (
-                            <div role="radiogroup" aria-label={`Percent conflict for ${m.name}`}>
-                              <label style={{ whiteSpace: "nowrap" }}>
+                            <div className="sched-rec__choices" role="radiogroup" aria-label={`Percent conflict for ${m.name}`}>
+                              <label className="sched-rec__choice">
                                 <input
                                   type="radio"
                                   name={`pct-${m.source_row_index}`}
@@ -600,7 +628,7 @@ export function ScheduleReconcilePage({
                                 />{" "}
                                 Keep field mark ({m.percent.portal}%)
                               </label>{" "}
-                              <label style={{ whiteSpace: "nowrap" }}>
+                              <label className="sched-rec__choice">
                                 <input
                                   type="radio"
                                   name={`pct-${m.source_row_index}`}
@@ -615,12 +643,12 @@ export function ScheduleReconcilePage({
                             </div>
                           ) : m.percent.rule === "take_revision" &&
                               m.percent.portal !== m.percent.revision ? (
-                            <div className="dash__intro">
+                            <div className="sched-rec__also">
                               % {m.percent.portal} → {m.percent.revision}
                             </div>
                           ) : null}
                           {m.info_changes.length > 0 ? (
-                            <div className="dash__intro">also: {m.info_changes.join(", ")}</div>
+                            <div className="sched-rec__also">also: {m.info_changes.join(", ")}</div>
                           ) : null}
                         </li>
                       ))}
@@ -628,18 +656,20 @@ export function ScheduleReconcilePage({
                   </section>
 
                   {/* ── NEW ─────────────────────────────────────────────────────────── */}
-                  <section className="card dash-section" style={{ minWidth: 0 }} aria-label="New tasks">
+                  <section className="card dash-section" aria-label="New tasks">
                     <h4>New ({plan.fresh.length})</h4>
                     {plan.fresh.length === 0 ? (
                       <p className="dash__intro">The revision adds no tasks.</p>
                     ) : null}
-                    <ul aria-label="New tasks list">
+                    <ul className="sched-rec" aria-label="New tasks list">
                       {plan.fresh.map((f) => (
                         <li key={f.source_row_index}>
-                          <strong>{f.name}</strong>
-                          {f.section ? <span className="dash__intro"> · {f.section}</span> : null}
+                          <div>
+                            <strong>{f.name}</strong>
+                            {f.section ? <span className="sched-rec__also"> · {f.section}</span> : null}
+                          </div>
                           {plan.removed.length > 0 ? (
-                            <div>
+                            <div className="sched-rec__link">
                               <select
                                 aria-label={`Link ${f.name} to a removed task`}
                                 value={linkChoice[f.source_row_index] ?? ""}
@@ -681,28 +711,33 @@ export function ScheduleReconcilePage({
                   </section>
 
                   {/* ── REMOVED ─────────────────────────────────────────────────────── */}
-                  <section className="card dash-section" style={{ minWidth: 0 }} aria-label="Removed tasks">
+                  <section className="card dash-section" aria-label="Removed tasks">
                     <h4>Removed ({effectiveRemoved.length})</h4>
                     {effectiveRemoved.length === 0 ? (
                       <p className="dash__intro">The revision drops no tasks.</p>
                     ) : null}
-                    <ul aria-label="Removed tasks list">
+                    <ul className="sched-rec" aria-label="Removed tasks list">
                       {effectiveRemoved.map((r) => (
-                        <li key={r.task_id}>
-                          <strong>{r.name}</strong>
-                          {r.blocking
-                            ? r.reasons.map((reason) => (
-                                <span key={reason} className="dash-pill dash-pill--warn">
-                                  {reason === "marked"
-                                    ? `field-marked ${r.percent_done}%`
-                                    : reason === "delivered"
-                                      ? "delivered"
-                                      : "contract milestone"}
-                                </span>
-                              ))
-                            : null}
-                          <div role="radiogroup" aria-label={`Removal decision for ${r.name}`}>
-                            <label style={{ whiteSpace: "nowrap" }}>
+                        <li
+                          key={r.task_id}
+                          className={unresolvedBlocking.includes(r) ? "sched-rec__item--open" : undefined}
+                        >
+                          <div className="sched-rec__head">
+                            <strong>{r.name}</strong>
+                            {r.blocking
+                              ? r.reasons.map((reason) => (
+                                  <span key={reason} className="dash-pill dash-pill--warn">
+                                    {reason === "marked"
+                                      ? `field-marked ${r.percent_done}%`
+                                      : reason === "delivered"
+                                        ? "delivered"
+                                        : "contract milestone"}
+                                  </span>
+                                ))
+                              : null}
+                          </div>
+                          <div className="sched-rec__choices" role="radiogroup" aria-label={`Removal decision for ${r.name}`}>
+                            <label className="sched-rec__choice">
                               <input
                                 type="radio"
                                 name={`rm-${r.task_id}`}
@@ -717,7 +752,7 @@ export function ScheduleReconcilePage({
                               />{" "}
                               Remove
                             </label>{" "}
-                            <label style={{ whiteSpace: "nowrap" }}>
+                            <label className="sched-rec__choice">
                               <input
                                 type="radio"
                                 name={`rm-${r.task_id}`}

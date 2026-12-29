@@ -44,6 +44,9 @@ type CreateForm = { template_key: string; trade: string; text: string };
 
 const TOKEN_RE = /\{\{[a-z_]+\}\}/;
 
+/** Pill tone per legal_review state: a version still awaiting review must not look like a cleared one. */
+const LEGAL_PILL: Record<string, string> = { cleared: "dash-pill--ok", pending: "dash-pill--warn" };
+
 export function ExhibitTemplatesEditor({
   canManage,
   busy,
@@ -263,23 +266,23 @@ export function ExhibitTemplatesEditor({
       {templates.length === 0 ? (
         <p className="muted">No trade templates configured.</p>
       ) : (
-        <div className="dash-grid">
+        <div className="po-config__entries">
           {templates.map((t) => (
-            <section key={t.template_key} className="card" aria-label={`${t.template_key} exhibit template`}>
-              <div className="po-config__terms-head">
-                <strong>{t.template_key}</strong>
-              </div>
-              <div className="dash-chips">
-                <span className="dash-chip">current: {t.current_version}</span>
-                {t.versions.map((v) => (
-                  <span key={v.version} className="dash-chip">
-                    {v.version}: {v.legal_review}
-                  </span>
-                ))}
+            <section key={t.template_key} className="po-config__entry" aria-label={`${t.template_key} exhibit template`}>
+              <div>
+                <strong className="po-config__entry-title po-config__code">{t.template_key}</strong>
+                <div className="dash-chips">
+                  <span className="dash-chip">current: {t.current_version}</span>
+                  {t.versions.map((v) => (
+                    <span key={v.version} className={`dash-pill ${LEGAL_PILL[v.legal_review] ?? ""}`}>
+                      {v.version}: {v.legal_review}
+                    </span>
+                  ))}
+                </div>
               </div>
               {t.trades.length > 0 && (
-                <div className="po-config__block">
-                  <div className="field__label">Trades</div>
+                <div>
+                  <div className="dash-card__label">Trades</div>
                   <div className="dash-chips">
                     {t.trades.map((tr) => (
                       <span key={tr} className="dash-chip">
@@ -296,12 +299,12 @@ export function ExhibitTemplatesEditor({
 
       {canManage &&
         (addOpen ? (
-          <form className="accounts__editor" onSubmit={submitAdd}>
+          <form className="accounts__editor po-config__editor office-fields" onSubmit={submitAdd}>
             <p className="po-config__legal-note" role="note">
               <strong>Legal-review gate.</strong> This mints a NEW Article II version with{" "}
               <code>legal_review: pending</code>. It is NOT used on any subcontract until you make it current.
             </p>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Trade template</span>
               <select
                 className="field__input"
@@ -316,7 +319,7 @@ export function ExhibitTemplatesEditor({
                 ))}
               </select>
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">New version name (lowercase, e.g. v2)</span>
               <input
                 className="field__input"
@@ -346,13 +349,13 @@ export function ExhibitTemplatesEditor({
             </div>
           </form>
         ) : makeCurrentOpen ? (
-          <form className="accounts__editor" onSubmit={submitMakeCurrent}>
+          <form className="accounts__editor po-config__editor office-fields" onSubmit={submitMakeCurrent}>
             <p className="po-config__legal-note" role="note">
               <strong>Legal activation.</strong> Making a version current CLEARS its legal review and points
               the template&rsquo;s <code>current_version</code> at it, so new subcontracts render it. Confirm
               you have reviewed the exact Article II before making it live.
             </p>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Trade template</span>
               <select
                 className="field__input"
@@ -367,7 +370,7 @@ export function ExhibitTemplatesEditor({
                 ))}
               </select>
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Version to make current</span>
               <select
                 className="field__input"
@@ -383,7 +386,7 @@ export function ExhibitTemplatesEditor({
                 ))}
               </select>
             </label>
-            <label className="field">
+            <label className="field office-check">
               <span className="field__label">
                 <input
                   type="checkbox"
@@ -404,14 +407,14 @@ export function ExhibitTemplatesEditor({
             </div>
           </form>
         ) : createOpen ? (
-          <form className="accounts__editor" onSubmit={submitCreate}>
+          <form className="accounts__editor po-config__editor office-fields" onSubmit={submitCreate}>
             <p className="po-config__legal-note" role="note">
               <strong>New trade + template.</strong> This mints a BRAND-NEW template keyed to a NEW trade,
               with <code>legal_review: pending</code> — it is NOT used on any subcontract until you make it
               current. The trade joins the Trade dropdown automatically; a one-time step adds it to the live
               ITS_Subcontractors Trades picklist.
             </p>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">New trade name (e.g. Battery Storage)</span>
               <input
                 className="field__input"
@@ -421,7 +424,7 @@ export function ExhibitTemplatesEditor({
                 onChange={(e) => setCf({ ...cf, trade: e.target.value })}
               />
             </label>
-            <label className="field">
+            <label className="field office-half">
               <span className="field__label">Template id (lowercase, e.g. battery_storage)</span>
               <input
                 className="field__input"
@@ -452,14 +455,14 @@ export function ExhibitTemplatesEditor({
             </div>
           </form>
         ) : (
-          <div className="jha__actions">
-            <button className="btn btn--edit" type="button" onClick={openAdd}>
+          <div className="jha__actions po-config__actions">
+            <button className="btn btn--edit btn--sm" type="button" onClick={openAdd}>
               Add an Article II version
             </button>
-            <button className="btn btn--edit" type="button" onClick={openMakeCurrent}>
+            <button className="btn btn--edit btn--sm" type="button" onClick={openMakeCurrent}>
               Make a version current
             </button>
-            <button className="btn btn--edit" type="button" onClick={openCreate}>
+            <button className="btn btn--edit btn--sm" type="button" onClick={openCreate}>
               New article template
             </button>
           </div>

@@ -727,26 +727,28 @@ export function DailyReportTab({
   );
 
   return (
-    <section className="dash-section" aria-label="Daily report">
-      <div className="card dash-section">
-        <h3 className="dash-detail__h2">
-          Daily report
-          <span className="dash-card__sub">
-            {" "}
-            · {placement.project_name ?? placement.job_id} · {placement.job_id}
-          </span>
-        </h3>
-        <label className="field">
-          <span className="field__label">Report date</span>
-          <input
-            className="field__input"
-            type="date"
-            aria-label="Report date"
-            value={date}
-            max={today}
-            onChange={(e) => onDateChange(e.target.value)}
-          />
-        </label>
+    <section className="mytasks__report" aria-label="Daily report">
+      <div className="card">
+        <div className="mytasks__report-head">
+          <h3 className="dash-detail__h2">
+            Daily report
+            <span className="dash-card__sub">
+              <span className="u-sr-only"> · </span>
+              {placement.project_name ?? placement.job_id} · {placement.job_id}
+            </span>
+          </h3>
+          <label className="field">
+            <span className="field__label">Report date</span>
+            <input
+              className="field__input"
+              type="date"
+              aria-label="Report date"
+              value={date}
+              max={today}
+              onChange={(e) => onDateChange(e.target.value)}
+            />
+          </label>
+        </div>
 
         {statusError && (
           <SectionRefreshWarn
@@ -769,7 +771,7 @@ export function DailyReportTab({
             what="loading expected materials"
           />
         )}
-        {prefillWarn && <div className="dash-unavail" role="status">{prefillWarn}</div>}
+        {prefillWarn && <div className="jha__notice" role="status">{prefillWarn}</div>}
 
         {justFiled && (
           <div className="banner banner--ok" role="status">
@@ -777,13 +779,13 @@ export function DailyReportTab({
           </div>
         )}
         {filedForDate && (
-          <div className="banner banner--ok" role="status" aria-label="Daily report filed">
+          <div className="banner banner--ok mytasks__say" role="status" aria-label="Daily report filed">
             Daily report filed ✓ {fmtEpochTime(filedForDate.filed_at)}
             {filedForDate.filed_by_name ? ` by ${filedForDate.filed_by_name}` : ""} for {fmtDate(date)}.
             {prefillable ? (
               <>
                 {" "}
-                <button type="button" className="btn btn--secondary" onClick={loadAmend}>
+                <button type="button" className="btn btn--secondary btn--sm" onClick={loadAmend}>
                   Load &amp; amend it
                 </button>
               </>
@@ -796,7 +798,7 @@ export function DailyReportTab({
           Today's form (and any unfiled past date) renders open. */}
       {!isToday && filedForDate ? (
         <details className="dash-completed">
-          <summary className="dash-card__sub" style={{ cursor: "pointer" }}>
+          <summary className="dash-card__sub mytasks__more">
             File another or amend for this date
           </summary>
           {formCard}

@@ -34,7 +34,7 @@ function stateChip(c: PaymentCycleView): { label: string; className: string } {
     },
     overdue: {
       label: c.days_overdue !== null ? `Overdue ${c.days_overdue}d` : "Overdue",
-      className: "dash-pill dash-pill--warn",
+      className: "dash-pill dash-pill--danger",
     },
     nonpayment_notice_due: { label: "Nonpayment notice DUE", className: "dash-pill dash-pill--danger" },
     nonpayment_notice_sent: { label: "Nonpayment notice sent", className: "dash-pill dash-pill--warn" },
@@ -255,7 +255,7 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
           {/* ── Terms ─────────────────────────────────────────────────────────── */}
           <h4 className="dash-detail__h2">Payment terms</h4>
           {t !== null && !editingTerms ? (
-            <p className="dash__intro">
+            <p className="dash__intro pay-terms__line">
               {CADENCES.find((c) => c.value === t.billing_cadence)?.label ?? t.billing_cadence}
               {t.billing_cadence_detail ? ` (${t.billing_cadence_detail})` : ""} · Net {t.net_days} ·
               nonpayment notice at {t.nonpayment_notice_days}d overdue · intent to suspend{" "}
@@ -274,7 +274,7 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
             </p>
           ) : null}
           {t === null && !editingTerms ? (
-            <p className="dash__intro">
+            <p className="dash__intro pay-terms__line">
               No payment terms recorded for this job yet.{" "}
               {showPrefill ? (
                 <button
@@ -303,9 +303,9 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
             </p>
           ) : null}
           {editingTerms ? (
-            <div className="dash-row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-              <label>
-                Cadence{" "}
+            <div className="pay-terms">
+              <label className="pay-terms__field">
+                <span className="sched-edit__label">Cadence</span>{" "}
                 <select
                   aria-label="Billing cadence"
                   value={terms.billing_cadence}
@@ -323,8 +323,8 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                   ))}
                 </select>
               </label>
-              <label>
-                Detail{" "}
+              <label className="pay-terms__field">
+                <span className="sched-edit__label">Detail</span>{" "}
                 <input
                   type="text"
                   aria-label="Cadence detail"
@@ -332,35 +332,35 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                   onChange={(e) => setTerms((p) => ({ ...p, billing_cadence_detail: e.target.value }))}
                 />
               </label>
-              <label>
-                Net days{" "}
+              <label className="pay-terms__field pay-terms__field--days">
+                <span className="sched-edit__label">Net days</span>{" "}
                 <input
-                  type="number" min={0} max={365} style={{ width: "4.5rem" }}
+                  type="number" min={0} max={365}
                   aria-label="Net days"
                   value={terms.net_days}
                   onChange={(e) => setTerms((p) => ({ ...p, net_days: e.target.value }))}
                 />
               </label>
-              <label>
-                Nonpayment notice after (days overdue){" "}
+              <label className="pay-terms__field pay-terms__field--days">
+                <span className="sched-edit__label">Nonpayment notice after (days overdue)</span>{" "}
                 <input
-                  type="number" min={1} max={365} style={{ width: "4.5rem" }}
+                  type="number" min={1} max={365}
                   aria-label="Nonpayment notice days"
                   value={terms.nonpayment_notice_days}
                   onChange={(e) => setTerms((p) => ({ ...p, nonpayment_notice_days: e.target.value }))}
                 />
               </label>
-              <label>
-                Intent to suspend after (days past notice){" "}
+              <label className="pay-terms__field pay-terms__field--days">
+                <span className="sched-edit__label">Intent to suspend after (days past notice)</span>{" "}
                 <input
-                  type="number" min={1} max={365} style={{ width: "4.5rem" }}
+                  type="number" min={1} max={365}
                   aria-label="Intent to suspend days"
                   value={terms.intent_to_suspend_days}
                   onChange={(e) => setTerms((p) => ({ ...p, intent_to_suspend_days: e.target.value }))}
                 />
               </label>
-              <label>
-                Notes{" "}
+              <label className="pay-terms__field pay-terms__field--wide">
+                <span className="sched-edit__label">Notes</span>{" "}
                 <input
                   type="text"
                   aria-label="Terms notes"
@@ -368,17 +368,19 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                   onChange={(e) => setTerms((p) => ({ ...p, notes: e.target.value }))}
                 />
               </label>
-              <button type="button" className="btn" disabled={busy} aria-label="Save terms" onClick={saveTermsForm}>
-                Save terms
-              </button>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                disabled={busy}
-                onClick={() => setEditingTerms(false)}
-              >
-                Cancel
-              </button>
+              <div className="pay-terms__actions">
+                <button type="button" className="btn btn--primary" disabled={busy} aria-label="Save terms" onClick={saveTermsForm}>
+                  Save terms
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  disabled={busy}
+                  onClick={() => setEditingTerms(false)}
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           ) : null}
 
@@ -387,12 +389,12 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
           {cycles.length === 0 ? (
             <p className="dash__intro">No payment cycles yet — add the first one below.</p>
           ) : (
-            /* --stack (the kit's phone treatment) drops the header row below 640px and
-               re-flows each cycle into a labelled block, so an eight-column money table
-               stops being 6 window-widths of sideways scroll on a phone. Each cell carries
-               its own `data-cell` label for that mode. */
-            <div style={{ overflowX: "auto" }}>
-              <table className="dash-table dash-table--stack">
+            /* Two lines per cycle, not eight columns. The first line is what someone scans
+               (cycle, dates, amount, status) and keeps the column heads; the second is what
+               they do about it. Eight columns never fitted: the last two ran off the card.
+               Each cell carries its own `data-cell` label, shown wherever no head is above it. */
+            <div className="pay-cycles">
+              <table className="pay-table">
                 <thead>
                   <tr>
                     <th scope="col">Cycle</th>
@@ -415,12 +417,12 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                       <tr key={c.id}>
                         <td data-cell="Cycle">
                           {c.label}
-                          {c.note ? <div className="dash__intro">{c.note}</div> : null}
+                          {c.note ? <div className="pay-table__sub">{c.note}</div> : null}
                         </td>
-                        <td data-cell="Submitted" style={{ whiteSpace: "nowrap" }}>
+                        <td data-cell="Submitted">
                           {c.invoice_submitted_date ?? "—"}
                           {c.invoice_submitted_date === null ? (
-                            <div className="dash-row">
+                            <div className="pay-form">
                               <input
                                 type="date"
                                 aria-label={`Submitted date for ${c.label}`}
@@ -457,13 +459,13 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                         </td>
                         <td data-cell="Amount">{c.invoice_amount_cents !== null ? formatCents(c.invoice_amount_cents) : "—"}</td>
                         <td data-cell="Due">{c.due_date ?? "—"}</td>
-                        <td data-cell="Status" style={{ whiteSpace: "nowrap" }}>
+                        <td data-cell="Status">
                           <span className={chip.className}>{chip.label}</span>
                           {partial && c.balance_cents !== null ? (
-                            <div className="dash__intro">{formatCents(c.balance_cents)} outstanding</div>
+                            <div className="pay-table__sub">{formatCents(c.balance_cents)} outstanding</div>
                           ) : null}
                         </td>
-                        <td data-cell="Notices" style={{ whiteSpace: "nowrap" }}>
+                        <td data-cell="Notices">
                           {c.nonpayment_notice_date ? (
                             <div>Nonpayment: {c.nonpayment_notice_date}</div>
                           ) : (
@@ -497,9 +499,9 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                             />
                           ) : null}
                         </td>
-                        <td data-cell="Payments" style={{ whiteSpace: "nowrap" }}>
+                        <td data-cell="Payments">
                           {c.receipts.map((r) => (
-                            <div key={r.id}>
+                            <div key={r.id} className="pay-receipt">
                               {formatCents(r.amount_cents)} on {r.received_date}{" "}
                               <ConfirmDelete
                                 actionLabel="Undo"
@@ -516,10 +518,10 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                             </div>
                           ))}
                           {c.invoice_submitted_date !== null ? (
-                            <div className="dash-row">
+                            <div className="pay-form">
                               <input
                                 type="text" inputMode="decimal" placeholder="$"
-                                style={{ width: "6rem" }}
+                                className="pay-form__amount"
                                 aria-label={`Payment amount for ${c.label}`}
                                 value={rd.amount}
                                 disabled={busy}
@@ -548,7 +550,7 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
                             </div>
                           ) : null}
                         </td>
-                        <td>
+                        <td className="pay-table__remove">
                           <ConfirmDelete
                             actionLabel="Remove"
                             ariaLabel={`Remove cycle ${c.label}`}
@@ -568,9 +570,10 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
           )}
 
           {/* ── Add a cycle ───────────────────────────────────────────────────── */}
-          <div className="dash-row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+          <div className="pay-add">
             <input
               type="text"
+              className="pay-add__label"
               placeholder="Cycle label (e.g. PP #3)"
               aria-label="New cycle label"
               value={newCycle.label}
@@ -578,7 +581,7 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
               onChange={(e) => setNewCycle((p) => ({ ...p, label: e.target.value }))}
             />
             <label>
-              Invoice submitted{" "}
+              <span className="sched-edit__label">Invoice submitted</span>{" "}
               <input
                 type="date"
                 aria-label="New cycle submitted date"
@@ -588,7 +591,7 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
               />
             </label>
             <input
-              type="text" inputMode="decimal" placeholder="Amount $" style={{ width: "7rem" }}
+              type="text" inputMode="decimal" placeholder="Amount $"
               aria-label="New cycle amount"
               value={newCycle.amount}
               disabled={busy}
@@ -596,7 +599,7 @@ export function PaymentsSection({ jobId }: { jobId: string }) {
             />
             <button
               type="button"
-              className="btn"
+              className="btn btn--primary"
               aria-label="Add payment cycle"
               disabled={busy || !newCycle.label.trim()}
               onClick={addCycle}

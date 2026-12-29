@@ -270,22 +270,34 @@ export function FieldOpsPersonnel({ onBack }: { onBack: () => void }) {
       {canManage && (
         <section className="card dash-section">
           <h3 className="dash-detail__h2">Add personnel</h3>
-          <form onSubmit={submitCreate} className="dash-row" aria-label="Add personnel">
-            <input name="name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Full name" maxLength={128} />{" "}
-            <input name="trade" value={newTrade} onChange={(e) => setNewTrade(e.target.value)} placeholder="Trade (optional)" maxLength={64} />{" "}
+          <form onSubmit={submitCreate} className="personnel-add" aria-label="Add personnel">
+            <label className="field">
+              <span className="field__label">Full name</span>
+              <input className="field__input" name="name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Full name" maxLength={128} />
+            </label>{" "}
+            <label className="field">
+              <span className="field__label">Trade (optional)</span>
+              <input className="field__input" name="trade" value={newTrade} onChange={(e) => setNewTrade(e.target.value)} placeholder="Trade (optional)" maxLength={64} />
+            </label>{" "}
             {/* Login-account minting is admin-only (the Worker 403s a non-admin, e.g. a manager);
                 hide the whole sub-form for non-admins so there's no dead control. */}
             {isAdmin && (
               <>
-                <label>
+                <label className="personnel-add__toggle">
                   <input name="withAccount" type="checkbox" checked={withAccount} onChange={(e) => setWithAccount(e.target.checked)} />{" "}
                   Also create a login account
                 </label>{" "}
                 {withAccount && (
                   <>
-                    <input name="username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="username (lastname.firstname)" maxLength={64} />{" "}
-                    <input name="password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="temp password" maxLength={256} />{" "}
-                    <select name="role" value={newRole} onChange={(e) => setNewRole(e.target.value as api.AccountRole)}>
+                    <label className="field">
+                      <span className="field__label">username (lastname.firstname)</span>
+                      <input className="field__input" name="username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="username (lastname.firstname)" maxLength={64} />
+                    </label>{" "}
+                    <label className="field">
+                      <span className="field__label">temp password</span>
+                      <input className="field__input" name="password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="temp password" maxLength={256} />
+                    </label>{" "}
+                    <select className="field__input" name="role" value={newRole} onChange={(e) => setNewRole(e.target.value as api.AccountRole)}>
                       <option value="submitter">Subcontractor (field PM)</option>
                       <option value="manager">Manager (crew lead)</option>
                       <option value="admin">Admin</option>
@@ -303,7 +315,7 @@ export function FieldOpsPersonnel({ onBack }: { onBack: () => void }) {
         loading ? (
           <div className="muted">Loading personnel…</div>
         ) : (
-          <div className="dash-unavail">No active personnel.</div>
+          <div className="dash-empty dash-unavail">No active personnel.</div>
         )
       ) : (
         <>
@@ -314,7 +326,7 @@ export function FieldOpsPersonnel({ onBack }: { onBack: () => void }) {
               return (
                 <section
                   key={p.id}
-                  className="card dash-card--click"
+                  className="card dash-card--click personnel-card"
                   role="button"
                   tabIndex={0}
                   onClick={() => openDetail(p.id)}
@@ -333,12 +345,9 @@ export function FieldOpsPersonnel({ onBack }: { onBack: () => void }) {
                       {placedLabel ? "Placed" : "Unassigned"}
                     </span>
                   </div>
+                  <div className="personnel-card__trade">{p.trade || "No trade"}</div>
                   <div className="dash-card__sub">{p.username ? `@${p.username}` : "No account linked"}</div>
-
-                  <div className="dash-card__row dash-chips">
-                    <span className="dash-chip">{p.trade || "No trade"}</span>
-                    {placedLabel && <span className="dash-chip">Placed on {placedLabel}</span>}
-                  </div>
+                  {placedLabel && <div className="personnel-card__placed">Placed on {placedLabel}</div>}
 
                   <div className="dash-card__row">
                     <span className="dash-card__label">Latest job</span>
@@ -355,50 +364,62 @@ export function FieldOpsPersonnel({ onBack }: { onBack: () => void }) {
                   {(canManage || canAssign) && (
                     // stopPropagation on the whole manage well so clicking a control / typing in an
                     // inline form never bubbles to the card's open-detail handler.
-                    <div className="dash-card__row" onClick={(e) => e.stopPropagation()}>
-                      <div className="dash-chips">
+                    <div className="dash-card__row personnel-card__manage" onClick={(e) => e.stopPropagation()}>
+                      <div className="personnel-card__actions">
                         {canManage && (
-                          <button className="btn--edit" onClick={(e) => { e.stopPropagation(); openEdit(p); }}>Edit</button>
+                          <button className="btn--edit btn--sm" onClick={(e) => { e.stopPropagation(); openEdit(p); }}>Edit</button>
                         )}
                         {canManage && (p.username ? (
-                          <button className="btn--secondary" onClick={(e) => { e.stopPropagation(); doUnlink(p); }} disabled={actionBusy}>Unlink account</button>
+                          <button className="btn--secondary btn--sm" onClick={(e) => { e.stopPropagation(); doUnlink(p); }} disabled={actionBusy}>Unlink account</button>
                         ) : (
-                          <button className="btn--secondary" onClick={(e) => { e.stopPropagation(); openLink(p); }}>Link account</button>
+                          <button className="btn--secondary btn--sm" onClick={(e) => { e.stopPropagation(); openLink(p); }}>Link account</button>
                         ))}
                         {canAssign && (
-                          <button className="btn--edit" onClick={(e) => { e.stopPropagation(); openAssign(p); }}>Assign</button>
+                          <button className="btn--edit btn--sm" onClick={(e) => { e.stopPropagation(); openAssign(p); }}>Assign</button>
                         )}
                         {/* manager-no-retire: retiring personnel is admin-only (the Worker 403s a manager) */}
                         {isAdmin && (
-                          <button className="btn--retire" onClick={(e) => { e.stopPropagation(); doRetire(p); }} disabled={actionBusy}>Retire</button>
+                          <button className="btn--retire btn--sm" onClick={(e) => { e.stopPropagation(); doRetire(p); }} disabled={actionBusy}>Retire</button>
                         )}
                       </div>
 
                       {canManage && editId === p.id && (
-                        <form onSubmit={submitEdit} className="dash-row" aria-label="Edit personnel">
-                          <input name="name" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Full name" maxLength={128} />{" "}
-                          <input name="trade" value={editTrade} onChange={(e) => setEditTrade(e.target.value)} placeholder="Trade (optional)" maxLength={64} />{" "}
+                        <form onSubmit={submitEdit} className="personnel-card__form" aria-label="Edit personnel">
+                          <label className="field">
+                            <span className="field__label">Full name</span>
+                            <input className="field__input" name="name" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Full name" maxLength={128} />
+                          </label>{" "}
+                          <label className="field">
+                            <span className="field__label">Trade (optional)</span>
+                            <input className="field__input" name="trade" value={editTrade} onChange={(e) => setEditTrade(e.target.value)} placeholder="Trade (optional)" maxLength={64} />
+                          </label>{" "}
                           <button type="submit" disabled={actionBusy} className="btn--primary">Save</button>{" "}
                           <button type="button" onClick={() => setEditId(null)} className="btn--secondary">Cancel</button>
                         </form>
                       )}
 
                       {canManage && linkId === p.id && (
-                        <form onSubmit={submitLink} className="dash-row" aria-label="Link personnel account">
-                          <input name="username" value={linkUsername} onChange={(e) => setLinkUsername(e.target.value)} placeholder="account username" maxLength={64} />{" "}
+                        <form onSubmit={submitLink} className="personnel-card__form" aria-label="Link personnel account">
+                          <label className="field">
+                            <span className="field__label">account username</span>
+                            <input className="field__input" name="username" value={linkUsername} onChange={(e) => setLinkUsername(e.target.value)} placeholder="account username" maxLength={64} />
+                          </label>{" "}
                           <button type="submit" disabled={actionBusy} className="btn--primary">Link</button>{" "}
                           <button type="button" onClick={() => setLinkId(null)} className="btn--secondary">Cancel</button>
                         </form>
                       )}
 
                       {canAssign && assignId === p.id && (
-                        <form onSubmit={submitAssign} className="dash-row" aria-label="Assign crew to job">
-                          <select value={assignJob} onChange={(e) => setAssignJob(e.target.value)} aria-label="Job placement">
-                            <option value="">— Unassign —</option>
-                            {jobs.map((j) => (
-                              <option key={j.job_id} value={j.job_id}>{j.project_name} ({j.job_id})</option>
-                            ))}
-                          </select>{" "}
+                        <form onSubmit={submitAssign} className="personnel-card__form" aria-label="Assign crew to job">
+                          <label className="field">
+                            <span className="field__label">Job placement</span>
+                            <select className="field__input" value={assignJob} onChange={(e) => setAssignJob(e.target.value)} aria-label="Job placement">
+                              <option value="">— Unassign —</option>
+                              {jobs.map((j) => (
+                                <option key={j.job_id} value={j.job_id}>{j.project_name} ({j.job_id})</option>
+                              ))}
+                            </select>
+                          </label>{" "}
                           <button type="submit" disabled={actionBusy} className="btn--primary">Save placement</button>{" "}
                           <button type="button" onClick={() => setAssignId(null)} className="btn--secondary">Cancel</button>
                         </form>
