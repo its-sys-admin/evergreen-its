@@ -41,7 +41,7 @@ that. Loaded via `@import` from `CLAUDE.md`'s START-HERE block.
   `StrEnum` value → `picklist_validation.REGISTRY`. A new generation/send script → the capability-gating lists.
   `grep` the datum across every surface before claiming done.
 - **The enablement sha-pin covers `docs/references/` and `docs/troubleshooting/` too — not just
-  `docs/enablement/`.** `docs/enablement/manifest.yaml` pins **22** sources by sha256, and **10 of them live
+  `docs/enablement/`.** `docs/enablement/manifest.yaml` pins **23** sources by sha256, and **10 of them live
   outside `docs/enablement/`**: nine `docs/references/*.md` (`its_config_dictionary`, `system_architecture`,
   `daemon_reference`, `data_model_reference`, `integration_reference`, `security_trust_model`,
   `escalation_matrix`, `glossary`, `documentation_index`) plus `docs/troubleshooting/troubleshooting_guide.md`.

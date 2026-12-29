@@ -115,6 +115,13 @@ docs:
     source: docs/enablement/subcontracts.md
     sha256: 80d12fbc97636537fe15c2ad38adf83712b28555bcd5aa37f98d25411bca9e97
 
+  # ── Connected agents (ADR-0007), added 2026-12-28.
+  - key: connected_agents
+    title: "Connecting Your AI Assistant to the Portal"
+    version: v1
+    source: docs/enablement/connected_agents.md
+    sha256: 38e2145557644c1b2a73c00e941941a13685a0b73ac3578d1be48cd53653fc73
+
   # ── Tier-1 system references (documentation-corpus, WS3 / Tranche A, authored 2026-07-14/15).
   #    Extraction-first operator references — each factual paragraph carries an invisible
   #    <!-- src: file:line --> comment (stripped from the PDF, auditable in git). `audience`
@@ -139,21 +146,21 @@ docs:
     title: "ITS Data Model Reference"
     version: v1
     source: docs/references/data_model_reference.md
-    sha256: 234ad3e8526c3ed318f2c0d65c66793694b276e8c4788f1e817158166f1b3a54
+    sha256: ee200f3cce718aacc2f1068fd7d08df0369fd791730121e1fb1eac4b1b256e24
     audience: operator
 
   - key: integration_reference
     title: "ITS Integration Reference"
     version: v1
     source: docs/references/integration_reference.md
-    sha256: 42adf0c770cbee9e73dbc28f635e18fd857cff134e0cbe7da826250c2c0a9bce
+    sha256: f84ac4722e0af001dab4fcb373ab94b0f8063321ee2e37f49833153d31636e86
     audience: operator
 
   - key: security_trust_model
     title: "ITS Security & Trust Model"
     version: v1
     source: docs/references/security_trust_model.md
-    sha256: f453fdb3bca346fa0bd8d84af5d80161bdfa9d31e6bb69966db0ea73a6c0b1de
+    sha256: b9427b1f26d9514b6705e4c8f1edee01c72ec052a182cb5c37ee65a6886d3f9b
     audience: operator
 
   - key: escalation_matrix
@@ -174,7 +181,7 @@ docs:
     title: "ITS Documentation Index"
     version: v1
     source: docs/references/documentation_index.md
-    sha256: 062ae8162af46c31f432272657e2eac32287a5c0d6a78d49e818106d80681bc7
+    sha256: 7caf87278f2ca8075f079cac8b248319d1dcb82a7cd95a18cb84db733c77c291
     audience: all
 
   # ── Troubleshooting guide (documentation-corpus, Tranche B). GENERATED from
@@ -185,5 +192,5 @@ docs:
     title: "ITS Troubleshooting Guide"
     version: v1
     source: docs/troubleshooting/troubleshooting_guide.md
-    sha256: bb20368f82b5720ecefa91ef50243bd087e1440bbdd66e417576f592bebbd7cf
+    sha256: 55a0df1c142c91a74a3c51ca567947a4703f43f0e0ccecc44b4d7661e00988e0
     audience: operator

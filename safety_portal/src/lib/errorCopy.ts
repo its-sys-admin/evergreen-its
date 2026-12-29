@@ -28,6 +28,14 @@ export const ERROR_COPY: Record<string, string> = {
   server_misconfigured: "The server isn't fully set up — contact the operator.",
   invalid_date: "That date couldn't be read — pick it again.",
 
+  // ── connected agents (ADR-0007) ────────────────────────────────────────────────────────────────
+  agent_request_expired: "That request has expired or was already answered. Go back to the assistant and start connecting again.",
+  agent_not_started_here:
+    "The portal isn't expecting an assistant from your account right now. If someone sent you this link, close this page. If it was you, open Connected agents and press Connect an assistant, then come back here.",
+  agent_access_required: "Choose what it may do first.",
+  agent_password_wrong: "That password isn't right.",
+  agent_password_locked: "Too many wrong passwords. Wait 15 minutes, then start again from the assistant.",
+
   // ── tasks ──────────────────────────────────────────────────────────────────────────────────────
   forbidden_task: "You can only update tasks assigned to you.",
   forbidden_target: "Managers can only assign tasks to subcontractor accounts.",

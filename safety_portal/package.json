@@ -20,10 +20,13 @@
     "db:query:local": "wrangler d1 execute its-safety-portal-db --local --command"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.5.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "bcryptjs": "^3.0.3",
     "hono": "^4.12.28",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.40.0",

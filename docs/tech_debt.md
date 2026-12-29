@@ -16,6 +16,66 @@ entry names no action a person could take, it does not belong in this file.
 
 **Cutover triage:** every open entry below is **post-delivery** unless its header is prefixed **`[CUTOVER-BLOCKING]`** (must resolve before the Aug-7 production cutover). The authoritative cutover gate is `docs/operations/cutover_checklist.md` (CL-01…CL-39) + `scripts/verify_cutover.py`, not these tags — the tags are prioritization only.
 
+## Recipients are looked up at send time and never compared with what was approved [OPEN 2026-12-28, medium]
+
+Every send lane looks up its recipient at the moment it sends: `weekly_send.send_one_row` Stage 3 calls the
+lane's `recipient_lookup`, which reads the live contact (`ITS_Active_Jobs`, `ITS_Active_Jobs_Progress`,
+`ITS_Vendors` or `ITS_Subcontractors`). The review row shows a "Recipient TO" that was written when the
+document was generated, and the send does not read it. So if a contact is edited after the approval, the
+document goes to an address the approver never saw. F22 does not catch this: it checks who approved the row,
+not where it goes. The resolved addresses are logged at INFO just before the send, and nothing is stopped.
+
+This is older than Connected agents (ADR-0007) and not made worse by it: vendor and contact edits are left
+out of the assistant's route list for this reason. Looking up at send time is deliberate, so that a corrected
+address reaches the next send. The gap is only that a change after approval is silent. Related, and not the
+same: the CC allowlist entry, "ITS_Active_Jobs CC recipients are operator-entered, not allowlist-validated".
+
+**Fix shape:** before the `SENDING` marker, compare the resolved TO and CC with the ones on the review row, and
+HOLD with its own reason when they differ, so a person approves again. Check first that every lane keeps the
+row's display cells current, or the check will hold good rows. This changes the External Send Gate, so it is
+Developer-Operator work.
+
+**Revisit when:** any send lane is next changed, before automatic sending is considered for any lane, or before
+an assistant is ever allowed to edit a vendor or a contact.
+
+## Draft updates do not check which version they replace [OPEN 2026-12-28, low]
+
+`POST /api/po/drafts/:id/update`, `/api/po/rfqs/:id/update` and `/api/subcontracts/drafts/:id/update` replace
+the whole draft and raise `draft_version`, but never compare it with the version the caller started from. Two
+browser tabs that hold the same draft both save, and the second replaces the first without a word. An assistant
+checks the version just before it saves, so its window is a few milliseconds, but an edit saved in that window
+is lost too. Only one person's own draft is at risk, and nothing is generated or sent because of it.
+
+**Fix shape:** an optional `expected_version`, checked by the line DELETE and INSERTs as well as the parent
+UPDATE, which has to move to the end of the batch because it raises the version the line guards read. Putting it
+in the parent's WHERE alone is worse than nothing: tried on 2026-12-28, a refused save had already replaced the
+lines. Then have `worker/agent_draft_tools.ts` send it, and later the builder pages.
+
+**Revisit when:** one of the three routes is next changed, or somebody reports a lost edit.
+
+## Connected agents: automatic app registration is deprecated in the MCP specification [OPEN 2026-12-28, low]
+
+An AI app registers itself with the portal at `POST /oauth/register` (`safety_portal/worker/agent_access.ts`,
+[ADR-0007](adr/0007-agent-access.md)). The MCP specification of 2026-07-28 deprecates this method, OAuth
+Dynamic Client Registration. It stays in the specification for at least twelve months after that release and
+may be removed after that.
+
+The replacement, Client ID Metadata Documents, has the portal fetch a file from the app's own website. The
+Worker makes no outbound requests (Invariant 1, `tests/test_worker_send_free.py`), so that option in the
+sign-in library is left off. The third method is to register each app by hand. The choice between automatic and
+by-hand registration is one of ADR-0007's open decisions; this entry covers what happens if automatic
+registration is kept.
+
+**What would break:** a new version of an app that no longer registers itself could not connect. Connections
+that already exist would keep working until they end. No data is at risk.
+
+**Fix shape:** register each accepted app by hand through the library's `createClient()`, keeping
+`redirectAllowed()` as the check on where the answer goes. Allowing the Worker to fetch app files instead would
+be a change to Invariant 1's enforcement, not a routine edit.
+
+**Revisit when:** the owner records the registration decision in ADR-0007, an app people use stops being able
+to connect, or 2027-07-28, whichever comes first.
+
 ## Material Incidents ledger has not mirrored since 2026-11-17 — the incidents route returns HTTP 500 on every `fieldops_sync` cycle, and nothing escalates [OPEN 2026-12-18, high]
 
 Found 2026-12-18 by a read-only log survey on the production Mac. Every `field_ops.fieldops_sync`

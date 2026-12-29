@@ -846,6 +846,54 @@ describe("pruneOldData — estimate artifact backstop (ADR-0004)", () => {
   });
 });
 
+describe("connected assistants (ADR-0007)", () => {
+  it("removes expired sign-in records, spent windows and year-old history; keeps the rest", async () => {
+    const connection = (id: string, expiresAt: number, endedAt: number | null) =>
+      env.DB
+        .prepare(
+          "INSERT INTO agent_connections (id, user_id, client_id, client_name, redirect_host, access, credential_tag, created_at, expires_at, ended_at) " +
+            "VALUES (?, 1, 'c', 'Helper', 'claude.ai', 'read', 't', ?, ?, ?)",
+        )
+        .bind(id, expiresAt - 30 * DAY, expiresAt, endedAt);
+    const call = (id: string, at: number) =>
+      env.DB
+        .prepare("INSERT INTO agent_calls (id, connection_id, user_id, tool, changes_data, args_hash, outcome, created_at) VALUES (?, 'live', 1, 'whoami', 0, 'h', 'ok', ?)")
+        .bind(id, at);
+    const kv = (key: string, expiresAt: number | null) =>
+      env.DB.prepare("INSERT INTO agent_oauth_kv (key, value, expires_at) VALUES (?, 'v', ?)").bind(key, expiresAt);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM agent_connections"),
+      env.DB.prepare("DELETE FROM agent_calls"),
+      env.DB.prepare("DELETE FROM agent_oauth_kv"),
+      env.DB.prepare("DELETE FROM agent_rate"),
+      connection("live", NOW + DAY, null),
+      connection("ended-lately", NOW + DAY, NOW - DAY),
+      connection("ended-long-ago", NOW - 390 * DAY, NOW - 400 * DAY),
+      call("lately", NOW - DAY),
+      call("long-ago", NOW - 400 * DAY),
+      kv("expired", NOW - 1),
+      kv("current", NOW + 60),
+      kv("forever", null),
+      env.DB.prepare("INSERT INTO agent_rate (bucket, window_start, hits) VALUES ('old', ?, 1), ('now', ?, 1)").bind(NOW - 30 * DAY, NOW),
+    ]);
+
+    const res = await pruneOldData(env.DB, NOW);
+
+    expect(res.failedStages).toEqual([]);
+    expect(res.agentAccess).toBe(4);
+    const left = async (sql: string) => (await env.DB.prepare(sql).all<{ k: string }>()).results.map((r) => r.k);
+    expect(await left("SELECT id AS k FROM agent_connections ORDER BY id")).toEqual(["ended-lately", "live"]);
+    expect(await left("SELECT id AS k FROM agent_calls")).toEqual(["lately"]);
+    expect(await left("SELECT key AS k FROM agent_oauth_kv ORDER BY key")).toEqual(["current", "forever"]);
+    expect(await left("SELECT bucket AS k FROM agent_rate")).toEqual(["now"]);
+  });
+
+  it("a failure there is isolated and named", async () => {
+    const res = await pruneOldData(poisonedDb(/DELETE FROM agent_calls/), NOW);
+    expect(res.failedStages).toEqual(["agent_access"]);
+  });
+});
+
 // ── GS2 — the prune_meta heartbeat row (migration 0033 + writePruneMeta). ────────
 function syntheticResult(overrides: Partial<PruneResult> = {}): PruneResult {
   return {
@@ -863,6 +911,7 @@ function syntheticResult(overrides: Partial<PruneResult> = {}): PruneResult {
     poDrafts: 10,
     rfqDrafts: 0,
     estimateArtifacts: 11,
+    agentAccess: 12,
     dbSizeBytes: 4096,
     sizeWarn: false,
     failedStages: [],
@@ -892,7 +941,7 @@ describe("writePruneMeta — GS2 heartbeat record", () => {
       submissions: 1, stripped: 2, rejected: 3, audit: 4,
       pdfRequests: 5, pdfChunks: 6, publishRequests: 7, itemPhotos: 9,
       dailyPhotos: 10, jobs: 8, subcontractDrafts: 9, poDrafts: 10, rfqDrafts: 0,
-      estimateArtifacts: 11,
+      estimateArtifacts: 11, agentAccess: 12,
     });
     expect(JSON.parse(rows[0].failed_stages_json)).toEqual(["audit"]);
   });

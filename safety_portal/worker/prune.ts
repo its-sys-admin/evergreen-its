@@ -1,3 +1,4 @@
+import { pruneAgentAccess } from "./agent_store";
 import type { Env } from "./types";
 
 // Retention windows for the D1 store. For SAFETY SUBMISSIONS, D1 is a TRANSPORT CACHE / event
@@ -123,6 +124,7 @@ export interface PruneResult {
   poDrafts: number;
   rfqDrafts: number;
   estimateArtifacts: number;
+  agentAccess: number;
   dbSizeBytes: number;
   sizeWarn: boolean;
   failedStages: string[];
@@ -590,6 +592,9 @@ export async function pruneOldData(db: Env["DB"], nowSec: number): Promise<Prune
     );
   });
 
+  // Expired sign-in records, spent rate windows and aged history of connected assistants (ADR-0007).
+  const agentAccess = await runStage("agent_access", failedStages, () => pruneAgentAccess(db, nowSec));
+
   const dbSizeBytes = await sampleDbSizeBytes(db);
   const sizeWarn = dbSizeBytes > DB_SIZE_WARN_BYTES;
   if (sizeWarn) {
@@ -611,6 +616,7 @@ export async function pruneOldData(db: Env["DB"], nowSec: number): Promise<Prune
     poDrafts,
     rfqDrafts,
     estimateArtifacts,
+    agentAccess,
     dbSizeBytes,
     sizeWarn,
     failedStages,
@@ -648,6 +654,7 @@ export async function writePruneMeta(
     poDrafts: result.poDrafts,
     rfqDrafts: result.rfqDrafts,
     estimateArtifacts: result.estimateArtifacts,
+    agentAccess: result.agentAccess,
   };
   try {
     await db

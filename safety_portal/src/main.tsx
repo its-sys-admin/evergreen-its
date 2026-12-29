@@ -8,6 +8,7 @@ import "./styles/global.css";
 // long authored document (the weekly production report). Loaded last; every selector is
 // namespaced .sched-* / .wpr-* / .u-* so it never competes with the shared kit above.
 import "./styles/schedule-report.css";
+import "./styles/agents.css";
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Root element #root not found");

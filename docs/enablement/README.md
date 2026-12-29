@@ -14,6 +14,7 @@ convention has no separate `enablement` type; see
 <!-- BEGIN AUTO-INDEX -->
 | Date | Type | Status | Workstream | Title | PRs |
 |------|------|--------|------------|-------|-----|
+| 2026-12-28 | operations | active | safety_portal | [Enablement — Connecting Your AI Assistant to the Portal · Op Stds §6/A8](connected_agents.md) | _–_ |
 | 2026-07-13 | operations | active | operator_dashboard | [Enablement — The Operator Dashboard · Op Stds §6/A8](operator_dashboard.md) | _–_ |
 | 2026-07-13 | operations | active | subcontracts | [Enablement — Subcontracts: generating a subcontract package · Op Stds §6/A8](subcontracts.md) | _–_ |
 | 2026-07-10 | operations | active | _–_ | [Enablement — The ITS Owner's Manual · Op Stds §6/A8](its_owners_manual.md) | _–_ |

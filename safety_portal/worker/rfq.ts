@@ -319,7 +319,7 @@ const VENDOR_COLS =
   "vendor_key, status, box_pdf_file_id, box_form_file_id, review_row_id, responded_estimate_id, sent_at";
 // The list/detail projection — never the hmac (internal pending serves it explicitly).
 const ROW_COLS =
-  "id, rfq_number, job_no, site_phase, job_name, ship_to_name, ship_to_address, ship_to_city, " +
+  "id, rfq_number, job_id, job_no, site_phase, job_name, ship_to_name, ship_to_address, ship_to_city, " +
   "ship_to_state, ship_to_zip, delivery_contact_name, delivery_contact_phone, " +
   "delivery_contact_email, scope_text, due_date, status, draft_version, created_by, " +
   "created_at, updated_at";

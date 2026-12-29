@@ -42,6 +42,10 @@ export type AppRoute =
   | { view: "fill"; prefill?: RoutePrefill }
   | { view: "request" }
   | { view: "accounts" }
+  | { view: "agents" }
+  // Where the Worker sends a person whose assistant asked to connect (ADR-0007). `request` is the
+  // one-use handle to answer; `problem` says why there is nothing to answer.
+  | { view: "agent-connect"; request?: string; problem?: string }
   | { view: "forms" }
   | { view: "materials-catalog" }
   | { view: "po-builder" }
@@ -83,6 +87,10 @@ export const VIEW_CAPS: Record<AppRoute["view"], string | null> = {
   fill: null,
   request: null,
   accounts: "cap.admin.accounts",
+  agents: "cap.agents.connect",
+  // Ungated so that someone without the permission is told so, instead of being dropped on Home.
+  // The Worker re-gates the answer.
+  "agent-connect": null,
   forms: "cap.admin.formbuilder",
   "materials-catalog": "cap.materials.manage",
   "po-builder": "cap.po.manage",
@@ -122,6 +130,7 @@ const SIMPLE_PATHS: [Extract<AppRoute, { view: string }>["view"], string][] = [
   ["login", "/login"],
   ["request", "/request"],
   ["accounts", "/accounts"],
+  ["agents", "/agents"],
   ["forms", "/forms"],
   ["materials-catalog", "/materials"],
   ["po-builder", "/purchase-orders"],
@@ -243,6 +252,13 @@ export function parseRoute(loc: { pathname: string; search: string }): AppRoute 
     return jobId ? { view: "fieldops-jobs", jobId } : null;
   }
 
+  if (path === "/agents/connect") {
+    const q = new URLSearchParams(loc.search);
+    const request = cleanParam(q.get("request"));
+    const problem = cleanParam(q.get("problem"));
+    return { view: "agent-connect", ...(request ? { request } : {}), ...(problem ? { problem } : {}) };
+  }
+
   if (path === "/submit") {
     const q = new URLSearchParams(loc.search);
     const workDate = cleanParam(q.get("date"));
@@ -286,6 +302,13 @@ export function formatRoute(route: AppRoute): string {
       return `/jobs/${encodeURIComponent(route.jobId)}/procurement`;
     case "fieldops-site-tasks":
       return route.jobId ? `/site-tasks/${encodeURIComponent(route.jobId)}` : "/site-tasks";
+    case "agent-connect": {
+      const q = new URLSearchParams();
+      if (route.request) q.set("request", route.request);
+      if (route.problem) q.set("problem", route.problem);
+      const qs = q.toString();
+      return qs ? `/agents/connect?${qs}` : "/agents/connect";
+    }
     case "fill": {
       const p = route.prefill;
       if (!p) return "/submit";

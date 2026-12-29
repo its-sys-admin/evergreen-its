@@ -18,7 +18,8 @@ export type HomeNav =
   | "po-vendors"
   | "po-config"
   | "subcontractors"
-  | "subcontract-builder";
+  | "subcontract-builder"
+  | "agents";
 
 /** R7 — Home is grouped into headed sections (it had grown into a 10-card flat wall under a single
  *  "Daily forms" heading, A4; the office-facing management cards split into their own "Office
@@ -191,6 +192,14 @@ const HOME_CARDS: HomeCard[] = [
     desc: "Create, edit, disable, and set roles/capabilities on portal accounts.",
     section: "admin",
   },
+  {
+    key: "agents",
+    cap: "cap.agents.connect",
+    badge: "New",
+    title: "Connected agents",
+    desc: "Let your own AI assistant look things up here and prepare drafts for you, and cut it off whenever you like.",
+    section: "admin",
+  },
 ];
 
 /**
@@ -206,7 +215,10 @@ const HOME_CARDS: HomeCard[] = [
 export function HomePage({ onNavigate }: { onNavigate: (v: HomeNav) => void }) {
   const { user, logout } = useAuth();
   const caps = user?.capabilities ?? [];
-  const cards = HOME_CARDS.filter((c) => c.cap === null || caps.includes(c.cap));
+  // Agent access also has a switch on the Worker (ADR-0007): no card while it is off.
+  const cards = HOME_CARDS.filter(
+    (c) => (c.cap === null || caps.includes(c.cap)) && (c.key !== "agents" || user?.agent_access_enabled === true),
+  );
   return (
     <div className="page">
       <AppHeader

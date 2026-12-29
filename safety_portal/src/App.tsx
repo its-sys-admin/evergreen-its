@@ -64,6 +64,10 @@ const SubcontractorsPage = lazy(() =>
 const SubcontractBuilderPage = lazy(() =>
   import("./pages/SubcontractBuilderPage").then((m) => ({ default: m.SubcontractBuilderPage })),
 );
+const AgentsPage = lazy(() => import("./pages/AgentsPage").then((m) => ({ default: m.AgentsPage })));
+const AgentConnectPage = lazy(() =>
+  import("./pages/AgentConnectPage").then((m) => ({ default: m.AgentConnectPage })),
+);
 
 // Never-silent for the lazy admin chunks (ops review): a chunk-load failure (offline / deploy skew)
 // must show a visible error + Retry, not a white screen. Class component — the only React error-
@@ -243,8 +247,10 @@ export function App() {
   // Never land on a view the account can't see (or on /login while signed in): render falls
   // back to Home immediately (below), and this normalizes the address bar to match.
   const cap = VIEW_CAPS[route.view];
+  // With the feature switched off, its two addresses behave as if they did not exist.
+  const agentsOff = (route.view === "agents" || route.view === "agent-connect") && user?.agent_access_enabled !== true;
   const blocked =
-    !!user && (route.view === "login" || (cap !== null && !user.capabilities.includes(cap)));
+    !!user && (route.view === "login" || agentsOff || (cap !== null && !user.capabilities.includes(cap)));
   useEffect(() => {
     if (!blocked) return;
     window.history.replaceState(null, "", formatRoute(HOME_ROUTE));
@@ -265,7 +271,7 @@ export function App() {
   const caps = user.capabilities;
   const has = (c: string) => caps.includes(c);
   // Capability gate for the CURRENT route — same map the URL-entry normalizer uses.
-  const allowed = cap === null || has(cap);
+  const allowed = !agentsOff && (cap === null || has(cap));
 
   // Every in-app top-level navigation goes through here: push the destination URL (deduped
   // against the current address) and apply the route. `replace` for normalizations.
@@ -390,6 +396,18 @@ export function App() {
     page = <FormRequestPage onBack={home} />;
   } else if (route.view === "accounts" && allowed) {
     page = <AccountsPage tabBar={backNav} onEditingChange={setEditing} />;
+  } else if (route.view === "agents" && allowed) {
+    page = <AgentsPage key={popEpoch} onHome={home} />;
+  } else if (route.view === "agent-connect" && allowed) {
+    page = (
+      <AgentConnectPage
+        key={`${popEpoch}:${route.request ?? ""}`}
+        request={route.request}
+        problem={route.problem}
+        canConnect={has("cap.agents.connect")}
+        onHome={home}
+      />
+    );
   } else if (route.view === "forms" && allowed) {
     page = <FormsPage tabBar={backNav} onEditingChange={setEditing} />;
   } else if (route.view === "fieldops-jobs" && allowed) {

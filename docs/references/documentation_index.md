@@ -64,6 +64,7 @@ titles + sha256s). Audience is drawn from each guide's intended reader.
 | [subcontracts.md](../enablement/subcontracts.md) | office | Generating a subcontract package. |
 | [portal_job_creation.md](../enablement/portal_job_creation.md) | office PM | Creating jobs in the ITS portal. |
 | [portal_admin_dashboard.md](../enablement/portal_admin_dashboard.md) | office admin | The portal admin dashboard (account provisioning). |
+| [connected_agents.md](../enablement/connected_agents.md) | office admin | Connecting your own AI assistant to the portal. |
 | [fieldops_checklists.md](../enablement/fieldops_checklists.md) | field crew | The daily-report SOP form + assigned inspections. |
 | [manager_tier.md](../enablement/manager_tier.md) | crew lead | The manager role (crew leads). |
 | [subcontractor_tier.md](../enablement/subcontractor_tier.md) | subcontractor | The subcontractor tier. |

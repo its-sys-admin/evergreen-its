@@ -47,6 +47,7 @@ import { registerPaymentRoutes } from "./fieldops_payments";
 import { registerPoEstimateRoutes } from "./po_estimates";
 import { registerRfqRoutes } from "./rfq";
 import { registerConfigRoutes } from "./config";
+import { agentAccessEnabled, registerAgentAccess } from "./agent_access";
 import { registerSubcontractRoutes } from "./subcontract";
 import {
   validateUser,
@@ -422,6 +423,8 @@ app.post("/api/login", async (c) => {
     // inspection view show the "Sign & log to progress report" action only when the feature is live.
     // Same site-wide, NOT-a-capability posture as the #16 flag above.
     checklist_progress_logging_enabled: c.env.CHECKLIST_PROGRESS_LOGGING_ENABLED === "true",
+    // ADR-0007 — display hint only (every /api/agents route and /mcp re-check the flag).
+    agent_access_enabled: agentAccessEnabled(c.env),
   });
 });
 
@@ -659,6 +662,8 @@ app.get("/api/session", requireSession, (c) => {
     recurring_checklists_enabled: c.env.RECURRING_CHECKLISTS_ENABLED === "true",
     // #17 — same display-hint flag as /api/login for a restored session (the "Sign & log" action).
     checklist_progress_logging_enabled: c.env.CHECKLIST_PROGRESS_LOGGING_ENABLED === "true",
+    // ADR-0007 — display hint only (every /api/agents route and /mcp re-check the flag).
+    agent_access_enabled: agentAccessEnabled(c.env),
   });
 });
 
@@ -3614,6 +3619,11 @@ app.get("/api/internal/publish/stuck", requireInternalToken, async (c) => {
   return c.json({ stuck: results });
 });
 
+// — Agent access (ADR-0007): a person's own AI assistant, acting as them over /mcp. Ships DARK behind
+//   AGENT_ACCESS_ENABLED. SEND-FREE, and reaches portal data only by calling the routes above in
+//   process as that person; the list it may call has no generate, approve or send in it. —
+registerAgentAccess(app, fieldopsGates, { cookieName: COOKIE });
+
 // Unmatched /api/* → JSON 404 (never the SPA shell).
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
@@ -3638,7 +3648,8 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (_controller, env)
       `${pruned.pdfRequests} pdf request(s) + ${pruned.pdfChunks} pdf chunk(s) + ` +
       `${pruned.publishRequests} terminal publish request(s) + ` +
       `${pruned.itemPhotos} stuck/orphaned item photo(s) + ` +
-      `${pruned.dailyPhotos} abandoned/orphaned daily pool photo(s) + ${pruned.jobs} empty job(s); ` +
+      `${pruned.dailyPhotos} abandoned/orphaned daily pool photo(s) + ${pruned.jobs} empty job(s) + ` +
+      `${pruned.agentAccess} agent-access row(s); ` +
       `D1 size ${pruned.dbSizeBytes} bytes` +
       (pruned.failedStages.length > 0 ? `; FAILED stages: ${pruned.failedStages.join(", ")}` : ""),
   );

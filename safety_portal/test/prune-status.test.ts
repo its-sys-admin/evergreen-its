@@ -27,6 +27,7 @@ function result(overrides: Partial<PruneResult> = {}): PruneResult {
     poDrafts: 0,
     rfqDrafts: 0,
     estimateArtifacts: 0,
+    agentAccess: 0,
     dbSizeBytes: 1234,
     sizeWarn: false,
     failedStages: [],
